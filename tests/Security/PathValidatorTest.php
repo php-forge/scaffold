@@ -48,6 +48,23 @@ final class PathValidatorTest
         );
     }
 
+    #[DataSet(['a.txt', 'a.txt'], 'canonical path')]
+    #[DataSet(['./a.txt', 'a.txt'], 'leading dot segment')]
+    #[DataSet(['config//web.php', 'config/web.php'], 'empty segment')]
+    #[DataSet(['docs/./b.md/', 'docs/b.md'], 'inner dot segment and trailing separator')]
+    #[DataSet(['.\\public\\css\\*.css', 'public/css/*.css'], 'backslash separators')]
+    #[DataSet(['.gitignore', '.gitignore'], 'dot file')]
+    #[DataSet(['./', '.'], 'root with separator')]
+    #[DataSet(['.', '.'], 'root')]
+    public function canonicalDropsEmptyAndDotSegments(string $path, string $expected): void
+    {
+        Assert::same(
+            PathValidator::canonical($path),
+            $expected,
+            "Canonical form of '{$path}' must match.",
+        );
+    }
+
     #[DataProvider(PathValidatorProvider::class . '::paths')]
     public function classifiesAbsoluteAndTraversalPaths(string $path, bool $absolute, bool $traversal): void
     {

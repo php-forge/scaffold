@@ -111,11 +111,11 @@ final class ProjectConfigTest
      * Ensures non-string allowlist entries are dropped and counted.
      */
     /**
-     * Ensures `ignore` keeps its non-empty strings with forward slashes, from the `extra` section and from the file.
+     * Ensures `ignore` keeps its non-empty strings in canonical form, from the `extra` section and from the file.
      */
-    public function ignoreKeepsNonEmptyStringsWithForwardSlashes(): void
+    public function ignoreKeepsNonEmptyStringsInCanonicalForm(): void
     {
-        $scaffold = ['allowed-packages' => ['p/a'], 'ignore' => ['docs/*.md', '', 7, 'public\\css\\site.css']];
+        $scaffold = ['allowed-packages' => ['p/a'], 'ignore' => ['docs/*.md', '', 7, '.\\public\\css//site.css']];
 
         file_put_contents(
             "{$this->tempDir}/composer.json",
@@ -130,7 +130,7 @@ final class ProjectConfigTest
                 ProjectConfig::fromExtra([])->ignore,
             ],
             [['docs/*.md', 'public/css/site.css'], ['docs/*.md', 'public/css/site.css'], [], []],
-            'Only non-empty strings must be kept, with forward slashes; anything else means no pattern.',
+            'Only non-empty strings must be kept, without redundant segments; anything else means no pattern.',
         );
     }
 

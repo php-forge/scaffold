@@ -7,6 +7,7 @@ namespace PHPForge\Scaffold\Config;
 use JsonException;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Filesystem;
+use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
 use function in_array;
@@ -14,7 +15,6 @@ use function is_array;
 use function is_file;
 use function is_string;
 use function json_decode;
-use function str_replace;
 
 /**
  * Represents the consumer settings read from the project `composer.json`: `extra.scaffold` and `config.vendor-dir`.
@@ -130,7 +130,7 @@ final readonly class ProjectConfig
         if (is_array($rawIgnore)) {
             foreach ($rawIgnore as $pattern) {
                 if (is_string($pattern) && $pattern !== '') {
-                    $ignore[] = str_replace('\\', '/', $pattern);
+                    $ignore[] = PathValidator::canonical($pattern);
                 }
             }
         }

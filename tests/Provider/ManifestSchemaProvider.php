@@ -245,6 +245,23 @@ final class ManifestSchemaProvider
                 ],
             ),
         ];
+        yield 'redundant segments in patterns' => [
+            [
+                'copy' => ['src'],
+                'exclude' => ['./src//*.bak', 'src\\.\\tmp/**'],
+                'modes' => ['./config//params.php' => 'preserve'],
+                'merge' => ['.\\.gitignore' => 'list'],
+                'remove' => ['./views/./about.php'],
+            ],
+            false,
+            self::validated(
+                [['from' => 'src', 'to' => 'src']],
+                ['src/*.bak', 'src/tmp/**'],
+                ['config/params.php' => FileMode::Preserve],
+                ['.gitignore' => MergeStrategyKind::ListFile],
+                remove: ['views/about.php'],
+            ),
+        ];
         yield 'colon past the drive-letter position' => [
             ['copy' => ['some/module:file.php']],
             false,

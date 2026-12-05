@@ -25,6 +25,27 @@ final class PathValidator
     private const string RESERVED_DESTINATION = 'scaffold-lock.json';
 
     /**
+     * Returns `$path` with forward slashes and without empty or `.` segments, so every spelling of one relative path
+     * (`./a.txt`, `a//b.txt`, `a/./b.txt`) is the same string; a path that only names the root becomes `.`.
+     *
+     * @param string $path Relative path or glob pattern; a leading separator is dropped, so check
+     * {@see self::isAbsolute()} first.
+     *
+     * @return string Canonical relative path, or `.` for the root.
+     */
+    public static function canonical(string $path): string
+    {
+        $segments = array_filter(
+            explode('/', str_replace('\\', '/', $path)),
+            static fn(string $segment): bool => $segment !== '' && $segment !== '.',
+        );
+
+        return $segments === []
+            ? '.'
+            : implode('/', $segments);
+    }
+
+    /**
      * Returns whether `$path` contains a `..` segment, splitting on forward slashes and backslashes.
      *
      * @param string $path Path to check.

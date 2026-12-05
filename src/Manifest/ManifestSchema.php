@@ -11,16 +11,13 @@ use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
 use function array_column;
-use function array_filter;
 use function array_is_list;
 use function array_key_exists;
-use function explode;
 use function implode;
 use function in_array;
 use function is_array;
 use function is_string;
 use function sort;
-use function str_replace;
 
 /**
  * Validates a provider manifest and normalises it into typed `copy`, `exclude`, `modes`, `merge`, `extends` and
@@ -115,36 +112,6 @@ final class ManifestSchema
     }
 
     /**
-     * Returns `$path` with forward slashes and without empty or `.` segments, so every spelling of one path
-     * (`./a.txt`, `a//b.txt`, `a/./b.txt`) yields the same destination; a path that only names the root becomes `.`.
-     *
-     * @param string $path Relative path without `..` segments.
-     *
-     * @return string Canonical relative path, or `.` for the root.
-     */
-    private static function canonical(string $path): string
-    {
-        $segments = array_filter(
-            explode('/', self::toForwardSlashes($path)),
-            static fn(string $segment): bool => $segment !== '' && $segment !== '.',
-        );
-
-        return $segments === [] ? '.' : implode('/', $segments);
-    }
-
-    /**
-     * Converts the backslash separators of a path to forward slashes.
-     *
-     * @param string $path Path to convert.
-     *
-     * @return string Path with forward slashes only.
-     */
-    private static function toForwardSlashes(string $path): string
-    {
-        return str_replace('\\', '/', $path);
-    }
-
-    /**
      * Validates the required `copy` list, normalising string entries to `{from, to}` pairs with the same path, and
      * every path to forward slashes without empty or `.` segments.
      *
@@ -181,7 +148,7 @@ final class ManifestSchema
             if (is_string($entry)) {
                 $this->assertSafeRelativePath($entry, 'copy');
 
-                $path = self::canonical($entry);
+                $path = PathValidator::canonical($entry);
 
                 $entries[] = ['from' => $path, 'to' => $path];
 
@@ -193,8 +160,8 @@ final class ManifestSchema
                 $this->assertSafeRelativePath($entry['to'], 'copy.to');
 
                 $entries[] = [
-                    'from' => self::canonical($entry['from']),
-                    'to' => self::canonical($entry['to']),
+                    'from' => PathValidator::canonical($entry['from']),
+                    'to' => PathValidator::canonical($entry['to']),
                 ];
 
                 continue;
@@ -249,7 +216,7 @@ final class ManifestSchema
                 );
             }
 
-            $resolved[$pattern] = $enum::tryFrom($value) ?? throw new RuntimeException(
+            $resolved[PathValidator::canonical($pattern)] = $enum::tryFrom($value) ?? throw new RuntimeException(
                 Message::MANIFEST_MAP_VALUE_INVALID->getMessage(
                     $key,
                     $pattern,
@@ -289,7 +256,7 @@ final class ManifestSchema
         foreach ($raw['exclude'] as $pattern) {
             $this->assertSafeRelativePath($pattern, 'exclude');
 
-            $patterns[] = $pattern;
+            $patterns[] = PathValidator::canonical($pattern);
         }
 
         return $patterns;
@@ -388,7 +355,7 @@ final class ManifestSchema
         foreach ($remove as $pattern) {
             $this->assertSafeRelativePath($pattern, 'remove');
 
-            $patterns[] = self::toForwardSlashes($pattern);
+            $patterns[] = PathValidator::canonical($pattern);
         }
 
         return $patterns;
