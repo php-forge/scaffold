@@ -71,7 +71,9 @@ unsafe lock destination, `orphan`, `missing`, `error` for a read, manifest or st
 
 A tracked file that another provider ships now, because a layer was added or dropped, shows both in the `Provider`
 column as `<recorded> -> <next>`; its state is already compared with the stub of the next provider. In the JSON report
-the same file carries `next-provider`.
+the same file carries `next-provider`. The next provider is the one that ships the file now: it becomes the recorded one
+when a run or `reapply` writes the file, so a `conflict` file keeps showing both until you resolve it. An ejected file,
+and a file whose recorded provider cannot be loaded, show only the recorded provider.
 
 Notices on stderr:
 
@@ -113,11 +115,11 @@ Notices on stderr:
 }
 ```
 
-| Key         | Type                                                                                                                                                                              |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `files`     | Object keyed by destination; each value has `provider`, `mode` and `status` (one of the states above), and `next-provider` when another provider writes the file on the next run. |
-| `providers` | Object keyed by the providers recorded in the lock; `lock` and `installed` are version strings or `null`.                                                                         |
-| `summary`   | `total` and one count per state, always all ten keys, in the order shown.                                                                                                         |
+| Key         | Type                                                                                                                                                                 |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `files`     | Object keyed by destination; each value has `provider`, `mode` and `status` (one of the states above), and `next-provider` when another provider ships the file now. |
+| `providers` | Object keyed by the providers recorded in the lock; `lock` and `installed` are version strings or `null`.                                                            |
+| `summary`   | `total` and one count per state, always all ten keys, in the order shown.                                                                                            |
 
 `status` exits with `1` when any file is in the `error` state. With `--exit-code`, it also exits with `1` when any file
 is neither `synced` nor `ejected`, `pending` included; this is the CI gate:

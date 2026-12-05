@@ -22,6 +22,7 @@ use PHPForge\Scaffold\Scaffold\Modes\{
 use Throwable;
 
 use function array_filter;
+use function array_intersect_key;
 use function array_keys;
 use function array_map;
 use function array_shift;
@@ -161,6 +162,9 @@ final readonly class ScaffoldRunner
             // Removals apply even when every file of the provider is excluded and it ships nothing itself.
             MappingMerger::remove($merged, $manifest->remove);
 
+            // A removed destination forgets who overrode it: a provider that ships it again starts from nothing.
+            $overrides = array_intersect_key($overrides, $merged);
+
             if ($mappings === []) {
                 $this->out->writeStderr(
                     ConsoleMessage::SCAFFOLD_PROVIDER_MAPPINGS_EMPTY->getMessage($name),
@@ -171,13 +175,15 @@ final readonly class ScaffoldRunner
                 continue;
             }
 
-            $overrides = [...$overrides, ...MappingMerger::merge($merged, $mappings)];
+            foreach (MappingMerger::merge($merged, $mappings) as [$mapping, $previous]) {
+                $overrides[$mapping->destination] = [$mapping->providerName, $previous->providerName];
+            }
         }
 
         // The project has the last word: a destination it ignores is taken from no provider.
         MappingMerger::remove($merged, $config->ignore);
 
-        $this->reportOverrides($overrides, $merged);
+        $this->reportOverrides(array_intersect_key($overrides, $merged));
 
         if ($merged === []) {
             if ($this->lockFile->exists()) {
@@ -522,27 +528,16 @@ final readonly class ScaffoldRunner
     }
 
     /**
-     * Writes one notice per pair of providers with the number of files the winner takes from the other, counting only
-     * the overrides that still decide who writes the file.
+     * Writes one notice per pair of providers with the number of files the winner takes from the other.
      *
-     * @param list<array{FileMapping, FileMapping}> $overrides Pairs of a mapping and the mapping it replaced.
-     * @param array<array-key, FileMapping> $merged Final mappings keyed by destination.
+     * @param array<array-key, array{string, string}> $overrides Winner and overridden provider of each destination
+     * that is still shipped, keyed by destination.
      */
-    private function reportOverrides(array $overrides, array $merged): void
+    private function reportOverrides(array $overrides): void
     {
-        $final = [];
-
-        foreach ($overrides as [$mapping, $previous]) {
-            // An override that a later provider, a `remove` or the project's `ignore` undid is not reported, and a
-            // destination counts once: providers repeated in `allowed-packages` override it again with each turn.
-            if (($merged[$mapping->destination] ?? null) === $mapping) {
-                $final[$mapping->destination] = [$mapping->providerName, $previous->providerName];
-            }
-        }
-
         $counts = [];
 
-        foreach ($final as [$winner, $loser]) {
+        foreach ($overrides as [$winner, $loser]) {
             $counts[$winner][$loser] ??= 0;
             $counts[$winner][$loser]++;
         }

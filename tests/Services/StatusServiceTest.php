@@ -120,6 +120,31 @@ final class StatusServiceTest
     }
 
     /**
+     * Ensures a file recorded for a provider that failed to load names no next provider, although a loaded provider
+     * ships the same destination: the failed provider keeps its files.
+     */
+    public function fileOfAFailedProviderNamesNoNextProvider(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/other', 'p/broken'])
+            ->provider('p/other', ['a.txt' => "a\n"])
+            ->provider('p/broken', ['a.txt' => "a\n"])
+            ->file('a.txt', "a\n")
+            ->track('a.txt', 'p/broken')
+            ->file('vendor/p/broken/composer.json', '{broken');
+
+        $out = new BufferedOutputWriter();
+
+        (new StatusService())->run($project->context(), $out, true);
+
+        Assert::same(
+            self::files($out->stdoutBuffer),
+            ['a.txt' => ['provider' => 'p/broken', 'mode' => 'replace', 'status' => 'synced']],
+            'The file must keep its recorded provider without a next one.',
+        );
+    }
+
+    /**
      * Ensures a tracked file that another provider ships now names that provider, in the table and in the JSON
      * document; a file that keeps its owner and an ejected file, which no run writes, do not.
      */

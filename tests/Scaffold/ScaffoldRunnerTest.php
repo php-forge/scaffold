@@ -729,6 +729,65 @@ final class ScaffoldRunnerTest
     }
 
     /**
+     * Ensures a provider listed twice keeps the override it made in its first turn and the mode it inherited there.
+     */
+    public function overrideAndInheritedModeSurviveAProviderListedTwice(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['x.txt' => "a\n"], ['x.txt' => 'preserve'])
+            ->provider('p/b', ['x.txt' => "b\n"]);
+
+        $out = new BufferedOutputWriter();
+
+        $this->runner(['p/a', 'p/b'], $out)
+            ->run(
+                new ProjectConfig(['p/a', 'p/b', 'p/b']),
+                [
+                    'p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a"),
+                    'p/b' => new ProviderPackage('p/b', '1.0.0', "{$this->tempDir}/vendor/p/b"),
+                ],
+                $this->tempDir,
+            );
+
+        Assert::same(
+            [$out->stdoutBuffer, $project->lock()->read()['files']['x.txt']['mode'] ?? null],
+            [Message::SCAFFOLD_OVERRIDE->getMessage('p/b', 1, 'file', 'p/a') . PHP_EOL, 'preserve'],
+            'The override must be reported once and the file must keep the inherited mode.',
+        );
+    }
+
+    /**
+     * Ensures an override whose destination a later provider removes is forgotten, although the overriding provider is
+     * listed again and ships the destination into the empty place.
+     */
+    public function overrideOfARemovedDestinationIsNotReportedWhenItIsShippedAgain(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['x.txt' => "a\n"], ['x.txt' => 'replace'])
+            ->provider('p/b', ['x.txt' => "b\n"], ['x.txt' => 'replace'])
+            ->provider('p/remove', ['r.txt' => "r\n"], remove: ['x.txt']);
+
+        $out = new BufferedOutputWriter();
+
+        $this->runner(['p/a', 'p/b', 'p/remove'], $out)
+            ->run(
+                new ProjectConfig(['p/a', 'p/b', 'p/remove', 'p/b']),
+                [
+                    'p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a"),
+                    'p/b' => new ProviderPackage('p/b', '1.0.0', "{$this->tempDir}/vendor/p/b"),
+                    'p/remove' => new ProviderPackage('p/remove', '1.0.0', "{$this->tempDir}/vendor/p/remove"),
+                ],
+                $this->tempDir,
+            );
+
+        Assert::same(
+            [$out->stdoutBuffer, file_get_contents("{$this->tempDir}/x.txt")],
+            ['', "b\n"],
+            'The file must be shipped by the repeated provider without an override notice.',
+        );
+    }
+
+    /**
      * Ensures a destination that providers repeated in `allowed-packages` override in each of their turns is counted
      * once, for the pair that decides it last.
      */

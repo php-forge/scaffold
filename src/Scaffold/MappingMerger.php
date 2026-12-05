@@ -28,20 +28,23 @@ final class MappingMerger
         foreach ($mappings as $mapping) {
             $previous = $merged[$mapping->destination] ?? null;
 
-            if ($previous !== null && $previous->providerName !== $mapping->providerName) {
-                if (!$mapping->modeDeclared) {
-                    // A provider that overrides a destination without naming a mode keeps the mode it finds there.
-                    $mapping = new FileMapping(
-                        $mapping->destination,
-                        $mapping->source,
-                        $previous->mode,
-                        $mapping->providerName,
-                        $mapping->providerPath,
-                        $mapping->mergeStrategy ?? $previous->mergeStrategy,
-                        false,
-                    );
-                }
+            $sameProvider = $previous?->providerName === $mapping->providerName;
 
+            // A provider that overrides a destination without naming a mode keeps the mode it finds there; applied
+            // again, as a name repeated in `allowed-packages` is, it keeps the mode it inherited the first time.
+            if ($previous !== null && !$mapping->modeDeclared && (!$sameProvider || !$previous->modeDeclared)) {
+                $mapping = new FileMapping(
+                    $mapping->destination,
+                    $mapping->source,
+                    $previous->mode,
+                    $mapping->providerName,
+                    $mapping->providerPath,
+                    $mapping->mergeStrategy ?? $previous->mergeStrategy,
+                    false,
+                );
+            }
+
+            if ($previous !== null && !$sameProvider) {
                 $overrides[] = [$mapping, $previous];
             }
 
