@@ -19,8 +19,8 @@ final class ManifestSchemaProvider
      */
     public static function invalidManifests(): iterable
     {
-        $external = 'copy, exclude, extends, merge, modes';
-        $inline = 'allowed-packages, auto, copy, exclude, extends, manifest, merge, modes';
+        $external = 'copy, exclude, extends, merge, modes, remove';
+        $inline = 'allowed-packages, auto, copy, exclude, extends, manifest, merge, modes, remove';
 
         yield 'consumer key in manifest body' => [
             ['copy' => ['src'], 'auto' => false],
@@ -132,6 +132,21 @@ final class ManifestSchemaProvider
             false,
             Message::MANIFEST_EXTENDS_NOT_LIST->getMessage(),
         ];
+        yield 'remove not a list' => [
+            ['copy' => ['src'], 'remove' => ['a' => 'x.php']],
+            false,
+            Message::MANIFEST_REMOVE_NOT_LIST->getMessage(),
+        ];
+        yield 'remove not an array' => [
+            ['copy' => ['src'], 'remove' => 'x.php'],
+            false,
+            Message::MANIFEST_REMOVE_NOT_LIST->getMessage(),
+        ];
+        yield 'remove traversal entry' => [
+            ['copy' => ['src'], 'remove' => ['../bad']],
+            false,
+            Message::MANIFEST_ENTRY_TRAVERSAL->getMessage('remove', '../bad'),
+        ];
         yield 'merge list' => [
             ['copy' => ['src'], 'merge' => ['ini']],
             false,
@@ -241,6 +256,11 @@ final class ManifestSchemaProvider
             false,
             self::validated([['from' => 'src', 'to' => 'src']], extends: ['p/base', 'p/other']),
         ];
+        yield 'every removed destination with forward slashes' => [
+            ['copy' => ['src'], 'remove' => ['views/about.php', 'public\\css\\*.css']],
+            false,
+            self::validated([['from' => 'src', 'to' => 'src']], remove: ['views/about.php', 'public/css/*.css']),
+        ];
         yield 'every mode' => [
             [
                 'copy' => ['src'],
@@ -309,6 +329,7 @@ final class ManifestSchemaProvider
      * @param array<array-key, FileMode> $modes Resolved `modes` map.
      * @param array<array-key, MergeStrategyKind> $merge Resolved `merge` map.
      * @param list<string> $extends Provider names the manifest extends.
+     * @param list<string> $remove Destination patterns the manifest removes.
      *
      * @return array<string, mixed> Validated manifest.
      */
@@ -318,6 +339,7 @@ final class ManifestSchemaProvider
         array $modes = [],
         array $merge = [],
         array $extends = [],
+        array $remove = [],
     ): array {
         return [
             'copy' => $copy,
@@ -325,6 +347,7 @@ final class ManifestSchemaProvider
             'modes' => $modes,
             'merge' => $merge,
             'extends' => $extends,
+            'remove' => $remove,
         ];
     }
 }

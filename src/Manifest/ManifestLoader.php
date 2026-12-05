@@ -96,6 +96,7 @@ final readonly class ManifestLoader
         return new ProviderManifest(
             $this->expander->expand($validated, $packagePath, $packageName),
             $validated['extends'],
+            $validated['remove'],
         );
     }
 

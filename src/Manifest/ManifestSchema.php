@@ -21,8 +21,8 @@ use function sort;
 use function str_replace;
 
 /**
- * Validates a provider manifest and normalises it into typed `copy`, `exclude`, `modes`, `merge` and `extends`
- * entries.
+ * Validates a provider manifest and normalises it into typed `copy`, `exclude`, `modes`, `merge`, `extends` and
+ * `remove` entries.
  *
  * @phpstan-type CopyEntry array{from: string, to: string}
  * @phpstan-type ValidatedManifest array{
@@ -31,6 +31,7 @@ use function str_replace;
  *   modes: array<array-key, FileMode>,
  *   merge: array<array-key, MergeStrategyKind>,
  *   extends: list<non-empty-string>,
+ *   remove: list<string>,
  * }
  */
 final class ManifestSchema
@@ -42,7 +43,7 @@ final class ManifestSchema
     /**
      * Keys of a manifest body.
      */
-    private const array MANIFEST_KEYS = ['copy', 'exclude', 'extends', 'merge', 'modes'];
+    private const array MANIFEST_KEYS = ['copy', 'exclude', 'extends', 'merge', 'modes', 'remove'];
 
     /**
      * Validates a raw decoded manifest array and returns the typed structure.
@@ -59,10 +60,12 @@ final class ManifestSchema
      *   modes: array<array-key, FileMode>,
      *   merge: array<array-key, MergeStrategyKind>,
      *   extends: list<non-empty-string>,
+     *   remove: list<string>,
      * }
      * Typed manifest with `copy[]` entries normalised to `{from, to}` form, `modes` values resolved to
      * {@see FileMode} cases, `merge` values resolved to {@see MergeStrategyKind} cases and `extends` as the provider
-     * names this provider layers on, without duplicates.
+     * names this provider layers on, without duplicates, and `remove` as the destination patterns it takes away from
+     * the providers applied before it.
      */
     public function validate(array $raw, bool $inline = false): array
     {
@@ -74,6 +77,7 @@ final class ManifestSchema
             'modes' => $this->validateEnumMap($raw, 'modes', FileMode::class, 'mode', false),
             'merge' => $this->validateEnumMap($raw, 'merge', MergeStrategyKind::class, 'strategy', true),
             'extends' => $this->validateExtends($raw),
+            'remove' => $this->validateRemove($raw),
         ];
     }
 
@@ -334,5 +338,39 @@ final class ManifestSchema
                 );
             }
         }
+    }
+
+    /**
+     * Validates the optional `remove` key: destinations this provider takes away from the providers applied before it.
+     *
+     * @param array<mixed> $raw Raw manifest array.
+     *
+     * @throws RuntimeException when `remove` is not a list or holds an unsafe pattern.
+     *
+     * @return list<string> Non-empty, relative, non-traversal destination paths or patterns with forward slashes.
+     */
+    private function validateRemove(array $raw): array
+    {
+        if (!array_key_exists('remove', $raw)) {
+            return [];
+        }
+
+        $remove = $raw['remove'];
+
+        if (!is_array($remove) || !array_is_list($remove)) {
+            throw new RuntimeException(
+                Message::MANIFEST_REMOVE_NOT_LIST->getMessage(),
+            );
+        }
+
+        $patterns = [];
+
+        foreach ($remove as $pattern) {
+            $this->assertSafeRelativePath($pattern, 'remove');
+
+            $patterns[] = self::toForwardSlashes($pattern);
+        }
+
+        return $patterns;
     }
 }

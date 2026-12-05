@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Scaffold;
 
-use PHPForge\Scaffold\Manifest\FileMapping;
+use PHPForge\Scaffold\Manifest\{FileMapping, Glob};
 
 /**
  * Merges provider file mappings by destination; a later provider overrides an earlier one for the same destination.
@@ -49,5 +49,22 @@ final class MappingMerger
         }
 
         return $overrides;
+    }
+
+    /**
+     * Takes away from `$merged` the destinations that match `$patterns`, so the provider applied next can drop files
+     * of the providers applied before it.
+     *
+     * @param array<array-key, FileMapping> $merged Mappings keyed by destination, updated in place.
+     * @param list<string> $patterns Destination paths or glob patterns to take away.
+     */
+    public static function remove(array &$merged, array $patterns): void
+    {
+        foreach ($merged as $destination => $_) {
+            // PHP turns integer-like destinations ("123") into integer array keys.
+            if (Glob::matchesAny($patterns, (string) $destination)) {
+                unset($merged[$destination]);
+            }
+        }
     }
 }

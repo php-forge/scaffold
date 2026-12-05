@@ -144,7 +144,8 @@ final readonly class ScaffoldRunner
                 throw new ScaffoldException($message, previous: $failure);
             }
 
-            $mappings = ($manifests[$name] ?? new ProviderManifest([]))->mappings;
+            $manifest = $manifests[$name] ?? new ProviderManifest([]);
+            $mappings = $manifest->mappings;
 
             // Recorded only after a successful load, so a failing provider never advances its version in the lock.
             $providerEntries[$name] = [
@@ -155,6 +156,9 @@ final readonly class ScaffoldRunner
                     PathResolver::realpathOrFallback($projectRoot),
                 ),
             ];
+
+            // Removals apply even when every file of the provider is excluded and it ships nothing itself.
+            MappingMerger::remove($merged, $manifest->remove);
 
             if ($mappings === []) {
                 $this->out->writeStderr(

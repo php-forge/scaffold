@@ -189,6 +189,11 @@ enum Message: string
         . 'root.';
 
     /**
+     * Error when the manifest `remove` value is not a list.
+     */
+    case MANIFEST_REMOVE_NOT_LIST = 'Manifest "remove" must be a list of destination paths or patterns when present.';
+
+    /**
      * Error when a source file cannot be copied to its destination.
      */
     case MODE_COPY_FAILED = 'Could not copy "%s" to "%s".';

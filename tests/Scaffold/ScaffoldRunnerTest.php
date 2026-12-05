@@ -29,6 +29,7 @@ use function array_key_exists;
 use function dirname;
 use function file_put_contents;
 use function implode;
+use function is_file;
 use function ltrim;
 use function realpath;
 use function str_replace;
@@ -310,6 +311,45 @@ final class ScaffoldRunnerTest
                 (new LockFile($this->tempDir))->read()['files']['a.txt'] ?? [],
             ),
             "Flag 'adopted' must be cleared.",
+        );
+    }
+
+    /**
+     * Ensures a destination removed by a later provider is not written on a fresh project and becomes an orphan on an
+     * installed one, where it stays on disk until it is pruned.
+     */
+    #[DataSet([false], 'fresh project')]
+    #[DataSet([true], 'installed project')]
+    public function laterProviderTakesAwayADestinationOfAnEarlierOne(bool $installed): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/base', ['about.txt' => "about\n", 'home.txt' => "home\n"])
+            ->provider('p/layer', ['layer.txt' => "layer\n"], remove: ['about.txt']);
+
+        if ($installed) {
+            $project->file('about.txt', "about\n")->track('about.txt', 'p/base');
+        }
+
+        $summary = $this->runner(['p/base', 'p/layer'], new BufferedOutputWriter())
+            ->run(
+                new ProjectConfig(['p/base', 'p/layer']),
+                [
+                    'p/base' => new ProviderPackage('p/base', '1.0.0', "{$this->tempDir}/vendor/p/base"),
+                    'p/layer' => new ProviderPackage('p/layer', '1.0.0', "{$this->tempDir}/vendor/p/layer"),
+                ],
+                $this->tempDir,
+            );
+
+        Assert::same(
+            [
+                is_file("{$this->tempDir}/about.txt"),
+                is_file("{$this->tempDir}/home.txt"),
+                is_file("{$this->tempDir}/layer.txt"),
+                $summary->written,
+                $summary->orphan,
+            ],
+            [$installed, true, true, 2, $installed ? 1 : 0],
+            'Only the other files may be written; a file already installed must stay and count as an orphan.',
         );
     }
 
@@ -683,6 +723,39 @@ final class ScaffoldRunnerTest
             [$project->lock()->read()['files']['params.php']['mode'] ?? null, $out->stderrBuffer],
             ['preserve', ''],
             "The lock must record 'preserve' and nothing may be warned.",
+        );
+    }
+
+    /**
+     * Ensures a provider whose files are all excluded still takes away the destinations it removes.
+     */
+    public function providerThatShipsNothingStillTakesAwayWhatItRemoves(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->provider('p/base', ['about.txt' => "about\n", 'home.txt' => "home\n"])
+            ->stub('p/layer', 'only.txt', "x\n");
+
+        $out = new BufferedOutputWriter();
+
+        $this->runner(['p/base', 'p/layer'], $out)
+            ->run(
+                new ProjectConfig(['p/base', 'p/layer']),
+                [
+                    'p/base' => new ProviderPackage('p/base', '1.0.0', "{$this->tempDir}/vendor/p/base"),
+                    'p/layer' => new ProviderPackage(
+                        'p/layer',
+                        '1.0.0',
+                        "{$this->tempDir}/vendor/p/layer",
+                        ['scaffold' => ['copy' => ['stubs'], 'exclude' => ['**'], 'remove' => ['about.txt']]],
+                    ),
+                ],
+                $this->tempDir,
+            );
+
+        Assert::same(
+            [is_file("{$this->tempDir}/about.txt"), is_file("{$this->tempDir}/home.txt"), $out->stderrBuffer],
+            [false, true, Message::SCAFFOLD_PROVIDER_MAPPINGS_EMPTY->getMessage('p/layer') . PHP_EOL],
+            'The removed file must not be written although the provider ships nothing.',
         );
     }
 

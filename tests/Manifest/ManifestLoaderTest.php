@@ -146,15 +146,15 @@ final class ManifestLoaderTest
         $this->seed('src/Foo.php');
 
         $manifest = $this->loader()->manifestFromExtra(
-            ['scaffold' => ['copy' => ['src'], 'extends' => ['p/base']]],
+            ['scaffold' => ['copy' => ['src'], 'extends' => ['p/base'], 'remove' => ['old.php']]],
             'pkg/example',
             $this->tempDir,
         );
 
         Assert::equals(
-            [$manifest->mappings, $manifest->extends],
-            [[$this->mapping('src/Foo.php', 'src/Foo.php', FileMode::Replace, 'pkg/example')], ['p/base']],
-            'Mappings and extended providers must both be returned.',
+            [$manifest->mappings, $manifest->extends, $manifest->remove],
+            [[$this->mapping('src/Foo.php', 'src/Foo.php', FileMode::Replace, 'pkg/example')], ['p/base'], ['old.php']],
+            'Mappings, extended providers and removed destinations must all be returned.',
         );
     }
 
@@ -168,8 +168,8 @@ final class ManifestLoaderTest
         $manifest = $this->loader()->manifestFromPath('p/a', $this->tempDir);
 
         Assert::same(
-            [$manifest->mappings, $manifest->extends],
-            [[], []],
+            [$manifest->mappings, $manifest->extends, $manifest->remove],
+            [[], [], []],
             'Manifest must be empty.',
         );
     }
@@ -198,7 +198,7 @@ final class ManifestLoaderTest
         $this->seed('scaffold.json', '{"copy": ["src"], "allowed-packages": ["a/b"]}');
 
         Expect::exception(RuntimeException::class)
-            ->withMessage(Message::MANIFEST_KEY_UNKNOWN->getMessage('allowed-packages', 'copy, exclude, extends, merge, modes'));
+            ->withMessage(Message::MANIFEST_KEY_UNKNOWN->getMessage('allowed-packages', 'copy, exclude, extends, merge, modes, remove'));
 
         $this
             ->loader()

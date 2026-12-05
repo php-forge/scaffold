@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: reapply a file from the provider that ships it now when its lock entry names a provider that is no longer allowed.
 - feat: add the `extends` manifest key so a provider is applied after the providers it layers on, whatever the `allowed-packages` order.
 - feat!: a provider that overrides a file without naming a mode inherits the mode and merge strategy of the provider it overrides.
+- feat: add the `remove` manifest key so a provider takes destinations away from the providers applied before it.
 
 ## 0.3.0 December 05, 2026
 

@@ -14,8 +14,8 @@ revision; if a guide is excluded from the archive, consult the matching reposito
 documentation. Installing this skill does not install dependencies or authorize mutations.
 
 The supported interface is the Composer plugin, the `vendor/bin/scaffold` commands, the root `extra.scaffold` keys, the
-provider manifest keys (`copy`, `exclude`, `modes`, `merge`, `extends`) and the `scaffold-lock.json` format. Classes
-under `PHPForge\Scaffold` are implementation details and out of scope for this skill.
+provider manifest keys (`copy`, `exclude`, `modes`, `merge`, `extends`, `remove`) and the `scaffold-lock.json` format.
+Classes under `PHPForge\Scaffold` are implementation details and out of scope for this skill.
 
 ## Package contracts
 
@@ -28,8 +28,9 @@ hooks). A provider declares its manifest inline in `extra.scaffold` or in the fi
 before an operation. For one destination the provider listed later in `allowed-packages` wins, except that a provider is
 always applied after the providers its manifest `extends`; `extends` orders and grants nothing, and an extended provider
 that is not allowed and installed fails the run. A provider that overrides a destination without naming a mode for it
-inherits the mode and merge strategy of the provider it overrides. The lock records per file `hash` (the destination as
-scaffold last left it) and `stub-hash` (the provider source at that moment).
+inherits the mode and merge strategy of the provider it overrides. `remove` takes destinations away from the providers
+applied before; files already written become orphans. The lock records per file `hash` (the destination as scaffold last
+left it) and `stub-hash` (the provider source at that moment).
 
 Do not "fix" these intended behaviors:
 

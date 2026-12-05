@@ -110,4 +110,22 @@ final class MappingMergerTest
             'Mode and strategy must be inherited only without a declared mode, and reported as inherited.',
         );
     }
+
+    public function removeTakesAwayEveryDestinationThatMatchesAPattern(): void
+    {
+        $about = new FileMapping('views/about.php', 's', FileMode::Replace, 'p/base', '/base');
+        $home = new FileMapping('views/home.php', 's', FileMode::Replace, 'p/base', '/base');
+        $css = new FileMapping('public/css/site.css', 's', FileMode::Replace, 'p/base', '/base');
+        $numeric = new FileMapping('123', 's', FileMode::Replace, 'p/base', '/base');
+
+        $merged = ['views/about.php' => $about, 'views/home.php' => $home, 'public/css/site.css' => $css, '123' => $numeric];
+
+        MappingMerger::remove($merged, ['views/about.php', 'public/css/*.css', '123']);
+
+        Assert::same(
+            $merged,
+            ['views/home.php' => $home],
+            'An exact path, a pattern and an integer-like destination must be taken away; the rest must stay.',
+        );
+    }
 }

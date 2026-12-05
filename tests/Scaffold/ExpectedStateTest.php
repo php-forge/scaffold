@@ -85,6 +85,22 @@ final class ExpectedStateTest
         );
     }
 
+    public function layerTakesAwayTheDestinationsItRemovesFromItsBase(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/base', 'p/layer'])
+            ->provider('p/base', ['about.txt' => "about\n", 'home.txt' => "home\n"])
+            ->provider('p/layer', ['layer.txt' => "layer\n"], remove: ['about.txt']);
+
+        $state = ExpectedState::build($project->context(), []);
+
+        Assert::same(
+            [array_keys($state->all()), $state->warnings],
+            [['home.txt', 'layer.txt'], []],
+            'The removed destination must not be expected and nothing may be warned.',
+        );
+    }
+
     public function notAllowedAndNotInstalledProvidersAreIgnored(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -264,6 +280,22 @@ final class ExpectedStateTest
             [$state->warnings, $state->mapping('a.txt')?->providerName],
             [[ConsoleMessage::SCAFFOLD_PROVIDER_ROOT_OUTSIDE_VENDOR->getMessage('p/a')], 'p/a'],
             'Root warning must be collected and the default root must still load the manifest.',
+        );
+    }
+
+    public function repeatedProviderIsAppliedAgainWithoutExtendsLikeARealRun(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/base', 'p/layer', 'p/base'])
+            ->provider('p/base', ['about.txt' => "about\n"])
+            ->provider('p/layer', ['layer.txt' => "layer\n"], remove: ['about.txt']);
+
+        $state = ExpectedState::build($project->context(), []);
+
+        Assert::same(
+            $state->mapping('about.txt')?->providerName,
+            'p/base',
+            'The repeated provider must ship the destination again after the removal.',
         );
     }
 }
