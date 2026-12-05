@@ -6,7 +6,7 @@ namespace PHPForge\Scaffold\Scaffold;
 
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Filesystem;
-use PHPForge\Scaffold\Manifest\FileMapping;
+use PHPForge\Scaffold\Manifest\{FileMapping, FileMode};
 use PHPForge\Scaffold\Merge\StrategyResolver;
 use PHPForge\Scaffold\Scaffold\Lock\Hasher;
 use PHPForge\Scaffold\Scaffold\Modes\PrependMode;
@@ -14,7 +14,6 @@ use RuntimeException;
 
 use function array_map;
 use function hash;
-use function implode;
 
 /**
  * Reads the provider side of a mapping: one stub, or, for an `append` or `prepend` destination that several providers
@@ -49,25 +48,27 @@ final class Stub
     }
 
     /**
-     * Returns the hash recorded as `stub-hash`: the hash of the stub, or, for a stacked mapping, one hash over the
-     * hashes of every stub, so a change in any of them is a change of the whole.
+     * Returns the hash recorded as `stub-hash`: the hash of the stub, or, for a stacked mapping, the hash of the
+     * content its stubs leave in an empty destination.
      *
      * @param FileMapping $mapping Mapping whose stubs are hashed.
      *
-     * @throws RuntimeException when a stub cannot be hashed.
+     * @throws RuntimeException when a stub cannot be read or hashed, or the merge strategy rejects a document.
      *
      * @return string Hash with the `sha256:` prefix.
      */
     public static function hash(FileMapping $mapping): string
     {
-        $hashes = array_map(
-            static fn(FileMapping $part): string => Hasher::hash(
-                PathResolver::source($part->providerPath, $part->source),
-            ),
-            self::parts($mapping),
-        );
+        if ($mapping->stack === []) {
+            return Hasher::hash(PathResolver::source($mapping->providerPath, $mapping->source));
+        }
 
-        return $mapping->stack === [] ? $hashes[0] : 'sha256:' . hash('sha256', implode("\n", $hashes));
+        // What the stubs alone leave in a file: it changes with any of them, and a file that holds nothing else has
+        // this hash, which is how `prune` tells provider content from a file the project added to.
+        return 'sha256:' . hash(
+            'sha256',
+            $mapping->mode === FileMode::Prepend ? self::prepend($mapping, null) : self::append($mapping, null),
+        );
     }
 
     /**

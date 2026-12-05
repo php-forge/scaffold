@@ -163,9 +163,8 @@ indent_size = 2
 - A destination or a stub that is not valid JSON fails the file:
   `The file is not valid JSON, so it cannot be merged: Syntax error.` Comments are not JSON.
 - An invalid stub fails the file also when the destination does not exist yet, so a broken document is never written.
-- Numbers are read as PHP reads them. A float beyond its range (`1e400`) fails the file, and so does an integer beyond
-  it (`9223372036854775809`) when the file would have to be written again; a file that already holds everything keeps
-  such an integer untouched.
+- Numbers are read as PHP reads them, so a document with a number beyond its range, a float such as `1e400` or an
+  integer such as `9223372036854775809`, fails the file instead of being compared or written as another number.
 
 Provider `package.json` merged into a destination that already names the project and its own `dev` script:
 
@@ -207,11 +206,13 @@ merged in the order the providers are applied, with the strategy of the provider
 
 - A layer that names no mode for the destination inherits `append` or `prepend` from its base, so it stacks on it
   without any configuration.
-- The provider applied last is the one the lock records and `status` shows. `stub-hash` covers the stubs of all of them,
-  so a change in any stub makes the file `outdated`.
+- The provider applied last is the one the lock records and `status` shows. `stub-hash` is the hash of what all the
+  stubs leave in an empty file, so a change in any stub makes the file `outdated`, and `prune` deletes an orphan that
+  holds nothing else.
 - A provider that declares another mode for the destination, for example `replace`, takes the file alone, as before. To
   drop what an earlier provider adds and keep the merge mode, list the destination in
-  [`remove`](providers.md#layering-on-another-provider) and ship it.
+  [`remove`](providers.md#layering-on-another-provider), ship it, and name its mode in `modes` again, with its strategy
+  in `merge` when it is not the default: after `remove` there is nothing left to inherit from.
 - The run prints no override notice for a stacked file: nothing is overridden.
 
 ## prepend

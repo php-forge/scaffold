@@ -35,7 +35,7 @@ provider is the one the lock records.
 
 A project is affected only when two of its providers ship the same `append` or `prepend` destination: on the first run
 after the upgrade the lines of the earlier provider arrive in the file. To keep only the later stub, list the
-destination in the `remove` key of the later provider.
+destination in the `remove` key of the later provider and name its mode in `modes` again.
 
 ### `append` merges `*.json` files as JSON
 

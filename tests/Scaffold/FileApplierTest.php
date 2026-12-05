@@ -111,7 +111,7 @@ final class FileApplierTest
             stack: [new FileMapping('output.txt', $source, FileMode::Append, 'p/base', "{$root}/vendor/p/base/.")],
         );
 
-        $applier = $this->applier(new BufferedOutputWriter());
+        $applier = new FileApplier(new ProjectConfig(['p/a', 'p/base']), new PathValidator(), new BufferedOutputWriter());
 
         $applier->apply($stacked($this->tempDir, 'stubs/output.txt'), $this->tempDir, new AppendMode(), null);
 
@@ -144,6 +144,41 @@ final class FileApplierTest
             $this->mapping($destination, $source, $providerName),
             $this->tempDir,
             new ReplaceMode(),
+            null,
+        );
+    }
+
+    /**
+     * Ensures a mapping that stacks on a provider that is not allowed is rejected, so its stub never reaches a file.
+     */
+    public function throwRuntimeExceptionWhenAStackedProviderIsNotAllowed(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->stub('p/a', 'output.txt', "a\n")
+            ->stub('p/base', 'output.txt', "base\n");
+
+        Expect::exception(RuntimeException::class)
+            ->withMessage(ExceptionMessage::PACKAGE_NOT_ALLOWED->getMessage('p/base'));
+
+        $this->applier(new BufferedOutputWriter())->apply(
+            new FileMapping(
+                'output.txt',
+                'stubs/output.txt',
+                FileMode::Append,
+                'p/a',
+                "{$this->tempDir}/vendor/p/a",
+                stack: [
+                    new FileMapping(
+                        'output.txt',
+                        'stubs/output.txt',
+                        FileMode::Append,
+                        'p/base',
+                        "{$this->tempDir}/vendor/p/base",
+                    ),
+                ],
+            ),
+            $this->tempDir,
+            new AppendMode(),
             null,
         );
     }

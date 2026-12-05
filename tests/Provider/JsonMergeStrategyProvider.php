@@ -7,6 +7,9 @@ namespace PHPForge\Scaffold\Tests\Provider;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Tests\Merge\JsonMergeStrategyTest;
 
+use function implode;
+use function str_repeat;
+
 /**
  * Data provider for {@see JsonMergeStrategyTest} test cases.
  */
@@ -80,10 +83,10 @@ final class JsonMergeStrategyProvider
             . "        \"b\": 2\n    },\n    [\n        2,\n        1\n    ],\n    [\n        1,\n        2\n    ],\n"
             . "    {\n        \"a\": 1\n    },\n    {\n        \"0\": 1,\n        \"1\": 2\n    }\n]",
         ];
-        yield 'integer beyond the native range is kept when nothing is written' => [
-            '{"id": 1}',
-            '{"id": 9223372036854775809}',
-            '{"id": 9223372036854775809}',
+        yield 'list items nested deeper than half the encoder limit are still told apart' => [
+            '[' . str_repeat('{"a":', 260) . '2' . str_repeat('}', 260) . ']',
+            '[' . str_repeat('{"a":', 260) . '1' . str_repeat('}', 260) . ']',
+            self::deepList(),
         ];
         yield 'provider scalar against consumer object changes nothing' => [
             '1',
@@ -149,5 +152,45 @@ final class JsonMergeStrategyProvider
             '{"big": 1}',
             '{"big": 1e400}',
         ];
+        yield 'consumer integer beyond the native range when nothing is added' => [
+            '{"id": 1}',
+            '{"id": 9223372036854775809}',
+        ];
+        yield 'list integers beyond the native range that round to the same float' => [
+            '[9223372036854775809]',
+            '[9223372036854775808]',
+        ];
+        yield 'provider float beyond the native range for an absent consumer' => [
+            '{"n": 1e400}',
+            '',
+        ];
+        yield 'provider integer beyond the native range for an absent consumer' => [
+            '{"n": 9223372036854775809}',
+            '',
+        ];
+    }
+
+    /**
+     * Returns the pretty-printed list of two objects nested 260 levels deep that differ only in their innermost value.
+     */
+    private static function deepList(): string
+    {
+        $item = static function (int $leaf): string {
+            $lines = [];
+
+            for ($depth = 1; $depth <= 260; $depth++) {
+                $lines[] = str_repeat('    ', $depth) . ($depth === 1 ? '{' : '"a": {');
+            }
+
+            $lines[] = str_repeat('    ', 261) . "\"a\": {$leaf}";
+
+            for ($depth = 260; $depth >= 1; $depth--) {
+                $lines[] = str_repeat('    ', $depth) . '}';
+            }
+
+            return implode("\n", $lines);
+        };
+
+        return "[\n" . $item(1) . ",\n" . $item(2) . "\n]";
     }
 }

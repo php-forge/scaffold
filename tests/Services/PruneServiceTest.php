@@ -7,7 +7,7 @@ namespace PHPForge\Scaffold\Tests\Services;
 use PHPForge\Scaffold\Config\ProjectContext;
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
-use PHPForge\Scaffold\Services\PruneService;
+use PHPForge\Scaffold\Services\{PruneService, SyncService};
 use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, FileAssert, InspectionProject, PhpMessageHelper, TempDirectoryTrait};
 use Testo\Assert;
 use Testo\Codecov\Covers;
@@ -23,6 +23,7 @@ use function error_get_last;
 use function file_get_contents;
 use function file_put_contents;
 use function implode;
+use function is_file;
 use function json_encode;
 use function mkdir;
 use function symlink;
@@ -603,6 +604,37 @@ final class PruneServiceTest
             ConsoleMessage::PRUNE_KEPT->getMessage('dir.txt', 'error') . PHP_EOL
             . ConsoleMessage::PRUNE_SUMMARY->getMessage(0, 1, 1, ConsoleMessage::FRAGMENT_ERROR->getMessage()) . PHP_EOL,
             'Forced prune must report the unreadable orphan as kept.',
+        );
+    }
+
+    /**
+     * Ensures an orphan that two providers wrote together is deleted when it holds only their content, and kept as
+     * `merged` when the project added to it.
+     */
+    #[DataSet(['', true], 'provider content only')]
+    #[DataSet(["mine\n", false], 'with a project line')]
+    public function stackedOrphanIsDeletedOnlyWhenItHoldsProviderContent(string $existing, bool $deleted): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/base', 'p/layer'])
+            ->installed(['p/base' => '1.0.0', 'p/layer' => '1.0.0'])
+            ->provider('p/base', ['list.txt' => "base\n"], ['list.txt' => 'append'])
+            ->provider('p/layer', ['list.txt' => "layer\n"]);
+
+        if ($existing !== '') {
+            $project->file('list.txt', $existing);
+        }
+
+        (new SyncService())->run($project->context(), new BufferedOutputWriter());
+
+        $project->composer([]);
+
+        (new PruneService())->run($project->context(), new BufferedOutputWriter(), true);
+
+        Assert::same(
+            is_file("{$this->tempDir}/list.txt"),
+            !$deleted,
+            'Only the file that holds nothing but provider content may be deleted.',
         );
     }
 

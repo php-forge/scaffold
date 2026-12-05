@@ -426,8 +426,13 @@ final class ReapplyService
         try {
             $winner = $expected->mapping($destination);
 
-            // The stubs of the providers the entry stacks on are part of what it ships.
-            $stack = $winner !== null && $winner->providerName === $entry['provider'] ? $winner->stack : [];
+            // The stubs of the providers the entry stacks on are part of what it ships, as long as the entry is
+            // recorded in the mode it stacks in: a file recorded as `replace` is still copied from its own stub.
+            $stacked = $winner !== null
+                && $winner->providerName === $entry['provider']
+                && $winner->mode->value === $entry['mode'];
+
+            $stack = $stacked ? $winner->stack : [];
 
             foreach ($stack as $part) {
                 $validator->validateSource($part->source, $part->providerPath);

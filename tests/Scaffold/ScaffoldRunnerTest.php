@@ -239,11 +239,8 @@ final class ScaffoldRunnerTest
         $second = $this->runner(['p/base', 'p/layer'], $out)
             ->run(new ProjectConfig(['p/base', 'p/layer']), $packages, $this->tempDir);
 
-        $stubHash = static fn(string $file): string => 'sha256:' . hash(
-            'sha256',
-            Hasher::hash("{$project->root}/vendor/p/base/stubs/{$file}") . "\n"
-            . Hasher::hash("{$project->root}/vendor/p/layer/stubs/{$file}"),
-        );
+        // A stacked file records the hash of what its stubs alone leave in a file.
+        $stubHash = static fn(string $composed): string => 'sha256:' . hash('sha256', $composed);
 
         Assert::same(
             [
@@ -262,7 +259,13 @@ final class ScaffoldRunnerTest
                 . "    \"dev\": \"vite\"\n  }\n}\n",
                 "# layer\n# base\nbody\n",
                 ['p/layer', 'p/layer', 'p/layer'],
-                [$stubHash('.gitignore'), $stubHash('head.txt'), $stubHash('package.json')],
+                [
+                    $stubHash("vendor\n\nnode_modules\n"),
+                    $stubHash("# layer\n# base\n"),
+                    $stubHash(
+                        "{\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"base\",\n    \"dev\": \"vite\"\n  }\n}\n",
+                    ),
+                ],
                 '',
                 [3, 0, 3],
                 true,

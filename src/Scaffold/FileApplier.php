@@ -53,10 +53,13 @@ final readonly class FileApplier
         ModeInterface $mode,
         string|null $hashAtScaffold,
     ): ApplyResult {
-        if (!$this->config->isAllowed($mapping->providerName)) {
-            throw new RuntimeException(
-                ExceptionMessage::PACKAGE_NOT_ALLOWED->getMessage($mapping->providerName),
-            );
+        // The stubs of the stacked providers reach the file too, so each of them has to be allowed.
+        foreach (Stub::parts($mapping) as $part) {
+            if (!$this->config->isAllowed($part->providerName)) {
+                throw new RuntimeException(
+                    ExceptionMessage::PACKAGE_NOT_ALLOWED->getMessage($part->providerName),
+                );
+            }
         }
 
         $realRoot = $this->pathValidator->validateDestination($mapping->destination, $projectRoot);

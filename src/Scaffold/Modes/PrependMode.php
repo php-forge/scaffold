@@ -65,7 +65,15 @@ final class PrependMode implements ModeInterface
 
         Filesystem::write($destination, $content, Message::MODE_WRITE_FAILED->getMessage($destination));
 
-        return new ApplyResult(ApplyOutcome::Written, Hasher::hash($destination), null);
+        // A fresh write stands for a copy of the stub, so it takes the permissions of the stub as a copy does.
+        $warning = $this->fresh
+            ? PathResolver::syncPermissions(
+                PathResolver::source($mapping->providerPath, $mapping->source),
+                $destination,
+            )
+            : null;
+
+        return new ApplyResult(ApplyOutcome::Written, Hasher::hash($destination), $warning);
     }
 
     /**

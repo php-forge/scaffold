@@ -11,10 +11,14 @@ use PHPForge\Scaffold\Tests\Provider\ModeProvider;
 use PHPForge\Scaffold\Tests\Support\{InspectionProject, TempDirectoryTrait};
 use Testo\Assert;
 use Testo\Codecov\Covers;
+use Testo\Core\Exception\SkipTest;
 use Testo\Data\DataProvider;
 use Testo\Test;
 
+use function chmod;
 use function file_get_contents;
+use function fileperms;
+use function umask;
 
 /**
  * Unit tests for {@see PrependMode} placing the stub block before the destination content once.
@@ -80,6 +84,42 @@ final class PrependModeTest
                 Hasher::hash($path),
             ],
             'The merge must keep the user line, and the fresh write must hold only the blocks, the last one on top.',
+        );
+    }
+
+    /**
+     * Ensures only a fresh write takes the permissions of the stub, as a copy of the stub does; a merge leaves the
+     * permissions of the destination alone.
+     */
+    public function onlyAFreshWriteSyncsTheExecutableBit(): void
+    {
+        if (DIRECTORY_SEPARATOR === '\\') {
+            throw new SkipTest('POSIX permissions do not apply to NTFS, where Windows always reports 0777.');
+        }
+
+        (new InspectionProject($this->tempDir))
+            ->stub('p/a', 'output.txt', "alpha\n")
+            ->file('output.txt', "mine\n");
+
+        $path = "{$this->tempDir}/output.txt";
+
+        chmod("{$this->tempDir}/vendor/p/a/stubs/output.txt", 0o755);
+        chmod($path, 0o644);
+
+        $oldUmask = umask(0o022);
+
+        try {
+            $merged = (new PrependMode())->apply($this->mapping(), $this->tempDir, null);
+            $afterMerge = fileperms($path) & 0o777;
+            $fresh = (new PrependMode(true))->apply($this->mapping(), $this->tempDir, null);
+        } finally {
+            umask($oldUmask);
+        }
+
+        Assert::same(
+            [$merged->outcome, $afterMerge, $fresh->outcome, fileperms($path) & 0o777, $fresh->warning],
+            [ApplyOutcome::Written, 0o644, ApplyOutcome::Written, 0o755, null],
+            'The merge must keep the destination mode and the fresh write must take the stub mode.',
         );
     }
 

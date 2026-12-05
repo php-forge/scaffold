@@ -58,53 +58,37 @@ final class StubTest
     }
 
     /**
-     * Ensures a mapping without a stack is hashed as its stub, and a stacked one as one hash over every stub hash in
-     * stack order.
+     * Ensures a mapping without a stack is hashed as its stub, byte for byte, and a stacked one as the content its
+     * stubs leave in an empty destination, in the order of its mode.
      */
-    public function hashCoversEveryStubOfAStackedMapping(): void
+    public function hashOfAStackedMappingIsTheHashOfWhatItsStubsLeave(): void
     {
         (new InspectionProject($this->tempDir))
             ->stub('p/base', 'list.txt', "base\n")
-            ->stub('p/top', 'list.txt', "top\n");
-
-        $base = Hasher::hash("{$this->tempDir}/vendor/p/base/stubs/list.txt");
-        $top = Hasher::hash("{$this->tempDir}/vendor/p/top/stubs/list.txt");
+            ->stub('p/top', 'list.txt', "top\ntop\n")
+            ->stub('p/top', 'data.json', '{not json');
 
         $stacked = $this->mapping('p/top', FileMode::Append, ['p/base']);
+
+        // A single stub is hashed as a file: no merge strategy reads it, so its content does not have to be valid.
+        $json = new FileMapping('data.json', 'stubs/data.json', FileMode::Append, 'p/top', "{$this->tempDir}/vendor/p/top");
 
         Assert::same(
             [
                 Stub::hash($this->mapping('p/top', FileMode::Append, [])),
+                Stub::hash($json),
                 Stub::hash($stacked),
+                Stub::hash($this->mapping('p/top', FileMode::Prepend, ['p/base'])),
                 array_map(static fn(FileMapping $part): string => $part->providerName, Stub::parts($stacked)),
             ],
-            [$top, 'sha256:' . hash('sha256', "{$base}\n{$top}"), ['p/base', 'p/top']],
-            'A stacked mapping must hash every stub and list its parts with itself last.',
-        );
-    }
-
-    /**
-     * Ensures `prepend` puts every block above the content, the block of the last provider on top, and adds only the
-     * blocks the content lacks.
-     */
-    public function prependPutsEveryMissingBlockOnTop(): void
-    {
-        (new InspectionProject($this->tempDir))
-            ->stub('p/base', 'list.txt', "# base\n")
-            ->stub('p/top', 'list.txt', "# top\n");
-
-        $mapping = $this->mapping('p/top', FileMode::Prepend, ['p/base']);
-
-        Assert::same(
             [
-                Stub::prepend($mapping, null),
-                Stub::prepend($mapping, "body\n"),
-                Stub::prepend($mapping, "# base\nbody\n"),
-                Stub::prepend($mapping, "# top\n# base\nbody\n"),
-                Stub::prepend($this->mapping('p/top', FileMode::Prepend, []), ''),
+                Hasher::hash("{$this->tempDir}/vendor/p/top/stubs/list.txt"),
+                'sha256:' . hash('sha256', '{not json'),
+                'sha256:' . hash('sha256', "base\n\ntop\n"),
+                'sha256:' . hash('sha256', "top\ntop\nbase\n"),
+                ['p/base', 'p/top'],
             ],
-            ["# top\n# base\n", "# top\n# base\nbody\n", "# top\n# base\nbody\n", "# top\n# base\nbody\n", "# top\n"],
-            'Each missing block must be prepended, the last provider on top.',
+            'A stacked mapping must record the hash of the content its stubs alone produce.',
         );
     }
 
