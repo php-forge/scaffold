@@ -29,6 +29,19 @@ final class MappingMerger
             $previous = $merged[$mapping->destination] ?? null;
 
             if ($previous !== null && $previous->providerName !== $mapping->providerName) {
+                if (!$mapping->modeDeclared) {
+                    // A provider that overrides a destination without naming a mode keeps the mode it finds there.
+                    $mapping = new FileMapping(
+                        $mapping->destination,
+                        $mapping->source,
+                        $previous->mode,
+                        $mapping->providerName,
+                        $mapping->providerPath,
+                        $mapping->mergeStrategy ?? $previous->mergeStrategy,
+                        false,
+                    );
+                }
+
                 $overrides[] = [$mapping, $previous];
             }
 

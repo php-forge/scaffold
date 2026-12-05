@@ -43,8 +43,9 @@ final class FileMappingTest
                 'providerName' => 'php-forge/nginx-scaffold',
                 'providerPath' => '/vendor/php-forge/nginx-scaffold',
                 'mergeStrategy' => null,
+                'modeDeclared' => true,
             ],
-            "Properties must hold the constructor arguments and a 'null' merge strategy.",
+            "Properties must hold the constructor arguments, a 'null' merge strategy and a declared mode.",
         );
     }
 

@@ -27,8 +27,9 @@ hooks). A provider declares its manifest inline in `extra.scaffold` or in the fi
 `scaffold.json` that nothing references is not read. Inspect those keys, `scaffold-lock.json` and the current files
 before an operation. For one destination the provider listed later in `allowed-packages` wins, except that a provider is
 always applied after the providers its manifest `extends`; `extends` orders and grants nothing, and an extended provider
-that is not allowed and installed fails the run. The lock records per file `hash` (the destination as scaffold last left
-it) and `stub-hash` (the provider source at that moment).
+that is not allowed and installed fails the run. A provider that overrides a destination without naming a mode for it
+inherits the mode and merge strategy of the provider it overrides. The lock records per file `hash` (the destination as
+scaffold last left it) and `stub-hash` (the provider source at that moment).
 
 Do not "fix" these intended behaviors:
 

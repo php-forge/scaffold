@@ -266,7 +266,8 @@ final class ManifestLoaderTest
      */
     private function mapping(string $destination, string $source, FileMode $mode, string $provider): FileMapping
     {
-        return new FileMapping($destination, $source, $mode, $provider, $this->tempDir);
+        // The manifests of these tests name a mode for every file that is not a `replace` file.
+        return new FileMapping($destination, $source, $mode, $provider, $this->tempDir, null, $mode !== FileMode::Replace);
     }
 
     /**

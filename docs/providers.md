@@ -27,6 +27,8 @@ Rules:
   `from` and `to` differ.
 - Within one provider, a later `copy` entry that produces the same destination replaces the earlier one. Across
   providers, the provider listed later in the consumer's `allowed-packages` wins.
+- A provider that overrides a destination of another provider without naming a mode for it inherits the mode and the
+  merge strategy the other provider declared. Name the mode in `modes` to choose another one.
 
 ## Layering on another provider
 

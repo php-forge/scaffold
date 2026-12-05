@@ -646,6 +646,46 @@ final class ScaffoldRunnerTest
         );
     }
 
+    /**
+     * Ensures a provider that overrides a seed-once file without naming a mode inherits `preserve`: the file the user
+     * edited is left alone without a warning, and a missing one is seeded from the overriding provider.
+     */
+    #[DataSet(["mine\n", "mine\n"], 'existing file')]
+    #[DataSet([null, "layer\n"], 'missing file')]
+    public function providerOverridingAPreserveFileWithoutAModeInheritsIt(string|null $content, string $expected): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/base', ['params.php' => "base\n"], ['params.php' => 'preserve'])
+            ->provider('p/layer', ['params.php' => "layer\n"]);
+
+        if ($content !== null) {
+            $project->file('params.php', "base\n")->track('params.php', 'p/base', 'preserve')->file('params.php', $content);
+        }
+
+        $out = new BufferedOutputWriter();
+
+        $this->runner(['p/base', 'p/layer'], $out)
+            ->run(
+                new ProjectConfig(['p/base', 'p/layer']),
+                [
+                    'p/base' => new ProviderPackage('p/base', '1.0.0', "{$this->tempDir}/vendor/p/base"),
+                    'p/layer' => new ProviderPackage('p/layer', '1.0.0', "{$this->tempDir}/vendor/p/layer"),
+                ],
+                $this->tempDir,
+            );
+
+        FileAssert::contentSame(
+            "{$this->tempDir}/params.php",
+            $expected,
+            'An existing file must stay and a missing one must come from the overriding provider.',
+        );
+        Assert::same(
+            [$project->lock()->read()['files']['params.php']['mode'] ?? null, $out->stderrBuffer],
+            ['preserve', ''],
+            "The lock must record 'preserve' and nothing may be warned.",
+        );
+    }
+
     public function providerWithoutMappingsIsWarnedAndTheNextProviderStillApplies(): void
     {
         (new InspectionProject($this->tempDir))

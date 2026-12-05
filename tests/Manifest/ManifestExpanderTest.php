@@ -39,19 +39,22 @@ final class ManifestExpanderTest
     use TempDirectoryTrait;
 
     /**
-     * Ensures each mapping carries the provider name and path, the default mode and no merge strategy.
+     * Ensures each mapping carries the provider name and path, no merge strategy, and its mode with whether the
+     * manifest names it: the default `replace` is not declared, a `replace` listed in `modes` is.
      */
     public function expandsIntoMappingsOfTheProvider(): void
     {
         $this->seed(['src/Bar.php', 'src/Foo.php']);
 
+        $root = $this->tempDir;
+
         Assert::equals(
-            $this->expand(['src'], [], providerName: 'pkg/example'),
+            $this->expand(['src'], [], ['src/Foo.php' => FileMode::Replace], providerName: 'pkg/example'),
             [
-                new FileMapping('src/Bar.php', 'src/Bar.php', FileMode::Replace, 'pkg/example', $this->tempDir),
-                new FileMapping('src/Foo.php', 'src/Foo.php', FileMode::Replace, 'pkg/example', $this->tempDir),
+                new FileMapping('src/Bar.php', 'src/Bar.php', FileMode::Replace, 'pkg/example', $root, null, false),
+                new FileMapping('src/Foo.php', 'src/Foo.php', FileMode::Replace, 'pkg/example', $root, null, true),
             ],
-            "Mappings must belong to 'pkg/example'.",
+            "Mappings must belong to 'pkg/example' and tell a declared mode from the default.",
         );
     }
 
