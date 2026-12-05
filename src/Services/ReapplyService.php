@@ -91,7 +91,9 @@ final class ReapplyService
 
         $anyUpdated = false;
 
-        foreach ($matching as $destination => $entry) {
+        foreach ($matching as $destination => $recorded) {
+            $entry = self::currentOwner($recorded, $expected->mapping((string) $destination));
+
             $updated = $this->reapplyEntry(
                 (string) $destination,
                 $entry,
@@ -105,6 +107,7 @@ final class ReapplyService
                 $dryRun,
             );
 
+            // A skipped or failed file returns `$entry` unchanged, so the lock keeps what it recorded.
             if ($updated !== $entry) {
                 $updatedFiles[$destination] = $updated;
                 $anyUpdated = true;
@@ -125,6 +128,38 @@ final class ReapplyService
         }
 
         return $dryRun && $exitCode && $summary->written > 0 ? ExitCode::Error->value : ExitCode::Ok->value;
+    }
+
+    /**
+     * Returns the entry as the provider that ships the destination now would record it, so a file whose lock entry
+     * names another provider, such as a layer that is no longer allowed, is reapplied from its current owner.
+     *
+     * @param LockEntry $entry Lock entry of the destination.
+     * @param FileMapping|null $winner Mapping of the allowed provider that ships the destination, or `null` when none
+     * does.
+     *
+     * @return LockEntry `$entry` itself when no provider ships the destination or the recorded provider still does;
+     * otherwise the entry with the provider, source, mode and merge strategy of `$winner`.
+     */
+    private static function currentOwner(array $entry, FileMapping|null $winner): array
+    {
+        if ($winner === null || $winner->providerName === $entry['provider']) {
+            return $entry;
+        }
+
+        $current = $entry;
+
+        $current['provider'] = $winner->providerName;
+        $current['source'] = $winner->source;
+        $current['mode'] = $winner->mode->value;
+
+        unset($current['merge']);
+
+        if ($winner->mergeStrategy !== null) {
+            $current['merge'] = $winner->mergeStrategy->value;
+        }
+
+        return $current;
     }
 
     /**

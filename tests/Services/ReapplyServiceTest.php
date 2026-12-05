@@ -327,6 +327,41 @@ final class ReapplyServiceTest
         );
     }
 
+    /**
+     * Ensures a file recorded for a provider that is no longer allowed is reapplied from the provider that ships it
+     * now, which becomes its owner.
+     */
+    #[DataSet([false, "layer\n"], 'untouched file without force')]
+    #[DataSet([true, "mine\n"], 'edited file with force')]
+    public function fileOfADroppedProviderIsReappliedFromTheCurrentOwner(bool $force, string $content): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['a.txt' => "base\n"])
+            ->provider('p/b', ['a.txt' => "layer\n"])
+            ->file('a.txt', "layer\n")
+            ->track('a.txt', 'p/b')
+            ->file('a.txt', $content)
+            ->composer(['p/a']);
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            $this->reapply($project, $out, 'a.txt', force: $force),
+            0,
+            "Exit code must be '0': an allowed provider ships the file.",
+        );
+        FileAssert::contentSame(
+            "{$this->tempDir}/a.txt",
+            "base\n",
+            'The stub of the current owner must be written.',
+        );
+        Assert::same(
+            [$out->stderrBuffer, $project->lock()->read()['files']['a.txt'] ?? null],
+            ['', self::writtenEntry('a.txt', "base\n")],
+            'Nothing may be reported and the lock must name the current owner.',
+        );
+    }
+
     public function forceOverwritesAUserModifiedFileAndUpdatesTheLock(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -492,6 +527,43 @@ final class ReapplyServiceTest
             ConsoleMessage::REAPPLY_APPLIED->getMessage('second.txt') . PHP_EOL
             . ExpectedSummary::reapply(1, 0, 0, 1) . PHP_EOL,
             "'second.txt' must still be reapplied.",
+        );
+    }
+
+    /**
+     * Ensures the merge strategy recorded for a dropped provider is replaced by the one of the current owner.
+     *
+     * @param array<string, string> $merge Merge strategies of the current owner, keyed by destination.
+     * @param string|null $recorded Merge strategy recorded for the dropped provider, or `null` for none.
+     * @param string|null $expected Merge strategy the lock must hold afterwards, or `null` for none.
+     */
+    #[DataSet([['a.txt' => 'list'], null, 'list'], 'current owner declares one')]
+    #[DataSet([[], 'list', null], 'current owner declares none')]
+    public function mergedFileOfADroppedProviderTakesTheStrategyOfTheCurrentOwner(
+        array $merge,
+        string|null $recorded,
+        string|null $expected,
+    ): void {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['a.txt' => "base\n"], ['a.txt' => 'append'], $merge)
+            ->provider('p/b', ['a.txt' => "layer\n"], ['a.txt' => 'append'])
+            ->file('a.txt', "mine\n")
+            ->track('a.txt', 'p/b', 'append', ['merge' => $recorded])
+            ->composer(['p/a']);
+
+        $this->reapply($project, new BufferedOutputWriter(), 'a.txt');
+
+        $entry = $project->lock()->read()['files']['a.txt'] ?? [];
+
+        FileAssert::contentSame(
+            "{$this->tempDir}/a.txt",
+            "mine\n\nbase\n",
+            'The stub of the current owner must be appended after the consumer line.',
+        );
+        Assert::same(
+            [$entry['provider'] ?? null, $entry['mode'] ?? null, $entry['merge'] ?? null],
+            ['p/a', 'append', $expected],
+            'The lock must name the current owner with its mode and merge strategy.',
         );
     }
 

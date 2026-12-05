@@ -196,6 +196,8 @@ with the skip reasons on stderr:
   `prepend` and ejected files included; the `ejected` and `adopted` flags are cleared. Consumer additions to `append`
   and `prepend` files are lost.
 - Orphans are always skipped, even with `--force`.
+- A file whose lock entry names a provider that no longer ships it, such as a provider removed from `allowed-packages`,
+  is reapplied from the allowed provider that ships it now, which becomes its owner in the lock.
 - `--dry-run` prints the diff of every file that would change, as `diff` does, and writes nothing. With `--exit-code`, a
   dry run exits with `1` when any file would change.
 

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.3.1 Under development
 
+- fix: reapply a file from the provider that ships it now when its lock entry names a provider that is no longer allowed.
+
 ## 0.3.0 December 05, 2026
 
 - feat!: rename package to `php-forge/scaffold` with namespace `PHPForge\Scaffold`; update `require`, `allow-plugins` and class references.
