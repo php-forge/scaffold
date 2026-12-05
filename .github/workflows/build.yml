@@ -19,6 +19,6 @@ jobs:
   testo:
     uses: php-forge/actions/.github/workflows/testo.yml@22b2bca3eccc03e0ad3876aee117cf2c846a0cfb # v3.0.4
     with:
-      extensions: intl
+      extensions: intl, sodium
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}

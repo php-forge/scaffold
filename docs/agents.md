@@ -40,6 +40,10 @@ supports `$php-forge-scaffold` or its skill picker. Claude Code uses `.claude/sk
 `/php-forge-scaffold`. For OpenCode, verify the installed client's native skill tool and shared paths. Do not assume one
 client's invocation syntax works in another.
 
+In a consumer, the Composer synchronizer writes to `.agents/skills` by default and creates no `.claude/skills`; the link
+in this checkout is not part of the package archive. For Claude Code, list `.claude/skills` under `extra.skills.aliases`
+so the synchronizer mirrors its target there, or use the npx installation with `--agent claude-code`.
+
 ## Example prompts
 
 Explicit Codex invocation:

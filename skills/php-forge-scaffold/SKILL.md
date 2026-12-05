@@ -38,7 +38,8 @@ Do not "fix" these intended behaviors:
 - `append` never removes, reorders or overrides consumer lines. The `text` strategy compares whole lines, so a provider
   `APP_ENV=dev` lands under a consumer `APP_ENV=prod`; `ini` keeps the consumer value; a `list` entry can land after,
   and override, a consumer negation; JSON and YAML are not understood. `prepend` writes the block once and counts it as
-  present wherever it already appears in the file.
+  present wherever it already appears in the file. `reapply --force` bypasses both merges: it rewrites the file from its
+  stub and consumer additions are lost, for every tracked file unless a file or `--provider` narrows the run.
 - Warnings never fail a run: conflicts, skipped user-modified files and orphans exit 0. Errors (invalid manifest or
   lock, unsafe path, failed write) exit 1; `status --exit-code` is the drift gate, and `pending` counts as drift.
 - Manifests are strict: an unknown key (`mode` for `modes`), unknown mode or merge strategy, absolute path, `..` segment
@@ -48,14 +49,16 @@ Do not "fix" these intended behaviors:
   `--force`.
 - `eject <file>` only previews without `--yes`; an ejected file stays on disk and in the lock, and no run writes it,
   even with `sync --force`, until `reapply <file> --force`.
-- `auto: false`, `composer --no-plugins` and a fresh `--no-dev` install (plugin in `require-dev`) write nothing;
-  `vendor/bin/scaffold sync` still applies the providers. `--no-scripts` still scaffolds.
+- `auto: false`, `composer --no-plugins` and a fresh `--no-dev` install (plugin in `require-dev`) write nothing.
+  `vendor/bin/scaffold sync` still applies the providers where the plugin is installed; that `--no-dev` install has no
+  `vendor/bin/scaffold` to run. `--no-scripts` still scaffolds.
 
 Use `status` and `diff` (read-only) or `--dry-run` on `sync` and `reapply` before authorized writes. Inspect current
-console help for exact flags; invalid input exits `2`. Do not enable plugin permissions or add providers to
-`allowed-packages` silently. Preserve the path checks (absolute paths, `..`, symlink escapes and the reserved
-`scaffold-lock.json` destination are rejected). Test idempotence and edited files; a successful Composer install does
-not prove that the intended files were safely synchronized.
+console help for exact flags. Input a command rejects itself (`diff` without a file or `--all`, an unknown
+`status --format`) exits `2`; an unknown option or a missing argument exits `1`, like any other error. Do not enable
+plugin permissions or add providers to `allowed-packages` silently. Preserve the path checks (absolute paths, `..`,
+symlink escapes and the reserved `scaffold-lock.json` destination are rejected). Test idempotence and edited files; a
+successful Composer install does not prove that the intended files were safely synchronized.
 
 ## Verify the task
 
