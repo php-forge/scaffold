@@ -11,8 +11,10 @@ use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
 use function array_column;
+use function array_filter;
 use function array_is_list;
 use function array_key_exists;
+use function explode;
 use function implode;
 use function in_array;
 use function is_array;
@@ -113,6 +115,24 @@ final class ManifestSchema
     }
 
     /**
+     * Returns `$path` with forward slashes and without empty or `.` segments, so every spelling of one path
+     * (`./a.txt`, `a//b.txt`, `a/./b.txt`) yields the same destination; a path that only names the root becomes `.`.
+     *
+     * @param string $path Relative path without `..` segments.
+     *
+     * @return string Canonical relative path, or `.` for the root.
+     */
+    private static function canonical(string $path): string
+    {
+        $segments = array_filter(
+            explode('/', self::toForwardSlashes($path)),
+            static fn(string $segment): bool => $segment !== '' && $segment !== '.',
+        );
+
+        return $segments === [] ? '.' : implode('/', $segments);
+    }
+
+    /**
      * Converts the backslash separators of a path to forward slashes.
      *
      * @param string $path Path to convert.
@@ -125,15 +145,15 @@ final class ManifestSchema
     }
 
     /**
-     * Validates the required `copy` list, normalising string entries to `{from, to}` pairs with the same path and
-     * backslash separators to forward slashes.
+     * Validates the required `copy` list, normalising string entries to `{from, to}` pairs with the same path, and
+     * every path to forward slashes without empty or `.` segments.
      *
      * @param array<mixed> $raw Raw manifest array.
      *
      * @throws RuntimeException when `copy` is missing, empty, not a list, or holds an invalid entry.
      *
      * @return list<array{from: string, to: string}> List of normalised entries; both fields are non-empty, relative,
-     * non-traversal paths with forward slashes.
+     * non-traversal canonical paths with forward slashes.
      */
     private function validateCopy(array $raw): array
     {
@@ -161,7 +181,7 @@ final class ManifestSchema
             if (is_string($entry)) {
                 $this->assertSafeRelativePath($entry, 'copy');
 
-                $path = self::toForwardSlashes($entry);
+                $path = self::canonical($entry);
 
                 $entries[] = ['from' => $path, 'to' => $path];
 
@@ -173,8 +193,8 @@ final class ManifestSchema
                 $this->assertSafeRelativePath($entry['to'], 'copy.to');
 
                 $entries[] = [
-                    'from' => self::toForwardSlashes($entry['from']),
-                    'to' => self::toForwardSlashes($entry['to']),
+                    'from' => self::canonical($entry['from']),
+                    'to' => self::canonical($entry['to']),
                 ];
 
                 continue;

@@ -21,6 +21,8 @@ Rules:
   `Manifest contains unknown key "mode". Allowed keys: copy, exclude, extends, merge, modes, remove.`
 - Every path and pattern must be relative and must not contain `..` segments; absolute paths, `\` prefixes and Windows
   drive letters are rejected. A path listed in `copy` must exist in the provider.
+- `copy` paths are read without empty or `.` segments, so `./a.txt` and `config//web.php` are the destinations `a.txt`
+  and `config/web.php`. Patterns are matched against that form: write `a.txt`, not `./a.txt`.
 - In `modes` and `merge`, an exact destination wins over patterns; patterns are tried in declaration order and the first
   match wins.
 - `exclude` applies only to the files found while walking a `copy` directory; a file listed explicitly in `copy` is

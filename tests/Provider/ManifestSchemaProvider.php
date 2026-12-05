@@ -226,6 +226,25 @@ final class ManifestSchemaProvider
                 ],
             ),
         ];
+        yield 'redundant segments' => [
+            [
+                'copy' => [
+                    './a.txt',
+                    'config//web.php',
+                    ['from' => 'stubs/./app/', 'to' => '.\\app\\.\\'],
+                    ['from' => './', 'to' => '.'],
+                ],
+            ],
+            false,
+            self::validated(
+                [
+                    ['from' => 'a.txt', 'to' => 'a.txt'],
+                    ['from' => 'config/web.php', 'to' => 'config/web.php'],
+                    ['from' => 'stubs/app', 'to' => 'app'],
+                    ['from' => '.', 'to' => '.'],
+                ],
+            ),
+        ];
         yield 'colon past the drive-letter position' => [
             ['copy' => ['some/module:file.php']],
             false,

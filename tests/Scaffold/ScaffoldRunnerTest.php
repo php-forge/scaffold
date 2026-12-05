@@ -27,6 +27,7 @@ use Testo\Test;
 
 use function array_key_exists;
 use function dirname;
+use function file_get_contents;
 use function file_put_contents;
 use function implode;
 use function is_file;
@@ -722,6 +723,34 @@ final class ScaffoldRunnerTest
             ],
             [true, false, false, true, ['a.txt', 'old.txt'], 1, 1],
             'Only the file that is not ignored may be written; the installed one must stay as an orphan.',
+        );
+    }
+
+    /**
+     * Ensures a destination spelled with redundant segments is the same destination as its canonical spelling: the
+     * project ignores it, and the lock records the canonical path.
+     */
+    public function projectIgnoresADestinationSpelledWithRedundantSegments(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['./a.txt' => "provider\n", 'docs//./b.md' => "b\n"])
+            ->file('a.txt', "mine\n");
+
+        $summary = $this->runner(['p/a'], new BufferedOutputWriter())
+            ->run(
+                new ProjectConfig(['p/a'], ignore: ['a.txt']),
+                ['p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a")],
+                $this->tempDir,
+            );
+
+        Assert::same(
+            [
+                file_get_contents("{$this->tempDir}/a.txt"),
+                array_keys($project->lock()->read()['files']),
+                $summary->written,
+            ],
+            ["mine\n", ['docs/b.md'], 1],
+            'The ignored file must keep its content and the other one must be recorded under its canonical path.',
         );
     }
 
