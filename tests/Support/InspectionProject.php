@@ -110,6 +110,7 @@ final readonly class InspectionProject
      * @param array<string, string> $modes Manifest `modes` map.
      * @param array<string, string> $merge Manifest `merge` map.
      * @param list<string> $extends Manifest `extends` list.
+     * @param list<string> $remove Manifest `remove` list.
      */
     public function provider(
         string $name,
@@ -117,6 +118,7 @@ final readonly class InspectionProject
         array $modes = [],
         array $merge = [],
         array $extends = [],
+        array $remove = [],
     ): self {
         $copy = [];
 
@@ -138,6 +140,10 @@ final readonly class InspectionProject
 
         if ($extends !== []) {
             $scaffold['extends'] = $extends;
+        }
+
+        if ($remove !== []) {
+            $scaffold['remove'] = $remove;
         }
 
         $this->write(

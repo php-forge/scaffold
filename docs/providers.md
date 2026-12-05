@@ -13,11 +13,12 @@ and `php-forge/coding-standard` are plain `library` packages.
 | `modes`   | No       | Object of destination path or glob pattern to [file mode](modes.md): `replace` (default), `preserve`, `append` or `prepend`.                                                                |
 | `merge`   | No       | Object of destination path or glob pattern to [append strategy](modes.md#append): `ini`, `list` or `text`.                                                                                  |
 | `extends` | No       | List of provider package names this provider layers on. See [Layering on another provider](#layering-on-another-provider).                                                                  |
+| `remove`  | No       | List of destination paths or glob patterns to take away from the providers applied before this one. See [Layering on another provider](#layering-on-another-provider).                      |
 
 Rules:
 
 - Any other key is rejected, so a typo such as `mode` fails the Composer run instead of silently changing a mode:
-  `Manifest contains unknown key "mode". Allowed keys: copy, exclude, extends, merge, modes.`
+  `Manifest contains unknown key "mode". Allowed keys: copy, exclude, extends, merge, modes, remove.`
 - Every path and pattern must be relative and must not contain `..` segments; absolute paths, `\` prefixes and Windows
   drive letters are rejected. A path listed in `copy` must exist in the provider.
 - In `modes` and `merge`, an exact destination wins over patterns; patterns are tried in declaration order and the first
@@ -51,6 +52,21 @@ A provider that ships only what differs from another one names it in `extends`:
 - `status`, `diff`, `reapply` and `prune` report such a provider like one whose manifest cannot be loaded.
 - When any provider declares `extends`, a provider named more than once in `allowed-packages` is applied once, at its
   first position.
+
+A layer can also drop files of its base with `remove`:
+
+```json
+{
+    "copy": ["resources"],
+    "extends": ["acme/base"],
+    "remove": ["resources/views/site/about.php", "public/css/*.css"]
+}
+```
+
+- `remove` matches destination paths, like `modes`, and applies to the providers applied before this one. A provider
+  applied later can ship the same destination again.
+- In a new project the removed files are never written. In a project that already has them they become orphans: every
+  run lists them, and `vendor/bin/scaffold prune --force` deletes the ones you did not edit.
 
 ## External manifest
 

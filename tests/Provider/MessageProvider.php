@@ -147,8 +147,8 @@ final class MessageProvider
             ],
             'MANIFEST_KEY_UNKNOWN' => [
                 Message::MANIFEST_KEY_UNKNOWN,
-                ['mode', 'copy, exclude, extends, merge, modes'],
-                'Manifest contains unknown key "mode". Allowed keys: copy, exclude, extends, merge, modes.',
+                ['mode', 'copy, exclude, extends, merge, modes, remove'],
+                'Manifest contains unknown key "mode". Allowed keys: copy, exclude, extends, merge, modes, remove.',
             ],
             'MANIFEST_MAP_NOT_OBJECT' => [
                 Message::MANIFEST_MAP_NOT_OBJECT,
@@ -180,6 +180,11 @@ final class MessageProvider
                 Message::MANIFEST_PROVIDER_FILE_UNREADABLE,
                 ['p/a', 'manifest file', '/vendor/p/a/scaffold.json'],
                 'Provider "p/a": could not read manifest file "/vendor/p/a/scaffold.json".',
+            ],
+            'MANIFEST_REMOVE_NOT_LIST' => [
+                Message::MANIFEST_REMOVE_NOT_LIST,
+                [],
+                'Manifest "remove" must be a list of destination paths or patterns when present.',
             ],
             'MANIFEST_REFERENCE_EMPTY' => [
                 Message::MANIFEST_REFERENCE_EMPTY,

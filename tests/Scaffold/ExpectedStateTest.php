@@ -85,6 +85,22 @@ final class ExpectedStateTest
         );
     }
 
+    public function layerTakesAwayTheDestinationsItRemovesFromItsBase(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/base', 'p/layer'])
+            ->provider('p/base', ['about.txt' => "about\n", 'home.txt' => "home\n"])
+            ->provider('p/layer', ['layer.txt' => "layer\n"], remove: ['about.txt']);
+
+        $state = ExpectedState::build($project->context(), []);
+
+        Assert::same(
+            [array_keys($state->all()), $state->warnings],
+            [['home.txt', 'layer.txt'], []],
+            'The removed destination must not be expected and nothing may be warned.',
+        );
+    }
+
     public function notAllowedAndNotInstalledProvidersAreIgnored(): void
     {
         $project = (new InspectionProject($this->tempDir))

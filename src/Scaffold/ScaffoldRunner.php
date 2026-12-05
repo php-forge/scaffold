@@ -144,7 +144,8 @@ final readonly class ScaffoldRunner
                 throw new ScaffoldException($message, previous: $failure);
             }
 
-            $mappings = ($manifests[$name] ?? new ProviderManifest([]))->mappings;
+            $manifest = $manifests[$name] ?? new ProviderManifest([]);
+            $mappings = $manifest->mappings;
 
             // Recorded only after a successful load, so a failing provider never advances its version in the lock.
             $providerEntries[$name] = [
@@ -165,6 +166,8 @@ final readonly class ScaffoldRunner
 
                 continue;
             }
+
+            MappingMerger::remove($merged, $manifest->remove);
 
             foreach (MappingMerger::merge($merged, $mappings) as [$mapping, $previous]) {
                 $this->out->writeStdout(

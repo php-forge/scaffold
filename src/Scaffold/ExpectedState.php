@@ -105,7 +105,10 @@ final readonly class ExpectedState
         $merged = [];
 
         foreach ($order['order'] as $name) {
-            MappingMerger::merge($merged, ($manifests[$name] ?? new ProviderManifest([]))->mappings);
+            $manifest = $manifests[$name] ?? new ProviderManifest([]);
+
+            MappingMerger::remove($merged, $manifest->remove);
+            MappingMerger::merge($merged, $manifest->mappings);
         }
 
         $failed = [];
