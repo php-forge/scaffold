@@ -6,6 +6,7 @@ namespace PHPForge\Scaffold\Console\Command;
 
 use PHPForge\Scaffold\Config\ProjectContext;
 use PHPForge\Scaffold\Console\{Message, SymfonyOutputWriter};
+use PHPForge\Scaffold\Security\PathValidator;
 use PHPForge\Scaffold\Services\DiffService;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\{InputArgument, InputInterface, InputOption};
@@ -62,7 +63,7 @@ final class DiffCommand extends AbstractScaffoldCommand
         return (new DiffService())->run(
             ProjectContext::create($projectRoot),
             $out,
-            is_string($file) && $file !== '' ? $file : null,
+            is_string($file) && $file !== '' ? PathValidator::canonical($file) : null,
             $out->isDecorated(),
             (bool) $input->getOption('exit-code'),
         );

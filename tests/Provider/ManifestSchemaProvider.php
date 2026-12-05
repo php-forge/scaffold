@@ -262,6 +262,19 @@ final class ManifestSchemaProvider
                 remove: ['views/about.php'],
             ),
         ];
+        yield 'first spelling of a repeated pattern wins' => [
+            [
+                'copy' => ['src'],
+                'modes' => ['*.txt' => 'preserve', './*.txt' => 'replace', 'b.md' => 'append'],
+                'merge' => ['.gitignore' => 'list', './/.gitignore' => 'text'],
+            ],
+            false,
+            self::validated(
+                [['from' => 'src', 'to' => 'src']],
+                modes: ['*.txt' => FileMode::Preserve, 'b.md' => FileMode::Append],
+                merge: ['.gitignore' => MergeStrategyKind::ListFile],
+            ),
+        ];
         yield 'colon past the drive-letter position' => [
             ['copy' => ['some/module:file.php']],
             false,

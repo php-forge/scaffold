@@ -59,7 +59,8 @@ final class EjectCommandTest
     }
 
     /**
-     * Ensures only `--yes` marks the named lock entry as ejected; without it the lock is left untouched.
+     * Ensures only `--yes` marks the named lock entry as ejected, whichever spelling of the path names it; without it
+     * the lock is left untouched.
      *
      * @param array<string, bool> $options Command options.
      */
@@ -69,7 +70,7 @@ final class EjectCommandTest
     {
         $tester = new CommandTester(new EjectCommand());
 
-        $exitCode = $tester->execute(['file' => 'config/params.php', ...$options]);
+        $exitCode = $tester->execute(['file' => './config//params.php', ...$options]);
 
         Assert::same(
             $exitCode,

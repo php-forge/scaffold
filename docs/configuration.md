@@ -74,8 +74,11 @@ A list of destination paths or glob patterns the project takes from no provider:
 ```
 
 - The patterns match destination paths in the project, whichever provider ships them.
-- An ignored file is never written. One that a provider already wrote becomes an orphan: every run lists it, and
-  `vendor/bin/scaffold prune --force` deletes it when you did not edit it.
+- An ignored file is never written. One that a provider already wrote becomes an orphan, unless you ejected it: every
+  run lists it, and `vendor/bin/scaffold prune --force` deletes it when it still holds only what the provider wrote. A
+  file you edited, merged with your own lines or adopted stays on disk and only leaves the lock; see
+  [`prune`](console.md#prune).
+- It is an orphan even while the manifest of its provider cannot be loaded.
 - Use `eject` instead to keep a file that a provider wrote and stop its updates; `ignore` is for files the project does
   not want at all.
 - `reapply` skips an ignored file as orphaned, also with `--force` and when the manifest of its provider cannot be

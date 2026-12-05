@@ -265,9 +265,9 @@ $ vendor/bin/scaffold prune --force
   prints each path.
 - `--exit-code` (without `--force`) exits with `1` when orphans exist.
 
-`prune` exits with `1` when a provider manifest cannot be loaded (the orphans of that provider are never pruned), an
-orphan is in the `error` state, or a file cannot be deleted. An empty parent directory that cannot be removed is only
-reported.
+`prune` exits with `1` when a provider manifest cannot be loaded (the orphans of that provider are never pruned, except
+the files the project lists in `ignore`), an orphan is in the `error` state, or a file cannot be deleted. An empty
+parent directory that cannot be removed is only reported.
 
 ## sync
 

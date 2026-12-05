@@ -32,7 +32,8 @@ final class DiffCommandTest
     private string $originalCwd = '';
 
     /**
-     * Ensures the diff of the named file is colored only when the output is decorated.
+     * Ensures the diff of the named file, whichever spelling of the path names it, is colored only when the output is
+     * decorated.
      */
     #[DataSet([true], 'decorated')]
     #[DataSet([false], 'not decorated')]
@@ -40,7 +41,7 @@ final class DiffCommandTest
     {
         $tester = new CommandTester(new DiffCommand());
 
-        $exitCode = $tester->execute(['file' => 'config/params.php'], ['decorated' => $decorated]);
+        $exitCode = $tester->execute(['file' => './config//params.php'], ['decorated' => $decorated]);
 
         Assert::same(
             $exitCode,

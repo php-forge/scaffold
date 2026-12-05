@@ -148,7 +148,7 @@ final class ManifestSchema
             if (is_string($entry)) {
                 $this->assertSafeRelativePath($entry, 'copy');
 
-                $path = PathValidator::canonical($entry);
+                $path = PathValidator::normalize($entry);
 
                 $entries[] = ['from' => $path, 'to' => $path];
 
@@ -160,8 +160,8 @@ final class ManifestSchema
                 $this->assertSafeRelativePath($entry['to'], 'copy.to');
 
                 $entries[] = [
-                    'from' => PathValidator::canonical($entry['from']),
-                    'to' => PathValidator::canonical($entry['to']),
+                    'from' => PathValidator::normalize($entry['from']),
+                    'to' => PathValidator::normalize($entry['to']),
                 ];
 
                 continue;
@@ -216,7 +216,8 @@ final class ManifestSchema
                 );
             }
 
-            $resolved[PathValidator::canonical($pattern)] = $enum::tryFrom($value) ?? throw new RuntimeException(
+            // Two spellings of one pattern (`*.txt`, `./*.txt`) are one rule: the first one declared wins.
+            $resolved[PathValidator::normalize($pattern)] ??= $enum::tryFrom($value) ?? throw new RuntimeException(
                 Message::MANIFEST_MAP_VALUE_INVALID->getMessage(
                     $key,
                     $pattern,
@@ -256,7 +257,7 @@ final class ManifestSchema
         foreach ($raw['exclude'] as $pattern) {
             $this->assertSafeRelativePath($pattern, 'exclude');
 
-            $patterns[] = PathValidator::canonical($pattern);
+            $patterns[] = PathValidator::normalize($pattern);
         }
 
         return $patterns;
@@ -355,7 +356,7 @@ final class ManifestSchema
         foreach ($remove as $pattern) {
             $this->assertSafeRelativePath($pattern, 'remove');
 
-            $patterns[] = PathValidator::canonical($pattern);
+            $patterns[] = PathValidator::normalize($pattern);
         }
 
         return $patterns;

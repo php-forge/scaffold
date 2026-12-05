@@ -201,6 +201,9 @@ final class LockFile
         $files = $data['files'] ?? [];
 
         if (is_array($files)) {
+            // Unknown keys are kept under the canonical destination, whichever spelling the caller writes.
+            $files = self::canonicalFiles($files);
+
             foreach ($this->unknownEntryKeys as $destination => $extra) {
                 if (is_array($files[$destination] ?? null)) {
                     $files[$destination] += $extra;
@@ -240,8 +243,8 @@ final class LockFile
 
     /**
      * Returns `$files` keyed by canonical destination, so a lock that recorded `./a.txt` addresses `a.txt`; when both
-     * spellings are present the entry under the canonical one is kept, and absolute keys stay as written to be
-     * reported as unsafe.
+     * spellings are present the entry under the canonical one is kept. Absolute keys stay as written, to be reported
+     * as unsafe, and a backslash stays a character of the file name.
      *
      * @param array<array-key, mixed> $files Decoded `files` map of the lock.
      *
@@ -253,9 +256,7 @@ final class LockFile
 
         foreach ($files as $destination => $entry) {
             // PHP turns integer-like destinations ("123") into integer array keys.
-            $destination = (string) $destination;
-
-            $key = PathValidator::isAbsolute($destination) ? $destination : PathValidator::canonical($destination);
+            $key = PathValidator::canonical((string) $destination);
 
             $canonical[$key] = $files[$key] ?? $entry;
         }

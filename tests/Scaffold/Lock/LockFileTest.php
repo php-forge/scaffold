@@ -66,7 +66,8 @@ final class LockFileTest
 
     /**
      * Ensures a destination recorded with redundant segments is read under its canonical path with its unknown keys,
-     * the entry already under the canonical path wins, and an absolute destination stays as written.
+     * the entry already under the canonical path wins, and an absolute destination or a backslash in a file name stays
+     * as written.
      */
     public function readAddressesEntriesByCanonicalDestination(): void
     {
@@ -81,6 +82,7 @@ final class LockFileTest
             . '"./a.txt": ' . $entry('p/a') . ', "docs//./b.md": ' . $entry('p/b') . ', "c.txt": ' . $entry('p/c')
             . ', "./c.txt": ' . $entry('p/d') . ', "./d.txt": ' . $entry('p/e') . ', "d.txt": ' . $entry('p/f')
             . ', "/etc//x": ' . $entry('p/g') . ', "123": ' . $entry('p/h')
+            . ', "assets/a\\\\b.txt": ' . $entry('p/i')
             . '}}',
         );
 
@@ -101,11 +103,13 @@ final class LockFileTest
                     'd.txt' => 'p/f',
                     '/etc//x' => 'p/g',
                     123 => 'p/h',
+                    'assets/a\\b.txt' => 'p/i',
                 ],
                 [
                     '/etc//x' => ['provider' => 'p/g', 'future' => 'p/g'],
                     123 => ['provider' => 'p/h', 'future' => 'p/h'],
                     'a.txt' => ['provider' => 'p/a', 'future' => 'p/a'],
+                    'assets/a\\b.txt' => ['provider' => 'p/i', 'future' => 'p/i'],
                     'c.txt' => ['provider' => 'p/c', 'future' => 'p/c'],
                     'd.txt' => ['provider' => 'p/f', 'future' => 'p/f'],
                     'docs/b.md' => ['provider' => 'p/b', 'future' => 'p/b'],
@@ -296,6 +300,29 @@ final class LockFileTest
             );
 
         $lock->write(['providers' => [], 'files' => []]);
+    }
+
+    /**
+     * Ensures an entry written under a spelling with redundant segments lands on the canonical destination and keeps
+     * the unknown keys read for it.
+     */
+    public function writeAddressesEntriesByCanonicalDestination(): void
+    {
+        $lock = new LockFile($this->tempDir);
+
+        file_put_contents(
+            $lock->getPath(),
+            '{"providers": {}, "files": {"./a.txt": {"provider": "p/a", "future": 1}}}',
+        );
+
+        $lock->read();
+        $lock->write(['providers' => [], 'files' => ['./a.txt' => ['provider' => 'p/b']]]);
+
+        Assert::same(
+            $lock->read()['files'],
+            ['a.txt' => ['provider' => 'p/b', 'future' => 1]],
+            'The entry must be written under the canonical destination with its unknown key.',
+        );
     }
 
     public function writeEncodesEmptyMapsAsObjects(): void

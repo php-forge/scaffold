@@ -52,7 +52,8 @@ final class PathValidatorTest
     #[DataSet(['./a.txt', 'a.txt'], 'leading dot segment')]
     #[DataSet(['config//web.php', 'config/web.php'], 'empty segment')]
     #[DataSet(['docs/./b.md/', 'docs/b.md'], 'inner dot segment and trailing separator')]
-    #[DataSet(['.\\public\\css\\*.css', 'public/css/*.css'], 'backslash separators')]
+    #[DataSet(['assets/./a\\b.txt', 'assets/a\\b.txt'], 'backslash is part of the name')]
+    #[DataSet(['/etc//./x', '/etc//./x'], 'absolute path is unchanged')]
     #[DataSet(['.gitignore', '.gitignore'], 'dot file')]
     #[DataSet(['./', '.'], 'root with separator')]
     #[DataSet(['.', '.'], 'root')]
@@ -72,6 +73,18 @@ final class PathValidatorTest
             [PathValidator::isAbsolute($path), PathValidator::hasTraversal($path)],
             [$absolute, $traversal],
             "Absolute and traversal classification of '{$path}' must match.",
+        );
+    }
+
+    #[DataSet(['.\\public\\css//*.css', 'public/css/*.css'], 'backslash separators')]
+    #[DataSet(['./a.txt', 'a.txt'], 'forward slashes')]
+    #[DataSet(['\\server\\.\\share', '/server/./share'], 'absolute path is only converted')]
+    public function normalizeTreatsBackslashesAsSeparators(string $path, string $expected): void
+    {
+        Assert::same(
+            PathValidator::normalize($path),
+            $expected,
+            "Normalized form of '{$path}' must match.",
         );
     }
 

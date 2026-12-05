@@ -130,7 +130,7 @@ final readonly class ProjectConfig
         if (is_array($rawIgnore)) {
             foreach ($rawIgnore as $pattern) {
                 if (is_string($pattern) && $pattern !== '') {
-                    $ignore[] = PathValidator::canonical($pattern);
+                    $ignore[] = PathValidator::normalize($pattern);
                 }
             }
         }

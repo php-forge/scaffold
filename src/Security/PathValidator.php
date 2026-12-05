@@ -25,18 +25,24 @@ final class PathValidator
     private const string RESERVED_DESTINATION = 'scaffold-lock.json';
 
     /**
-     * Returns `$path` with forward slashes and without empty or `.` segments, so every spelling of one relative path
+     * Returns the forward-slash `$path` without empty or `.` segments, so every spelling of one relative path
      * (`./a.txt`, `a//b.txt`, `a/./b.txt`) is the same string; a path that only names the root becomes `.`.
      *
-     * @param string $path Relative path or glob pattern; a leading separator is dropped, so check
-     * {@see self::isAbsolute()} first.
+     * A backslash is kept: on POSIX it is a valid character of a file name, so a recorded destination that holds one
+     * is not rewritten. An absolute path is returned unchanged, to be rejected by the checks that follow.
      *
-     * @return string Canonical relative path, or `.` for the root.
+     * @param string $path Path or glob pattern with forward slashes.
+     *
+     * @return string Canonical relative path, `.` for the root, or `$path` when it is absolute.
      */
     public static function canonical(string $path): string
     {
+        if (self::isAbsolute($path)) {
+            return $path;
+        }
+
         $segments = array_filter(
-            explode('/', str_replace('\\', '/', $path)),
+            explode('/', $path),
             static fn(string $segment): bool => $segment !== '' && $segment !== '.',
         );
 
@@ -69,6 +75,19 @@ final class PathValidator
         return str_starts_with($path, '/')
             || str_starts_with($path, '\\')
             || preg_match('/^[A-Za-z]:/', $path) === 1;
+    }
+
+    /**
+     * Returns the canonical form of a path or pattern as written in a manifest or in `composer.json`, where a
+     * backslash is a separator: {@see self::canonical()} after converting backslashes to forward slashes.
+     *
+     * @param string $path Path or glob pattern with either separator.
+     *
+     * @return string Canonical relative path, `.` for the root, or the converted path when it is absolute.
+     */
+    public static function normalize(string $path): string
+    {
+        return self::canonical(str_replace('\\', '/', $path));
     }
 
     /**

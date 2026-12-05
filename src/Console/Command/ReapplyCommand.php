@@ -6,6 +6,7 @@ namespace PHPForge\Scaffold\Console\Command;
 
 use PHPForge\Scaffold\Config\ProjectContext;
 use PHPForge\Scaffold\Console\SymfonyOutputWriter;
+use PHPForge\Scaffold\Security\PathValidator;
 use PHPForge\Scaffold\Services\ReapplyService;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\{InputArgument, InputInterface, InputOption};
@@ -80,7 +81,7 @@ final class ReapplyCommand extends AbstractScaffoldCommand
         return (new ReapplyService())->run(
             ProjectContext::create($projectRoot),
             $out,
-            $file,
+            $file === '' ? '' : PathValidator::canonical($file),
             $provider,
             (bool) $input->getOption('force'),
             (bool) $input->getOption('dry-run'),
