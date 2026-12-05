@@ -59,7 +59,7 @@ final class ManifestExpanderTest
      * Ensures each file is mapped once, in entry order, after the default and manifest excludes.
      *
      * @param list<string> $seeds Files seeded under the provider root.
-     * @param list<string|array{from: string, to: string}> $copy Manifest `copy` entries.
+     * @param list<array{from: string, to: string}|string> $copy Manifest `copy` entries.
      * @param list<string> $exclude Manifest `exclude` patterns.
      * @param array<string, string> $expected Sources keyed by destination, in mapping order.
      */
@@ -118,7 +118,7 @@ final class ManifestExpanderTest
      * Ensures the mode and the merge strategy prefer an exact path, then the first matching glob, then the default.
      *
      * @param list<string> $seeds Files seeded under the provider root.
-     * @param list<string|array{from: string, to: string}> $copy Manifest `copy` entries.
+     * @param list<array{from: string, to: string}|string> $copy Manifest `copy` entries.
      * @param array<string, FileMode> $modes Manifest `modes` map.
      * @param array<string, MergeStrategyKind> $merge Manifest `merge` map.
      * @param array{mode: array<string, FileMode>, merge: array<string, MergeStrategyKind|null>} $expected Mode and
@@ -160,7 +160,7 @@ final class ManifestExpanderTest
     /**
      * Expands a manifest against the temp directory, normalising string `copy` entries to the `{from, to}` form.
      *
-     * @param list<string|array{from: string, to: string}> $copy Manifest `copy` entries.
+     * @param list<array{from: string, to: string}|string> $copy Manifest `copy` entries.
      * @param list<string> $exclude Manifest `exclude` patterns.
      * @param array<string, FileMode> $modes Manifest `modes` map.
      * @param array<string, MergeStrategyKind> $merge Manifest `merge` map.

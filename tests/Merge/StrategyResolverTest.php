@@ -34,6 +34,7 @@ final class StrategyResolverTest
             "Kind '{$kind->value}' must map to its strategy.",
         );
     }
+
     /**
      * Ensures the default strategy follows the destination basename.
      *

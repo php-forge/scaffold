@@ -551,6 +551,7 @@ final class DiffServiceTest
             'Unsafe source must be the only stderr line.',
         );
     }
+
     public function wouldBeCreatedEmptyIsReported(): void
     {
         $project = $this->project()
