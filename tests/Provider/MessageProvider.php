@@ -206,6 +206,12 @@ final class MessageProvider
                 ['Syntax error'],
                 'The file is not valid JSON, so it cannot be merged: Syntax error.',
             ],
+            'MERGE_JSON_NUMBER_UNSUPPORTED' => [
+                Message::MERGE_JSON_NUMBER_UNSUPPORTED,
+                [],
+                'The JSON document holds a number outside the range PHP can represent, so it cannot be merged without '
+                . 'changing it.',
+            ],
             'MERGE_JSON_PROVIDER_INVALID' => [
                 Message::MERGE_JSON_PROVIDER_INVALID,
                 ['Syntax error'],

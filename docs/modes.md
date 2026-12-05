@@ -154,13 +154,18 @@ indent_size = 2
 
 - Objects merge by key: a key the destination lacks is added after its own keys, and two objects under the same key are
   merged the same way.
-- Lists take the provider items they lack, compared by value and type, after their own items.
+- Lists take the provider items they lack, after their own items. Items are compared by value and type; two objects are
+  equal whatever the order of their keys.
 - For any other pair of values the destination wins: a scalar, a `null` or a value of another type is left as it is.
 - A destination that already holds everything is not touched, byte for byte. One that gains something is written again
   with its own indentation unit, line endings and final line ending, so formatting inside it is normalised: one key or
   item per line, `": "` after a key.
 - A destination or a stub that is not valid JSON fails the file:
   `The file is not valid JSON, so it cannot be merged: Syntax error.` Comments are not JSON.
+- An invalid stub fails the file also when the destination does not exist yet, so a broken document is never written.
+- Numbers are read as PHP reads them. A float beyond its range (`1e400`) fails the file, and so does an integer beyond
+  it (`9223372036854775809`) when the file would have to be written again; a file that already holds everything keeps
+  such an integer untouched.
 
 Provider `package.json` merged into a destination that already names the project and its own `dev` script:
 

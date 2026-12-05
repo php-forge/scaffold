@@ -199,6 +199,12 @@ enum Message: string
     case MERGE_JSON_CONSUMER_INVALID = 'The file is not valid JSON, so it cannot be merged: %s.';
 
     /**
+     * Error when a JSON document that has to be written again holds a number PHP cannot represent.
+     */
+    case MERGE_JSON_NUMBER_UNSUPPORTED = 'The JSON document holds a number outside the range PHP can represent, so it '
+        . 'cannot be merged without changing it.';
+
+    /**
      * Error when a provider stub merged with the `json` strategy is not valid JSON.
      */
     case MERGE_JSON_PROVIDER_INVALID = 'The provider stub is not valid JSON, so it cannot be merged: %s.';

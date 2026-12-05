@@ -18,6 +18,7 @@ use function intdiv;
 use function is_array;
 use function json_decode;
 use function json_encode;
+use function ksort;
 use function ltrim;
 use function preg_match;
 use function str_repeat;
@@ -47,22 +48,43 @@ final class JsonMergeStrategy implements MergeStrategy
      * @param string $provider Provider JSON document.
      * @param string $consumer Consumer JSON document; an empty or blank string stands for an absent file.
      *
-     * @throws RuntimeException when the provider or the consumer is not valid JSON.
+     * @throws RuntimeException when the provider or the consumer is not valid JSON, a float is beyond the native
+     * range, or a document that has to be written again holds an integer beyond it.
      *
      * @return MergeResult The provider document for an absent consumer; otherwise the merged document, or the consumer
      * unchanged when it lacks nothing.
      */
     public function merge(string $provider, string $consumer): MergeResult
     {
+        // Decoded first, so a stub that is not valid JSON never reaches a file, not even an absent one.
+        $theirs = self::decode($provider, Message::MERGE_JSON_PROVIDER_INVALID);
+
         if (trim($consumer) === '') {
             return new MergeResult($provider, $provider !== $consumer);
         }
 
         $ours = self::decode($consumer, Message::MERGE_JSON_CONSUMER_INVALID);
-        $merged = self::combine($ours, self::decode($provider, Message::MERGE_JSON_PROVIDER_INVALID));
+        $merged = self::combine($ours, $theirs);
 
-        if (json_encode($merged, self::FLAGS) === json_encode($ours, self::FLAGS)) {
+        $before = json_encode($ours, self::FLAGS);
+        $after = json_encode($merged, self::FLAGS);
+
+        // A float beyond the native range decodes as infinite and cannot be encoded, so nothing can be compared.
+        if ($before === false || $after === false) {
+            throw new RuntimeException(
+                Message::MERGE_JSON_NUMBER_UNSUPPORTED->getMessage(),
+            );
+        }
+
+        if ($after === $before) {
             return new MergeResult($consumer, false);
+        }
+
+        // The file is written again from decoded values, so every integer has to survive the round trip.
+        if (!self::isLossless($consumer) || !self::isLossless($provider)) {
+            throw new RuntimeException(
+                Message::MERGE_JSON_NUMBER_UNSUPPORTED->getMessage(),
+            );
         }
 
         return new MergeResult(self::format($merged, $consumer), true);
@@ -90,10 +112,10 @@ final class JsonMergeStrategy implements MergeStrategy
         }
 
         if (is_array($ours) && is_array($theirs)) {
-            $present = array_map(static fn(mixed $item): string|false => json_encode($item, self::FLAGS), $ours);
+            $present = array_map(self::signature(...), $ours);
 
             foreach ($theirs as $item) {
-                $encoded = json_encode($item, self::FLAGS);
+                $encoded = self::signature($item);
 
                 if (!in_array($encoded, $present, true)) {
                     $ours[] = $item;
@@ -120,7 +142,11 @@ final class JsonMergeStrategy implements MergeStrategy
         try {
             return json_decode($json, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
-            throw new RuntimeException($message->getMessage($e->getMessage()), 0, $e);
+            throw new RuntimeException(
+                $message->getMessage($e->getMessage()),
+                0,
+                $e,
+            );
         }
     }
 
@@ -154,5 +180,53 @@ final class JsonMergeStrategy implements MergeStrategy
         $eol = Lines::detectEol($consumer);
 
         return implode($eol, $lines) . (Lines::endsWithEol($consumer) ? $eol : '');
+    }
+
+    /**
+     * Returns whether decoding `$json` and encoding it again keeps every integer: one beyond the native range becomes
+     * a float.
+     *
+     * @param string $json Valid JSON document.
+     *
+     * @return bool `true` when every integer survives the round trip, `false` otherwise.
+     */
+    private static function isLossless(string $json): bool
+    {
+        return json_encode(json_decode($json), self::FLAGS)
+            === json_encode(json_decode($json, flags: JSON_BIGINT_AS_STRING), self::FLAGS);
+    }
+
+    /**
+     * Returns a string that is the same for two values that are equal as JSON: same type and value, objects compared
+     * whatever the order of their keys, lists in their order.
+     *
+     * @param mixed $value Decoded value.
+     *
+     * @return string|false Encoded value with the keys of every object sorted, or `false` when it cannot be encoded.
+     */
+    private static function signature(mixed $value): string|false
+    {
+        return json_encode(self::sorted($value), self::FLAGS);
+    }
+
+    /**
+     * Returns `$value` with the keys of every object in it sorted.
+     *
+     * @param mixed $value Decoded value.
+     *
+     * @return mixed Lists in their order with sorted items, objects as key-sorted arrays, any other value unchanged.
+     */
+    private static function sorted(mixed $value): mixed
+    {
+        if ($value instanceof stdClass) {
+            $properties = array_map(self::sorted(...), get_object_vars($value));
+
+            ksort($properties, SORT_STRING);
+
+            // Kept apart from a list with the same items, which encodes without keys.
+            return ['object' => $properties];
+        }
+
+        return is_array($value) ? array_map(self::sorted(...), $value) : $value;
     }
 }

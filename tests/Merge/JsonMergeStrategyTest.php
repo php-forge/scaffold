@@ -53,8 +53,26 @@ final class JsonMergeStrategyTest
         Message $message,
     ): void {
         Expect::exception(RuntimeException::class)
-            ->withMessage($message->getMessage(PhpMessageHelper::jsonError('{broken')))
+            ->withMessage(
+                $message->getMessage(
+                    PhpMessageHelper::jsonError(
+                        $message === Message::MERGE_JSON_PROVIDER_INVALID ? $provider : $consumer,
+                    ),
+                ),
+            )
             ->withCode(0);
+
+        (new JsonMergeStrategy())->merge($provider, $consumer);
+    }
+
+    /**
+     * Ensures a merge that has to write the file again is rejected when a number would not survive it.
+     */
+    #[DataProvider(JsonMergeStrategyProvider::class . '::unsupportedNumbers')]
+    public function throwRuntimeExceptionWhenANumberWouldChange(string $provider, string $consumer): void
+    {
+        Expect::exception(RuntimeException::class)
+            ->withMessage(Message::MERGE_JSON_NUMBER_UNSUPPORTED->getMessage());
 
         (new JsonMergeStrategy())->merge($provider, $consumer);
     }

@@ -30,11 +30,6 @@ final class JsonMergeStrategyProvider
             " \n",
             $provider,
         ];
-        yield 'empty provider and absent consumer change nothing' => [
-            '',
-            '',
-            '',
-        ];
         yield 'consumer with everything is returned byte for byte' => [
             '{"a": 1, "b": {"c": [1, 2]}}',
             "{ \"b\":{\"c\":[2,1,3]},\n\"a\":1 }",
@@ -77,6 +72,19 @@ final class JsonMergeStrategyProvider
             '{"a": {}, "b": 1}',
             '{"a": {}, "b": 1}',
         ];
+        yield 'list objects are equal whatever the order of their keys, at any depth' => [
+            '[{"b": 2, "a": {"y": 1, "x": [{"q": 1, "p": 2}]}}, {"a": 1}, [1, 2], {"0": 1, "1": 2}]',
+            '[{"a": {"x": [{"p": 2, "q": 1}], "y": 1}, "b": 2}, [2, 1], [1, 2]]',
+            "[\n    {\n        \"a\": {\n            \"x\": [\n                {\n                    \"p\": 2,\n"
+            . "                    \"q\": 1\n                }\n            ],\n            \"y\": 1\n        },\n"
+            . "        \"b\": 2\n    },\n    [\n        2,\n        1\n    ],\n    [\n        1,\n        2\n    ],\n"
+            . "    {\n        \"a\": 1\n    },\n    {\n        \"0\": 1,\n        \"1\": 2\n    }\n]",
+        ];
+        yield 'integer beyond the native range is kept when nothing is written' => [
+            '{"id": 1}',
+            '{"id": 9223372036854775809}',
+            '{"id": 9223372036854775809}',
+        ];
         yield 'provider scalar against consumer object changes nothing' => [
             '1',
             '{"a": 1}',
@@ -103,6 +111,43 @@ final class JsonMergeStrategyProvider
             '{broken',
             '{}',
             Message::MERGE_JSON_PROVIDER_INVALID,
+        ];
+        yield 'provider for an absent consumer' => [
+            '{broken',
+            '',
+            Message::MERGE_JSON_PROVIDER_INVALID,
+        ];
+        yield 'empty provider for an absent consumer' => [
+            '',
+            '',
+            Message::MERGE_JSON_PROVIDER_INVALID,
+        ];
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function unsupportedNumbers(): iterable
+    {
+        yield 'consumer integer beyond the native range' => [
+            '{"added": true}',
+            '{"id": 9223372036854775809}',
+        ];
+        yield 'consumer float beyond the native range' => [
+            '{"added": true}',
+            '{"big": 1e400}',
+        ];
+        yield 'provider integer beyond the native range' => [
+            '{"id": 9223372036854775809}',
+            '{"keep": true}',
+        ];
+        yield 'provider float beyond the native range' => [
+            '{"value": 1e400}',
+            '{"keep": true}',
+        ];
+        yield 'consumer float beyond the native range when nothing is added' => [
+            '{"big": 1}',
+            '{"big": 1e400}',
         ];
     }
 }
