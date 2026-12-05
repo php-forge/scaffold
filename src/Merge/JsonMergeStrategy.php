@@ -144,8 +144,10 @@ final class JsonMergeStrategy implements MergeStrategy
             // Encoded strings hold no raw line break, so the leading spaces of a line are only its indentation.
             $lines[] = str_repeat(
                 $indent,
-                intdiv(strlen($line) - strlen($text),
-                strlen(self::ENCODED_INDENT))
+                intdiv(
+                    strlen($line) - strlen($text),
+                    strlen(self::ENCODED_INDENT)
+                )
             ) . $text;
         }
 
