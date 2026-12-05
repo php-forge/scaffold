@@ -33,8 +33,20 @@ vendor/bin/scaffold status --exit-code
 git diff
 ```
 
-`vendor/bin/scaffold`, `extra.scaffold`, provider manifests and `scaffold-lock.json` keep their names and formats. The
-PHP namespace moved from `yii\scaffold` to `PHPForge\Scaffold`; only code that imports the plugin classes is affected.
+`vendor/bin/scaffold` and `extra.scaffold` keep their names. Existing 0.2 lock files are still readable. See the changes
+to the lock and provider manifests below.
+
+### PHP API
+
+The namespace moved from `yii\scaffold` to `PHPForge\Scaffold`. If you call Scaffold from PHP, changing imports is not
+enough:
+
+- `DiffService::run()` and `StatusService::run()` now take a `ProjectContext` instead of project path arguments.
+- `DiffService::buildDiff()` and `StatusService::getStatuses()` were removed. For scripts, use
+  `vendor/bin/scaffold diff` or `vendor/bin/scaffold status --format=json`.
+- `ManifestLoader::load()` was split into `loadFromExtra()` and `loadFromPath()`.
+- `LockFile::getHashAtScaffold()` was removed; read the entry's `hash` from `LockFile::read()`.
+- `Plugin` no longer implements Composer's `Capable` interface.
 
 ### Dependencies
 
@@ -51,7 +63,8 @@ The first `composer update` or `composer install` with 0.3 can change files that
 
 - `append` files are now merged on every run with a format-aware strategy (`ini` for `.editorconfig`, `list` for
   `.gitignore` and other ignore files, `text` otherwise), so provider entries that 0.2 never delivered are added.
-  Existing keys and entries are never changed or duplicated. See [File Modes](docs/modes.md#append).
+  Existing keys and entries are never changed or duplicated. See
+  [File Modes](https://github.com/php-forge/scaffold/blob/9137e327e0fa198a5977c9cbd708ce53c4ac7f2a/docs/modes.md#append).
 - `prepend` is idempotent: the block is added only when the file does not contain it.
 - A `replace` file that exists but is not tracked yet is still overwritten on adoption, now with an
   `Overwrote untracked existing file "<file>"` warning that points to `git diff` and `eject`.
@@ -63,7 +76,7 @@ The first `composer update` or `composer install` with 0.3 can change files that
 The format is additive; a 0.2 lock is read as is. Entries gain `stub-hash` (hash of the provider source at the last
 apply), and, when they apply, `merge`, `ejected: true` and `adopted: true`. The file is now written with sorted keys and
 a trailing newline, so the first write produces a reordering diff. Unknown keys are kept. See
-[Configuration Reference](docs/configuration.md#scaffold-lockjson).
+[Configuration Reference](https://github.com/php-forge/scaffold/blob/9137e327e0fa198a5977c9cbd708ce53c4ac7f2a/docs/configuration.md#scaffold-lockjson).
 
 ### Composer runs
 
