@@ -31,15 +31,22 @@ final readonly class InspectionProject
     public function __construct(public string $root) {}
 
     /**
-     * Writes the root `composer.json` with the given `allowed-packages`.
+     * Writes the root `composer.json` with the given `allowed-packages` and `ignore`.
      *
      * @param list<string> $allowed Package names allowed to write scaffold files.
+     * @param list<string> $ignore Destination patterns the project ignores.
      */
-    public function composer(array $allowed): self
+    public function composer(array $allowed, array $ignore = []): self
     {
+        $scaffold = ['allowed-packages' => $allowed];
+
+        if ($ignore !== []) {
+            $scaffold['ignore'] = $ignore;
+        }
+
         $this->write(
             'composer.json',
-            json_encode(['extra' => ['scaffold' => ['allowed-packages' => $allowed]]], JSON_THROW_ON_ERROR),
+            json_encode(['extra' => ['scaffold' => $scaffold]], JSON_THROW_ON_ERROR),
         );
 
         return $this;

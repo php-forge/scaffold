@@ -39,7 +39,7 @@ final class ManifestSchema
     /**
      * Consumer-side keys that may share the inline `extra.scaffold` block with the manifest body.
      */
-    private const array CONSUMER_KEYS = ['allowed-packages', 'auto', 'manifest'];
+    private const array CONSUMER_KEYS = ['allowed-packages', 'auto', 'ignore', 'manifest'];
     /**
      * Keys of a manifest body.
      */

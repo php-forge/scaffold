@@ -225,6 +225,22 @@ final class ExpectedStateTest
         );
     }
 
+    public function projectIgnoresDestinationsWhateverProviderShipsThem(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/a', 'p/b'], ['docs/*.md', 'b.txt'])
+            ->provider('p/a', ['a.txt' => "a\n", 'docs/a.md' => "a\n"])
+            ->provider('p/b', ['b.txt' => "b\n", 'docs/b.md' => "b\n"]);
+
+        $state = ExpectedState::build($project->context(), []);
+
+        Assert::same(
+            array_keys($state->all()),
+            ['a.txt'],
+            'Ignored destinations must be expected from no provider.',
+        );
+    }
+
     public function providerExtendingAnUnavailableOneFailsLikeABrokenManifest(): void
     {
         $project = (new InspectionProject($this->tempDir))

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat: add the `extends` manifest key so a provider is applied after the providers it layers on, whatever the `allowed-packages` order.
 - feat!: a provider that overrides a file without naming a mode inherits the mode and merge strategy of the provider it overrides.
 - feat: add the `remove` manifest key so a provider takes destinations away from the providers applied before it.
+- feat: add `extra.scaffold.ignore` so a project takes the listed destinations from no provider.
 
 ## 0.3.0 December 05, 2026
 

@@ -181,6 +181,9 @@ final readonly class ScaffoldRunner
             }
         }
 
+        // The project has the last word: a destination it ignores is taken from no provider.
+        MappingMerger::remove($merged, $config->ignore);
+
         if ($merged === []) {
             if ($this->lockFile->exists()) {
                 $this->reportOrphans(new ExpectedState([]), $this->lockFile->read()['files']);

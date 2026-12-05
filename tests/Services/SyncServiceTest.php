@@ -446,7 +446,7 @@ final class SyncServiceTest
                 'p/a',
                 Message::MANIFEST_KEY_UNKNOWN->getMessage(
                     'copi',
-                    'allowed-packages, auto, copy, exclude, extends, manifest, merge, modes, remove',
+                    'allowed-packages, auto, copy, exclude, extends, ignore, manifest, merge, modes, remove',
                 ),
             ) . PHP_EOL,
             'Cause must be the only stderr line.',

@@ -687,6 +687,45 @@ final class ScaffoldRunnerTest
     }
 
     /**
+     * Ensures a destination the project ignores is written by no provider, and one already installed becomes an
+     * orphan that stays on disk.
+     */
+    public function projectIgnoresADestinationOfEveryProvider(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['a.txt' => "a\n", 'docs/a.md' => "a\n", 'old.txt' => "old\n"])
+            ->provider('p/b', ['docs/b.md' => "b\n"])
+            ->file('old.txt', "old\n")
+            ->track('old.txt', 'p/a');
+
+        $config = new ProjectConfig(['p/a', 'p/b'], ignore: ['docs/*.md', 'old.txt']);
+
+        $summary = $this->runner(['p/a', 'p/b'], new BufferedOutputWriter())
+            ->run(
+                $config,
+                [
+                    'p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a"),
+                    'p/b' => new ProviderPackage('p/b', '1.0.0', "{$this->tempDir}/vendor/p/b"),
+                ],
+                $this->tempDir,
+            );
+
+        Assert::same(
+            [
+                is_file("{$this->tempDir}/a.txt"),
+                is_file("{$this->tempDir}/docs/a.md"),
+                is_file("{$this->tempDir}/docs/b.md"),
+                is_file("{$this->tempDir}/old.txt"),
+                array_keys($project->lock()->read()['files']),
+                $summary->written,
+                $summary->orphan,
+            ],
+            [true, false, false, true, ['a.txt', 'old.txt'], 1, 1],
+            'Only the file that is not ignored may be written; the installed one must stay as an orphan.',
+        );
+    }
+
+    /**
      * Ensures a provider that overrides a seed-once file without naming a mode inherits `preserve`: the file the user
      * edited is left alone without a warning, and a missing one is seeded from the overriding provider.
      */

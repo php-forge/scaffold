@@ -20,7 +20,7 @@ final class ManifestSchemaProvider
     public static function invalidManifests(): iterable
     {
         $external = 'copy, exclude, extends, merge, modes, remove';
-        $inline = 'allowed-packages, auto, copy, exclude, extends, manifest, merge, modes, remove';
+        $inline = 'allowed-packages, auto, copy, exclude, extends, ignore, manifest, merge, modes, remove';
 
         yield 'consumer key in manifest body' => [
             ['copy' => ['src'], 'auto' => false],

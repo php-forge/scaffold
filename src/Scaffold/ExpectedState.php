@@ -114,6 +114,9 @@ final readonly class ExpectedState
             MappingMerger::merge($merged, $manifest->mappings);
         }
 
+        // The project has the last word: a destination it ignores is expected from no provider.
+        MappingMerger::remove($merged, $context->config->ignore);
+
         $failed = [];
 
         foreach ($resolved['providers'] as $name => $_) {
