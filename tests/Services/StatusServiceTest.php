@@ -117,6 +117,7 @@ final class StatusServiceTest
             'Untracked provider file must be listed as pending and counted.',
         );
     }
+
     public function jsonReportContainsFilesProvidersAndSummaryOnly(): void
     {
         $project = $this->project()
@@ -181,6 +182,7 @@ final class StatusServiceTest
             "Empty 'files' and 'providers' must encode as objects.",
         );
     }
+
     public function notAllowedProviderIsReported(): void
     {
         $project = $this->project()

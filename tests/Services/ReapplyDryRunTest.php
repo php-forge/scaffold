@@ -127,6 +127,7 @@ final class ReapplyDryRunTest
             'Summary must count both entries.',
         );
     }
+
     public function dryRunPrintsTheDiffServiceOutputAndWritesNothing(): void
     {
         $project = (new InspectionProject($this->tempDir))

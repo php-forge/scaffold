@@ -205,7 +205,7 @@ final class Filesystem
      *
      * @template T
      *
-     * @param Closure(): (T|false) $operation Native call to run.
+     * @param Closure(): (false|T) $operation Native call to run.
      * @param string $failure Message of the exception thrown on failure, before the PHP warning.
      *
      * @throws RuntimeException when the call raises a PHP diagnostic or returns `false`.

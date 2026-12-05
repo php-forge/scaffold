@@ -34,6 +34,7 @@ final class LinesTest
             'Segments must match.',
         );
     }
+
     /**
      * Ensures content normalised to `"\n"` splits into its lines, ignoring the last terminator.
      *
