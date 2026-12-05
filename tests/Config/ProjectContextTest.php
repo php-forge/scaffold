@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Config;
 
 use PHPForge\Scaffold\Config\{InstalledPackages, ProjectConfig, ProjectContext};
+use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Tests\Support\{InspectionProject, TempDirectoryTrait};
 use Testo\Assert;
 use Testo\Codecov\Covers;
@@ -14,6 +15,8 @@ use function array_keys;
 use function mkdir;
 use function realpath;
 use function symlink;
+
+use const DIRECTORY_SEPARATOR;
 
 /**
  * Unit tests for {@see ProjectContext} resolving provider roots and installation state.
@@ -71,6 +74,32 @@ final class ProjectContextTest
             [$context->isInstalled('p/a'), $context->isInstalled('p/b')],
             [true, false],
             'Listed package without a directory is installed; unlisted package with one is not.',
+        );
+    }
+
+    /**
+     * Ensures a recorded provider path outside the vendor directory is reported and replaced by the default root.
+     */
+    public function providersReportARecordedPathOutsideTheVendorDirectory(): void
+    {
+        mkdir("{$this->tempDir}/vendor/p/a", 0o777, true);
+
+        $context = new ProjectContext(
+            $this->tempDir,
+            "{$this->tempDir}/vendor",
+            new ProjectConfig(['p/a']),
+            InstalledPackages::fromRawData(null),
+        );
+
+        $resolved = $context->providers(['p/a' => ['version' => '1.0.0', 'path' => '../outside-vendor']]);
+
+        Assert::same(
+            [$resolved['warnings'], ($resolved['providers']['p/a'] ?? null)?->installPath],
+            [
+                ['p/a' => ConsoleMessage::SCAFFOLD_PROVIDER_ROOT_OUTSIDE_VENDOR->getMessage('p/a')],
+                realpath("{$this->tempDir}/vendor") . DIRECTORY_SEPARATOR . 'p/a',
+            ],
+            'Warning must be keyed by provider and the root must fall back to the vendor directory.',
         );
     }
 

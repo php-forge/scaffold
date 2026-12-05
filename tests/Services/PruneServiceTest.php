@@ -36,6 +36,39 @@ final class PruneServiceTest
 {
     use TempDirectoryTrait;
 
+    public function adoptedOrphanIsKeptOnDiskAndDroppedFromTheLockWhenForced(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/a'])
+            ->installed(['p/a' => '1.0.0'])
+            ->provider('p/a', ['kept.txt' => "kept\n"])
+            ->file('mine.txt', "mine\n")
+            ->track('mine.txt', 'p/a', extra: ['adopted' => true]);
+
+        $preview = new BufferedOutputWriter();
+
+        (new PruneService())
+            ->run($project->context(), $preview);
+
+        Assert::string($preview->stdoutBuffer)->contains(
+            'mine.txt  p/a       adopted',
+            "Preview must list the orphan as 'adopted'.",
+        );
+
+        (new PruneService())
+            ->run($project->context(), new BufferedOutputWriter(), true);
+
+        FileAssert::contentSame(
+            "{$this->tempDir}/mine.txt",
+            "mine\n",
+            'An adopted orphan must stay on disk.',
+        );
+        Assert::false(
+            array_key_exists('mine.txt', $project->lock()->read()['files']),
+            'The lock entry must be dropped.',
+        );
+    }
+
     public function deleteModifiedAlsoDeletesFilesWithConsumerContent(): void
     {
         $project = $this->seedOrphans();

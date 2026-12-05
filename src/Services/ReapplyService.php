@@ -10,7 +10,7 @@ use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
 use PHPForge\Scaffold\Filesystem;
 use PHPForge\Scaffold\Manifest\{FileMapping, FileMode};
 use PHPForge\Scaffold\Merge\MergeStrategyKind;
-use PHPForge\Scaffold\Scaffold\ExpectedState;
+use PHPForge\Scaffold\Scaffold\{ExpectedState, FileApplier};
 use PHPForge\Scaffold\Scaffold\Lock\{Hasher, LockFile};
 use PHPForge\Scaffold\Scaffold\Modes\{AppendMode, ApplyOutcome, PrependMode, ReplaceMode};
 use PHPForge\Scaffold\Scaffold\PathResolver;
@@ -66,6 +66,7 @@ final class ReapplyService
         $expected = ExpectedState::build($context, $data['providers']);
 
         $validator = new PathValidator();
+        $applier = new FileApplier($context->config, $validator, $out);
         $summary = new ReapplySummary();
 
         $updatedFiles = $data['files'];
@@ -200,7 +201,7 @@ final class ReapplyService
 
                 $updated = $merge
                     ? $this->merge($mapping, $entry, $projectRoot, $stubPath, $summary, $out)
-                    : $this->write($mapping, $entry, $projectRoot, $destPath, $summary, $out);
+                    : $this->write($applier, $mapping, $entry, $projectRoot, $destPath, $summary, $out);
             } catch (Throwable $e) {
                 $out->writeStderr(
                     Message::REAPPLY_FAILED->getMessage($destination, $e->getMessage()),
@@ -405,6 +406,7 @@ final class ReapplyService
     /**
      * Overwrites the destination with its stub through the `replace` mode and reports the write.
      *
+     * @param FileApplier $applier Applier that validates the mapping and reports the mode warning on stderr.
      * @param FileMapping $mapping Mapping of the entry.
      * @param LockEntry $entry Lock entry of the destination.
      * @param string $projectRoot Absolute path to the project root.
@@ -417,6 +419,7 @@ final class ReapplyService
      * @return LockEntry Entry to record.
      */
     private function write(
+        FileApplier $applier,
         FileMapping $mapping,
         array $entry,
         string $projectRoot,
@@ -425,17 +428,12 @@ final class ReapplyService
         OutputWriter $out,
     ): array {
         // The destination is pristine or forced: passing its current hash lets the stub overwrite it without warning.
-        $result = (new ReplaceMode())->apply(
+        $result = $applier->apply(
             $mapping,
             $projectRoot,
+            new ReplaceMode(),
             file_exists($destPath) ? Hasher::hash($destPath) : null,
         );
-
-        if ($result->warning !== null) {
-            $out->writeStderr(
-                Message::SCAFFOLD_PREFIXED->getMessage($result->warning),
-            );
-        }
 
         $summary->written++;
 

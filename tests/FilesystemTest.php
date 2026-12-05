@@ -257,6 +257,32 @@ final class FilesystemTest
         );
     }
 
+    public function throwRuntimeExceptionWhenAtomicRenameFails(): void
+    {
+        $path = "{$this->tempDir}/a.json";
+
+        // A non-empty directory at the target path makes the rename of the temporary file fail.
+        mkdir("{$path}/entry", 0o777, true);
+
+        $message = null;
+
+        try {
+            Filesystem::writeAtomic($path, 'new', self::FAILURE);
+        } catch (RuntimeException $e) {
+            $message = $e->getMessage();
+        }
+
+        Assert::string((string) $message)->matchesRegex(
+            self::failurePattern('rename('),
+            "Failed 'rename()' must surface with its reason.",
+        );
+        Assert::same(
+            glob("{$path}*"),
+            [$path],
+            'No temporary file may remain after a failed rename.',
+        );
+    }
+
     public function throwRuntimeExceptionWhenCopyPermissionsSourceIsMissing(): void
     {
         file_put_contents("{$this->tempDir}/copy.sh", 'x');

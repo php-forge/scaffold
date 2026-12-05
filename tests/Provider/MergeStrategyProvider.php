@@ -49,7 +49,14 @@ final class MergeStrategyProvider
         ];
 
         yield from $cases;
+
         yield from self::crlfVariants($cases);
+
+        yield 'CRLF consumer without a final newline gaining a key' => [
+            "[*]\na = 1\nb = 2",
+            "[*]\r\na = 1",
+            "[*]\r\na = 1\r\nb = 2",
+        ];
         yield 'empty consumer' => [
             $provider,
             '',
@@ -260,7 +267,9 @@ final class MergeStrategyProvider
         ];
 
         yield from $cases;
+
         yield from self::crlfVariants($cases);
+
         yield 'no trailing newline with v1' => [
             $v1,
             rtrim($v1, "\n"),
@@ -376,7 +385,9 @@ final class MergeStrategyProvider
         ];
 
         yield from $cases;
+
         yield from self::crlfVariants($cases);
+
         yield 'empty consumer' => [
             $provider,
             '',

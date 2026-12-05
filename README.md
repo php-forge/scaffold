@@ -35,14 +35,26 @@
     <img src="https://raw.githubusercontent.com/php-forge/scaffold/main/docs/svgs/features.svg" alt="Feature Overview" style="width: 100%;">
 </picture>
 
-## Installation
+## Quick start
+
+### Installation
+
+Allow the plugin and install it with Composer:
 
 ```bash
 composer config allow-plugins.php-forge/scaffold true
 composer require --dev php-forge/scaffold:^0.3
 ```
 
-Require the providers and list, in order, the ones allowed to write files into the project:
+The [Installation Guide](https://github.com/php-forge/scaffold/blob/main/docs/installation.md) covers `--no-dev`
+installs, Composer flags and manual mode.
+
+### Usage
+
+A library takes its tooling files from two providers: `php-forge/baseline` ships files such as `.editorconfig`,
+`.gitignore` and `.styleci.yml`, and `php-forge/coding-standard` ships `ecs.php` and `rector.php`. Require them and
+list, in order, the ones allowed to write files into the project. When two providers ship the same file, the later one
+wins.
 
 ```json
 {
@@ -64,81 +76,39 @@ Require the providers and list, in order, the ones allowed to write files into t
 }
 ```
 
-Run `composer install`. The plugin copies the provider files, merges the shared ones, writes `scaffold-lock.json` and
-prints one summary line:
-
-```text
-[scaffold] 10 files written, 1 unchanged, 1 warning.
-```
-
-Review the result with `git diff` and commit the files together with `scaffold-lock.json`.
-
-## Configuration
-
-| Setting                           | Default | Effect                                                                                            |
-| --------------------------------- | ------- | ------------------------------------------------------------------------------------------------- |
-| `extra.scaffold.allowed-packages` | `[]`    | Providers allowed to write files, in order; the later provider wins when two ship the same file.  |
-| `extra.scaffold.auto`             | `true`  | `false` disables the Composer hooks; apply the providers with `vendor/bin/scaffold sync` instead. |
-
-Providers choose a mode per file: `replace` (provider-owned, skipped once you edit it), `preserve` (seeded once, then
-yours), `append` (format-aware merge for `.editorconfig`, `.gitignore` and similar files) or `prepend`. The lock records
-the owner, the mode and two hashes per file:
-
-```json
-{
-    "providers": {
-        "php-forge/baseline": {
-            "version": "0.2.0",
-            "path": "vendor/php-forge/baseline"
-        }
-    },
-    "files": {
-        ".styleci.yml": {
-            "hash": "sha256:825f8c744ffbd2bc2369712e7192b8694129a8ecbc3fd91dc9300fccecf827bd",
-            "provider": "php-forge/baseline",
-            "source": "metadata/.styleci.yml",
-            "mode": "replace",
-            "stub-hash": "sha256:825f8c744ffbd2bc2369712e7192b8694129a8ecbc3fd91dc9300fccecf827bd"
-        }
-    }
-}
-```
-
-`hash` is the file as scaffold last left it and `stub-hash` the provider source at that moment, so scaffold can tell
-your edits apart from provider updates.
-
-## Console commands
-
-The plugin installs a standalone console application at `vendor/bin/scaffold`. Every command finds the project root by
-walking up to the nearest `composer.json`; the global `--working-dir` (`-d`) option starts the search elsewhere.
-
-| Command                                                                    | What it does                                                                                                           |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `status [--format=table\|json] [--exit-code]`                              | Shows each file as `synced`, `pending`, `outdated`, `modified`, `conflict`, `missing`, `orphan`, `ejected` or `error`. |
-| `diff <file>\|--all [--exit-code]`                                         | Shows what applying the providers would change, as a unified diff from the current file.                               |
-| `reapply [<file>] [--provider=<name>] [--force] [--dry-run] [--exit-code]` | Applies the stubs of tracked files again; `--force` also takes user-modified, `preserve` and ejected files.            |
-| `eject <file> [--yes]`                                                     | Marks a file as yours; no run writes it again until `reapply <file> --force`.                                          |
-| `prune [--force] [--delete-modified] [--exit-code]`                        | Lists files no allowed provider ships anymore; `--force` deletes the unmodified ones and drops the entries.            |
-| `sync [--dry-run] [--exit-code] [--force]`                                 | Applies every allowed provider outside Composer, for `auto: false`, `--no-plugins` runs and bots.                      |
-| `providers`                                                                | Lists the providers recorded in `scaffold-lock.json` with their file counts.                                           |
-
-Typical workflow after `composer install` or `composer update`:
+Each provider chooses a mode per file, and `scaffold-lock.json` records who owns each file and its hashes. That is how
+scaffold tells your edits apart from provider updates:
 
 ```bash
-vendor/bin/scaffold status                         # what needs attention
-vendor/bin/scaffold diff --all                     # what applying the providers would change
-vendor/bin/scaffold reapply .styleci.yml --force   # take the provider version of a file you edited
-vendor/bin/scaffold eject .styleci.yml --yes       # or keep yours for good
-vendor/bin/scaffold prune                          # review files the providers no longer ship
-```
+# Copies the provider files and writes scaffold-lock.json. Shared files such as .editorconfig and
+# .gitignore are merged, not replaced: your own lines stay where they are.
+# Review the result with git diff and commit it together with the lock.
+composer install
 
-Gate CI on drift between the committed files and the providers:
+# Later, after composer update: what needs attention, file by file.
+vendor/bin/scaffold status
 
-```bash
+# What applying the providers would change, as a unified diff.
+vendor/bin/scaffold diff --all
+
+# You edited .styleci.yml, a provider-owned file: scaffold skips it and warns instead of overwriting it.
+# Take the provider version back...
+vendor/bin/scaffold reapply .styleci.yml --force
+
+# ...or keep yours for good. No run writes it again.
+vendor/bin/scaffold eject .styleci.yml --yes
+
+# Files the providers no longer ship are listed, never deleted for you.
+vendor/bin/scaffold prune
+
+# Fail CI when the committed files drift from the providers.
 vendor/bin/scaffold status --exit-code
 ```
 
-Upgrading from `yii2-extensions/scaffold` `0.2`? Read [UPGRADE.md](UPGRADE.md).
+The [File Modes](https://github.com/php-forge/scaffold/blob/main/docs/modes.md) guide explains `replace`, `preserve`,
+`append` and `prepend`; the [Console Commands](https://github.com/php-forge/scaffold/blob/main/docs/console.md) guide
+lists every command, option and exit code. To ship your own files, read
+[Creating Providers](https://github.com/php-forge/scaffold/blob/main/docs/providers.md).
 
 ## Documentation
 
