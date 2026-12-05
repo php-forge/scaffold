@@ -255,8 +255,8 @@ final class StatusService
                 'status' => $status->value,
             ];
 
-            // The file changes owner on the next run: another provider ships it now.
-            if ($mapping !== null && $mapping->providerName !== $entry['provider']) {
+            // The file changes owner on the next run: another provider ships it now. An ejected file never does.
+            if ($mapping !== null && $mapping->providerName !== $entry['provider'] && $status !== FileStatus::Ejected) {
                 $files[$destination]['next-provider'] = $mapping->providerName;
             }
         }

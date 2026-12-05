@@ -121,18 +121,20 @@ final class StatusServiceTest
 
     /**
      * Ensures a tracked file that another provider ships now names that provider, in the table and in the JSON
-     * document, and a file that keeps its owner does not.
+     * document; a file that keeps its owner and an ejected file, which no run writes, do not.
      */
     public function fileThatChangesOwnerNamesTheNextProvider(): void
     {
         $project = (new InspectionProject($this->tempDir))
             ->composer(['p/base', 'p/layer'])
-            ->provider('p/base', ['a.txt' => "base\n", 'b.txt' => "b\n"])
-            ->provider('p/layer', ['a.txt' => "layer\n"])
+            ->provider('p/base', ['a.txt' => "base\n", 'b.txt' => "b\n", 'c.txt' => "c\n"])
+            ->provider('p/layer', ['a.txt' => "layer\n", 'c.txt' => "layer\n"])
             ->file('a.txt', "base\n")
             ->file('b.txt', "b\n")
+            ->file('c.txt', "c\n")
             ->track('a.txt', 'p/base')
-            ->track('b.txt', 'p/base');
+            ->track('b.txt', 'p/base')
+            ->track('c.txt', 'p/base', extra: ['ejected' => true]);
 
         $table = new BufferedOutputWriter();
         $json = new BufferedOutputWriter();
@@ -147,7 +149,8 @@ final class StatusServiceTest
                 . str_repeat('-', 43) . PHP_EOL
                 . 'a.txt  p/base -> p/layer  replace  outdated' . PHP_EOL
                 . 'b.txt  p/base             replace  synced' . PHP_EOL
-                . self::summary(2, ['synced' => 1, 'outdated' => 1]) . PHP_EOL,
+                . 'c.txt  p/base             replace  ejected' . PHP_EOL
+                . self::summary(3, ['synced' => 1, 'outdated' => 1, 'ejected' => 1]) . PHP_EOL,
                 [
                     'a.txt' => [
                         'provider' => 'p/base',
@@ -156,9 +159,10 @@ final class StatusServiceTest
                         'next-provider' => 'p/layer',
                     ],
                     'b.txt' => ['provider' => 'p/base', 'mode' => 'replace', 'status' => 'synced'],
+                    'c.txt' => ['provider' => 'p/base', 'mode' => 'replace', 'status' => 'ejected'],
                 ],
             ],
-            'Only the file another provider ships now must name its next provider.',
+            'Only the file another provider writes on the next run must name its next provider.',
         );
     }
 

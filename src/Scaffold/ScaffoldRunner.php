@@ -530,14 +530,21 @@ final readonly class ScaffoldRunner
      */
     private function reportOverrides(array $overrides, array $merged): void
     {
-        $counts = [];
+        $final = [];
 
         foreach ($overrides as [$mapping, $previous]) {
-            // An override that a later provider, a `remove` or the project's `ignore` undid is not reported.
+            // An override that a later provider, a `remove` or the project's `ignore` undid is not reported, and a
+            // destination counts once: providers repeated in `allowed-packages` override it again with each turn.
             if (($merged[$mapping->destination] ?? null) === $mapping) {
-                $counts[$mapping->providerName][$previous->providerName] ??= 0;
-                $counts[$mapping->providerName][$previous->providerName]++;
+                $final[$mapping->destination] = [$mapping->providerName, $previous->providerName];
             }
+        }
+
+        $counts = [];
+
+        foreach ($final as [$winner, $loser]) {
+            $counts[$winner][$loser] ??= 0;
+            $counts[$winner][$loser]++;
         }
 
         foreach ($counts as $winner => $losers) {

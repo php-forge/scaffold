@@ -729,6 +729,35 @@ final class ScaffoldRunnerTest
     }
 
     /**
+     * Ensures a destination that providers repeated in `allowed-packages` override in each of their turns is counted
+     * once, for the pair that decides it last.
+     */
+    public function overrideOfRepeatedProvidersCountsEachFileOnce(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['a.txt' => "a\n"], ['a.txt' => 'replace'])
+            ->provider('p/b', ['a.txt' => "b\n"], ['a.txt' => 'replace']);
+
+        $out = new BufferedOutputWriter();
+
+        $this->runner(['p/a', 'p/b'], $out)
+            ->run(
+                new ProjectConfig(['p/a', 'p/b', 'p/a', 'p/b']),
+                [
+                    'p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a"),
+                    'p/b' => new ProviderPackage('p/b', '1.0.0', "{$this->tempDir}/vendor/p/b"),
+                ],
+                $this->tempDir,
+            );
+
+        Assert::same(
+            $out->stdoutBuffer,
+            Message::SCAFFOLD_OVERRIDE->getMessage('p/b', 1, 'file', 'p/a') . PHP_EOL,
+            'The single shared file must be counted once.',
+        );
+    }
+
+    /**
      * Ensures overrides are reported once per pair of providers with the number of files, counting only the ones
      * that still decide who writes the file after later providers, `remove` and `ignore`.
      */
