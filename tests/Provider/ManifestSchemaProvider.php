@@ -170,7 +170,7 @@ final class ManifestSchemaProvider
                 '.editorconfig',
                 'strategy',
                 'yaml',
-                'ini, list, text',
+                'ini, json, list, text',
             ),
         ];
         yield 'merge value not string' => [

@@ -25,10 +25,12 @@ use Testo\Data\DataProvider;
 use Testo\Data\DataSet;
 use Testo\Test;
 
+use function array_column;
 use function array_key_exists;
 use function dirname;
 use function file_get_contents;
 use function file_put_contents;
+use function hash;
 use function implode;
 use function is_file;
 use function ksort;
@@ -190,6 +192,85 @@ final class ScaffoldRunnerTest
             $out->stderrBuffer,
             '',
             'No warning expected.',
+        );
+    }
+
+    /**
+     * Ensures a base and a layer that both ship a file in a merge mode both contribute to it: lines of a list file,
+     * keys of a JSON document and blocks of a prepended file. The layer is the recorded owner, no override is
+     * reported, and a second run changes nothing.
+     */
+    public function baseAndLayerBothContributeToMergedFiles(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider(
+                'p/base',
+                [
+                    '.gitignore' => "vendor\n",
+                    'package.json' => "{\n  \"private\": true,\n  \"scripts\": {\"build\": \"base\"}\n}\n",
+                    'head.txt' => "# base\n",
+                ],
+                ['.gitignore' => 'append', 'package.json' => 'append', 'head.txt' => 'prepend'],
+            )
+            ->provider(
+                'p/layer',
+                [
+                    '.gitignore' => "node_modules\n",
+                    'package.json' => "{\n  \"scripts\": {\"build\": \"layer\", \"dev\": \"vite\"}\n}\n",
+                    'head.txt' => "# layer\n",
+                ],
+            )
+            ->file('.gitignore', ".env\n")
+            ->file('package.json', "{\n  \"name\": \"mine\"\n}\n")
+            ->file('head.txt', "body\n");
+
+        $packages = [
+            'p/base' => new ProviderPackage('p/base', '1.0.0', "{$this->tempDir}/vendor/p/base"),
+            'p/layer' => new ProviderPackage('p/layer', '1.0.0', "{$this->tempDir}/vendor/p/layer"),
+        ];
+
+        $out = new BufferedOutputWriter();
+
+        $first = $this->runner(['p/base', 'p/layer'], $out)
+            ->run(new ProjectConfig(['p/base', 'p/layer']), $packages, $this->tempDir);
+
+        $lock = $project->lock()->read()['files'];
+
+        $second = $this->runner(['p/base', 'p/layer'], $out)
+            ->run(new ProjectConfig(['p/base', 'p/layer']), $packages, $this->tempDir);
+
+        // A stacked file records the hash of what its stubs alone leave in a file.
+        $stubHash = static fn(string $composed): string => 'sha256:' . hash('sha256', $composed);
+
+        Assert::same(
+            [
+                file_get_contents("{$this->tempDir}/.gitignore"),
+                file_get_contents("{$this->tempDir}/package.json"),
+                file_get_contents("{$this->tempDir}/head.txt"),
+                array_column($lock, 'provider'),
+                array_column($lock, 'stub-hash'),
+                $out->stdoutBuffer,
+                [$first->written, $second->written, $second->unchanged],
+                $project->lock()->read()['files'] === $lock,
+            ],
+            [
+                ".env\n\nvendor\n\nnode_modules\n",
+                "{\n  \"name\": \"mine\",\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"base\",\n"
+                . "    \"dev\": \"vite\"\n  }\n}\n",
+                "# layer\n# base\nbody\n",
+                ['p/layer', 'p/layer', 'p/layer'],
+                [
+                    $stubHash("vendor\n\nnode_modules\n"),
+                    $stubHash("# layer\n# base\n"),
+                    $stubHash(
+                        "{\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"base\",\n    \"dev\": \"vite\"\n  }\n}\n",
+                    ),
+                ],
+                '',
+                [3, 0, 3],
+                true,
+            ],
+            'Both providers must contribute to each file, owned by the layer, and the second run must change nothing.',
         );
     }
 

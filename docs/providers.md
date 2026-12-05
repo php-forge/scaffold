@@ -11,7 +11,7 @@ and `php-forge/coding-standard` are plain `library` packages.
 | `copy`    | Yes      | Non-empty list of entries. A string copies the path to the same place in the project; `{"from": ..., "to": ...}` maps a provider path to a project path. A directory is walked recursively. |
 | `exclude` | No       | List of glob patterns matched against provider-relative source paths found while walking a `copy` directory.                                                                                |
 | `modes`   | No       | Object of destination path or glob pattern to [file mode](modes.md): `replace` (default), `preserve`, `append` or `prepend`.                                                                |
-| `merge`   | No       | Object of destination path or glob pattern to [append strategy](modes.md#append): `ini`, `list` or `text`.                                                                                  |
+| `merge`   | No       | Object of destination path or glob pattern to [append strategy](modes.md#append): `ini`, `json`, `list` or `text`.                                                                          |
 | `extends` | No       | List of provider package names this provider layers on. See [Layering on another provider](#layering-on-another-provider).                                                                  |
 | `remove`  | No       | List of destination paths or glob patterns to take away from the providers applied before this one. See [Layering on another provider](#layering-on-another-provider).                      |
 
@@ -57,6 +57,9 @@ A provider that ships only what differs from another one names it in `extends`:
 - `status`, `diff`, `reapply` and `prune` report such a provider like one whose manifest cannot be loaded.
 - When any provider declares `extends`, a provider named more than once in `allowed-packages` is applied once, at its
   first position.
+
+A layer that ships a file its base declares as `append` or `prepend` adds to it instead of taking it: both stubs are
+merged, the base first. See [Several providers, one file](modes.md#several-providers-one-file).
 
 A layer can also drop files of its base with `remove`:
 

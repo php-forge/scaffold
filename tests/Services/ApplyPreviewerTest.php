@@ -103,6 +103,35 @@ final class ApplyPreviewerTest
         );
     }
 
+    /**
+     * Ensures a missing stub of a provider the mapping stacks on is reported with its own path.
+     */
+    public function throwRuntimeExceptionWhenAStackedStubIsMissing(): void
+    {
+        (new InspectionProject($this->tempDir))->stub('p/a', 'a.txt', "a\n");
+
+        Expect::exception(RuntimeException::class)
+            ->withMessage(
+                Message::SERVICE_STUB_NOT_FOUND->getMessage(
+                    PathResolver::source("{$this->tempDir}/vendor/p/base", 'stubs/a.txt'),
+                ),
+            );
+
+        (new ApplyPreviewer())->preview(
+            new FileMapping(
+                'a.txt',
+                'stubs/a.txt',
+                FileMode::Append,
+                'p/a',
+                "{$this->tempDir}/vendor/p/a",
+                stack: [
+                    new FileMapping('a.txt', 'stubs/a.txt', FileMode::Append, 'p/base', "{$this->tempDir}/vendor/p/base"),
+                ],
+            ),
+            $this->tempDir,
+        );
+    }
+
     public function throwRuntimeExceptionWhenDestinationCannotBeRead(): void
     {
         (new InspectionProject($this->tempDir))->stub('p/a', 'a.txt', "stub\n");

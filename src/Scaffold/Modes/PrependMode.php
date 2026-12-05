@@ -9,7 +9,7 @@ use PHPForge\Scaffold\Filesystem;
 use PHPForge\Scaffold\Manifest\FileMapping;
 use PHPForge\Scaffold\Merge\Lines;
 use PHPForge\Scaffold\Scaffold\Lock\Hasher;
-use PHPForge\Scaffold\Scaffold\PathResolver;
+use PHPForge\Scaffold\Scaffold\{PathResolver, Stub};
 use RuntimeException;
 
 use function array_keys;
@@ -22,6 +22,14 @@ use function implode;
  */
 final class PrependMode implements ModeInterface
 {
+    /**
+     * Creates the mode.
+     *
+     * @param bool $fresh Whether to ignore what the destination holds and write only what the providers ship, as a
+     * forced reapply does.
+     */
+    public function __construct(private bool $fresh = false) {}
+
     /**
      * Prepends the source block, terminated with the destination end-of-line sequence, when the destination lacks it
      * as a contiguous run of lines.
@@ -42,16 +50,14 @@ final class PrependMode implements ModeInterface
         string|null $hashAtScaffold,
     ): ApplyResult {
         $destination = PathResolver::destination($projectRoot, $mapping->destination);
-        $source = PathResolver::source($mapping->providerPath, $mapping->source);
-        $sourceContent = Filesystem::read($source, Message::MODE_SOURCE_UNREADABLE->getMessage($source));
 
         $existing = file_exists($destination)
             ? Filesystem::read($destination, Message::MODE_DESTINATION_UNREADABLE->getMessage($destination))
             : null;
 
-        $content = self::prepend($sourceContent, $existing);
+        $content = Stub::prepend($mapping, $this->fresh ? null : $existing);
 
-        if ($content === null) {
+        if ($content === $existing) {
             return new ApplyResult(ApplyOutcome::Skipped, Hasher::hash($destination), null);
         }
 
@@ -59,7 +65,15 @@ final class PrependMode implements ModeInterface
 
         Filesystem::write($destination, $content, Message::MODE_WRITE_FAILED->getMessage($destination));
 
-        return new ApplyResult(ApplyOutcome::Written, Hasher::hash($destination), null);
+        // A fresh write stands for a copy of the stub, so it takes the permissions of the stub as a copy does.
+        $warning = $this->fresh
+            ? PathResolver::syncPermissions(
+                PathResolver::source($mapping->providerPath, $mapping->source),
+                $destination,
+            )
+            : null;
+
+        return new ApplyResult(ApplyOutcome::Written, Hasher::hash($destination), $warning);
     }
 
     /**

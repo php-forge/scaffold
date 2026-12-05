@@ -416,6 +416,67 @@ final class ReapplyServiceTest
         );
     }
 
+    /**
+     * Ensures a file recorded as `replace` is still copied from its own stub when its provider now ships it in a merge
+     * mode on top of another provider: the stack belongs to the mode, not to the recorded entry.
+     */
+    public function fileRecordedInAnotherModeIsNotReappliedFromTheStack(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/base', 'p/layer'])
+            ->provider('p/base', ['config.json' => "{\"base\": true}\n"], ['config.json' => 'append'])
+            ->provider('p/layer', ['config.json' => "{\"layer\": true}\n"])
+            ->file('config.json', "{\"mine\": true}\n")
+            ->track('config.json', 'p/layer');
+
+        $this->reapply($project, new BufferedOutputWriter(), 'config.json', force: true);
+
+        Assert::same(
+            file_get_contents("{$this->tempDir}/config.json"),
+            "{\"layer\": true}\n",
+            'The file must be a copy of the stub of its recorded provider.',
+        );
+    }
+
+    /**
+     * Ensures a forced reapply of a file two providers contribute to takes the permissions of the stub of its owner,
+     * as a copy of a single stub does.
+     */
+    public function forcedReapplyOfAStackedFileSyncsTheExecutableBit(): void
+    {
+        if (DIRECTORY_SEPARATOR === '\\') {
+            throw new SkipTest('POSIX permissions do not apply to NTFS, where Windows always reports 0777.');
+        }
+
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/base', 'p/layer'])
+            ->provider('p/base', ['run' => "base\n"], ['run' => 'append'])
+            ->provider('p/layer', ['run' => "layer\n"])
+            ->file('run', "mine\n")
+            ->track('run', 'p/layer', 'append');
+
+        chmod("{$this->tempDir}/vendor/p/layer/stubs/run", 0o755);
+        chmod("{$this->tempDir}/run", 0o644);
+
+        $oldUmask = umask(0o022);
+
+        try {
+            $this->reapply($project, new BufferedOutputWriter(), 'run');
+
+            $merged = fileperms("{$this->tempDir}/run") & 0o777;
+
+            $this->reapply($project, new BufferedOutputWriter(), 'run', force: true);
+        } finally {
+            umask($oldUmask);
+        }
+
+        Assert::same(
+            [$merged, fileperms("{$this->tempDir}/run") & 0o777],
+            [0o644, 0o755],
+            'A merge must leave the permissions alone, and the forced write must take the stub mode.',
+        );
+    }
+
     public function forceOverwritesAUserModifiedFileAndUpdatesTheLock(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -998,6 +1059,74 @@ final class ReapplyServiceTest
             [file_get_contents("{$this->tempDir}/a.txt"), file_get_contents("{$this->tempDir}/scaffold-lock.json")],
             ["mine\n", $lock],
             'Neither the file nor the lock may change.',
+        );
+    }
+
+    /**
+     * Ensures a file two providers contribute to is reapplied from both stubs: merged into the file without `--force`,
+     * and written from the stubs alone with it, with the recorded strategy and the hash of what the stubs produce.
+     */
+    #[DataSet(['append', false, "mine\n\n# c\nbase\n\nlayer\n"], 'append merged')]
+    #[DataSet(['append', true, "# c\nbase\n\nlayer\n"], 'append forced')]
+    #[DataSet(['prepend', false, "# c\nlayer\n# c\nbase\nmine\n"], 'prepend merged')]
+    #[DataSet(['prepend', true, "# c\nlayer\n# c\nbase\n"], 'prepend forced')]
+    public function stackedFileIsReappliedFromEveryStub(string $mode, bool $force, string $expected): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/base', 'p/layer'])
+            ->provider('p/base', ['.gitignore' => "# c\nbase\n"], ['.gitignore' => $mode])
+            ->provider('p/layer', ['.gitignore' => "# c\nlayer\n"], merge: ['.gitignore' => 'text'])
+            ->file('.gitignore', "mine\n")
+            ->track('.gitignore', 'p/layer', $mode, ['merge' => 'text']);
+
+        $this->reapply($project, new BufferedOutputWriter(), '.gitignore', force: $force);
+
+        $entry = $project->lock()->read()['files']['.gitignore'] ?? [];
+
+        Assert::same(
+            [file_get_contents("{$this->tempDir}/.gitignore"), $entry['hash'] ?? null, $entry['stub-hash'] ?? null],
+            [
+                $expected,
+                'sha256:' . hash('sha256', $expected),
+                'sha256:' . hash('sha256', $mode === 'append' ? "# c\nbase\n\nlayer\n" : "# c\nlayer\n# c\nbase\n"),
+            ],
+            'Both stubs must reach the file, and the lock must record its hash and the hash of what the stubs produce.',
+        );
+    }
+
+    /**
+     * Ensures a stub that escapes its provider fails the reapply of the file that stacks on it.
+     */
+    public function stackedFileWithAnEscapingStubIsNotReapplied(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/base', 'p/layer'])
+            ->provider('p/base', ['list.txt' => "base\n"], ['list.txt' => 'append'])
+            ->provider('p/layer', ['list.txt' => "layer\n"])
+            ->file('list.txt', "mine\n")
+            ->track('list.txt', 'p/layer', 'append')
+            ->file('outside.txt', "a\n");
+
+        unlink("{$this->tempDir}/vendor/p/base/stubs/list.txt");
+
+        if (@symlink("{$this->tempDir}/outside.txt", "{$this->tempDir}/vendor/p/base/stubs/list.txt") === false) {
+            throw new SkipTest('Symbolic links are not available.');
+        }
+
+        $out = new BufferedOutputWriter();
+
+        $this->reapply($project, $out, 'list.txt', force: true);
+
+        Assert::same(
+            [file_get_contents("{$this->tempDir}/list.txt"), $out->stderrBuffer],
+            [
+                "mine\n",
+                ConsoleMessage::REAPPLY_FAILED->getMessage(
+                    'list.txt',
+                    Message::PATH_SYMLINK_ESCAPE->getMessage('Source', 'stubs/list.txt'),
+                ) . PHP_EOL,
+            ],
+            'The file must stay as it is and the escaping stub must be reported.',
         );
     }
 

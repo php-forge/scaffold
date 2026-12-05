@@ -11,9 +11,13 @@ use PHPForge\Scaffold\Scaffold\Modes\{AppendMode, ApplyOutcome};
 use PHPForge\Scaffold\Tests\Support\{InspectionProject, TempDirectoryTrait};
 use Testo\Assert;
 use Testo\Codecov\Covers;
+use Testo\Core\Exception\SkipTest;
 use Testo\Test;
 
+use function chmod;
 use function file_get_contents;
+use function fileperms;
+use function umask;
 
 /**
  * Unit tests for {@see AppendMode} merging the stub into an existing destination with its merge strategy.
@@ -25,6 +29,56 @@ use function file_get_contents;
 final class AppendModeTest
 {
     use TempDirectoryTrait;
+
+    /**
+     * Ensures a fresh mode ignores what the destination holds and writes only what the providers ship, and skips a
+     * destination that already is exactly that.
+     */
+    public function freshModeWritesOnlyWhatTheProvidersShip(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->stub('p/base', 'output.txt', "base\n")
+            ->stub('p/a', 'output.txt', "alpha\n")
+            ->file('output.txt', "mine\nalpha\n");
+
+        $mapping = new FileMapping(
+            'output.txt',
+            'stubs/output.txt',
+            FileMode::Append,
+            'p/a',
+            "{$this->tempDir}/vendor/p/a",
+            stack: [
+                new FileMapping(
+                    'output.txt',
+                    'stubs/output.txt',
+                    FileMode::Append,
+                    'p/base',
+                    "{$this->tempDir}/vendor/p/base",
+                ),
+            ],
+        );
+
+        $path = "{$this->tempDir}/output.txt";
+
+        $merged = (new AppendMode())->apply($mapping, $this->tempDir, null);
+        $afterMerge = file_get_contents($path);
+        $fresh = (new AppendMode(true))->apply($mapping, $this->tempDir, null);
+        $afterFresh = file_get_contents($path);
+        $again = (new AppendMode(true))->apply($mapping, $this->tempDir, null);
+
+        Assert::same(
+            [$merged->outcome, $afterMerge, $fresh->outcome, $afterFresh, $again->outcome, $again->newHash],
+            [
+                ApplyOutcome::Written,
+                "mine\nalpha\n\nbase\n",
+                ApplyOutcome::Written,
+                "base\n\nalpha\n",
+                ApplyOutcome::Skipped,
+                Hasher::hash($path),
+            ],
+            'The merge must keep the user line, and the fresh write must hold only the stubs, base first.',
+        );
+    }
 
     public function mergesMissingLinesIntoExistingDestination(): void
     {
@@ -41,6 +95,42 @@ final class AppendModeTest
             [$result->outcome, file_get_contents($path), $result->newHash, $result->warning],
             [ApplyOutcome::Written, "alpha\nbeta\n\ngamma\n", Hasher::hash($path), null],
             "Merged destination must be 'Written' with the missing line after a blank separator.",
+        );
+    }
+
+    /**
+     * Ensures only a fresh write takes the permissions of the stub, as a copy of the stub does; a merge leaves the
+     * permissions of the destination alone.
+     */
+    public function onlyAFreshWriteSyncsTheExecutableBit(): void
+    {
+        if (DIRECTORY_SEPARATOR === '\\') {
+            throw new SkipTest('POSIX permissions do not apply to NTFS, where Windows always reports 0777.');
+        }
+
+        (new InspectionProject($this->tempDir))
+            ->stub('p/a', 'output.txt', "alpha\n")
+            ->file('output.txt', "mine\n");
+
+        $path = "{$this->tempDir}/output.txt";
+
+        chmod("{$this->tempDir}/vendor/p/a/stubs/output.txt", 0o755);
+        chmod($path, 0o644);
+
+        $oldUmask = umask(0o022);
+
+        try {
+            $merged = (new AppendMode())->apply($this->mapping('output.txt'), $this->tempDir, null);
+            $afterMerge = fileperms($path) & 0o777;
+            $fresh = (new AppendMode(true))->apply($this->mapping('output.txt'), $this->tempDir, null);
+        } finally {
+            umask($oldUmask);
+        }
+
+        Assert::same(
+            [$merged->outcome, $afterMerge, $fresh->outcome, fileperms($path) & 0o777, $fresh->warning],
+            [ApplyOutcome::Written, 0o644, ApplyOutcome::Written, 0o755, null],
+            'The merge must keep the destination mode and the fresh write must take the stub mode.',
         );
     }
 

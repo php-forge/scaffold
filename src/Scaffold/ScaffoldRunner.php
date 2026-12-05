@@ -397,7 +397,7 @@ final readonly class ScaffoldRunner
             'provider' => $mapping->providerName,
             'source' => $mapping->source,
             'mode' => $mapping->mode->value,
-            'stub-hash' => Hasher::hash(PathResolver::source($mapping->providerPath, $mapping->source)),
+            'stub-hash' => Stub::hash($mapping),
         ];
 
         if ($mapping->mergeStrategy !== null) {
@@ -579,9 +579,7 @@ final readonly class ScaffoldRunner
             return false;
         }
 
-        $current = Hasher::hash(PathResolver::source($mapping->providerPath, $mapping->source));
-
-        return $recorded !== $current;
+        return $recorded !== Stub::hash($mapping);
     }
 
     /**

@@ -8,7 +8,7 @@ use PHPForge\Scaffold\Config\ProjectContext;
 use PHPForge\Scaffold\Console\{ExitCode, Message, OutputWriter};
 use PHPForge\Scaffold\Exception\ScaffoldException;
 use PHPForge\Scaffold\Manifest\{FileMapping, ManifestExpander, ManifestLoader, ManifestSchema};
-use PHPForge\Scaffold\Scaffold\{ExpectedState, FileApplier, ScaffoldRunner, ScaffoldSummary};
+use PHPForge\Scaffold\Scaffold\{ExpectedState, FileApplier, ScaffoldRunner, ScaffoldSummary, Stub};
 use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
@@ -211,7 +211,10 @@ final class SyncService
 
         try {
             $validator->validateDestination($mapping->destination, $projectRoot);
-            $validator->validateSource($mapping->source, $mapping->providerPath);
+
+            foreach (Stub::parts($mapping) as $part) {
+                $validator->validateSource($part->source, $part->providerPath);
+            }
 
             $preview = (new ApplyPreviewer())->preview($mapping, $projectRoot, $entry);
         } catch (RuntimeException $e) {

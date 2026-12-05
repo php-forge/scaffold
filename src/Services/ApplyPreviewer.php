@@ -7,10 +7,8 @@ namespace PHPForge\Scaffold\Services;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Filesystem;
 use PHPForge\Scaffold\Manifest\{FileMapping, FileMode};
-use PHPForge\Scaffold\Merge\StrategyResolver;
 use PHPForge\Scaffold\Scaffold\Lock\{Hasher, LockFile};
-use PHPForge\Scaffold\Scaffold\Modes\PrependMode;
-use PHPForge\Scaffold\Scaffold\PathResolver;
+use PHPForge\Scaffold\Scaffold\{PathResolver, Stub};
 use RuntimeException;
 
 use function file_exists;
@@ -39,10 +37,14 @@ final readonly class ApplyPreviewer
     {
         $stubPath = PathResolver::source($mapping->providerPath, $mapping->source);
 
-        if (!is_file($stubPath)) {
-            throw new RuntimeException(
-                Message::SERVICE_STUB_NOT_FOUND->getMessage($stubPath),
-            );
+        foreach (Stub::parts($mapping) as $part) {
+            $partPath = PathResolver::source($part->providerPath, $part->source);
+
+            if (!is_file($partPath)) {
+                throw new RuntimeException(
+                    Message::SERVICE_STUB_NOT_FOUND->getMessage($partPath),
+                );
+            }
         }
 
         $stub = Filesystem::read($stubPath, Message::SERVICE_STUB_UNREADABLE->getMessage($stubPath));
@@ -73,17 +75,13 @@ final readonly class ApplyPreviewer
                 $mapping,
                 $exists,
                 $current,
-                (
-                    $mapping->mergeStrategy !== null
-                        ? StrategyResolver::forKind($mapping->mergeStrategy)
-                        : StrategyResolver::for($mapping->destination)
-                )->merge($stub, $current)->content,
+                Stub::append($mapping, $exists ? $current : null),
             ),
             FileMode::Prepend => new ApplyPreview(
                 $mapping,
                 $exists,
                 $current,
-                PrependMode::prepend($stub, $exists ? $current : null) ?? $current,
+                Stub::prepend($mapping, $exists ? $current : null),
             ),
         };
     }

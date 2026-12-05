@@ -104,6 +104,7 @@ without a match, the basename of the destination decides:
 | Strategy | Default for                                                                                                                                                       |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ini`    | `.editorconfig` and every `*.ini` file.                                                                                                                           |
+| `json`   | Every `*.json` file.                                                                                                                                              |
 | `list`   | `.codespellignore`, `.dockerignore`, `.eslintignore`, `.gitattributes`, `.gitignore`, `.markdownlintignore`, `.npmignore`, `.prettierignore`, `.stylelintignore`. |
 | `text`   | Every other file.                                                                                                                                                 |
 
@@ -149,6 +150,44 @@ indent_size = 2
 > appended after a consumer `!keep.log` ignores `keep.log` again. Move the negation below the appended block, or ask the
 > provider to ship the negation.
 
+### json
+
+- Objects merge by key: a key the destination lacks is added after its own keys, and two objects under the same key are
+  merged the same way.
+- Lists take the provider items they lack, after their own items. Items are compared by value and type; two objects are
+  equal whatever the order of their keys.
+- For any other pair of values the destination wins: a scalar, a `null` or a value of another type is left as it is.
+- A destination that already holds everything is not touched, byte for byte. One that gains something is written again
+  with its own indentation unit, line endings and final line ending, so formatting inside it is normalised: one key or
+  item per line, `": "` after a key.
+- A destination or a stub that is not valid JSON fails the file:
+  `The file is not valid JSON, so it cannot be merged: Syntax error.` Comments are not JSON.
+- An invalid stub fails the file also when the destination does not exist yet, so a broken document is never written.
+- Numbers are read as PHP reads them, so a document with a number beyond its range, a float such as `1e400` or an
+  integer such as `9223372036854775809`, fails the file instead of being compared or written as another number.
+
+Provider `package.json` merged into a destination that already names the project and its own `dev` script:
+
+```json
+{
+    "private": true,
+    "scripts": { "build": "vite build", "dev": "vite" }
+}
+```
+
+```diff
+ {
+   "name": "acme/site",
+   "scripts": {
+-    "dev": "vite --host"
++    "dev": "vite --host",
++    "build": "vite build"
+-  }
++  },
++  "private": true
+ }
+```
+
 ### text
 
 - Every non-blank provider line missing from the destination (compared after trimming trailing whitespace) is appended
@@ -156,7 +195,25 @@ indent_size = 2
 - Lines are compared whole, so `text` does not understand keys: a provider `APP_ENV=dev` is added below a consumer
   `APP_ENV=prod`.
 
-Do not use `append` for structured documents (JSON, YAML, TOML, XML); use `replace` or `preserve` for those.
+Do not use `append` with the `text` strategy for structured documents (YAML, TOML, XML); use `replace` or `preserve` for
+those. JSON documents have the [`json`](#json) strategy.
+
+### Several providers, one file
+
+When more than one allowed provider ships the same destination in `append`, every one of them contributes: each stub is
+merged in the order the providers are applied, with the strategy of the provider applied last. The same holds for
+`prepend`, where the block of the provider applied last ends on top.
+
+- A layer that names no mode for the destination inherits `append` or `prepend` from its base, so it stacks on it
+  without any configuration.
+- The provider applied last is the one the lock records and `status` shows. `stub-hash` is the hash of what all the
+  stubs leave in an empty file, so a change in any stub makes the file `outdated`, and `prune` deletes an orphan that
+  holds nothing else.
+- A provider that declares another mode for the destination, for example `replace`, takes the file alone, as before. To
+  drop what an earlier provider adds and keep the merge mode, list the destination in
+  [`remove`](providers.md#layering-on-another-provider), ship it, and name its mode in `modes` again, with its strategy
+  in `merge` when it is not the default: after `remove` there is nothing left to inherit from.
+- The run prints no override notice for a stacked file: nothing is overridden.
 
 ## prepend
 
@@ -182,7 +239,7 @@ Do not prepend to files whose first line is significant, such as PHP files that 
   `prepend` files are merged as on a Composer run, and existing `preserve` files, ejected files and orphans are skipped.
 - With `--force`, every matching file except orphans is rewritten from its stub, user-modified, adopted, `preserve`,
   `append`, `prepend` and ejected files included, and the `ejected` and `adopted` flags are cleared. Consumer additions
-  to `append` and `prepend` files are lost.
+  to `append` and `prepend` files are lost. A file several providers contribute to is rewritten from all their stubs.
 
 ```bash
 vendor/bin/scaffold reapply .styleci.yml --force

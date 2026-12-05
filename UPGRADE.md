@@ -27,6 +27,22 @@ To keep the 0.3 behavior, name the mode in the manifest of the overriding provid
 }
 ```
 
+### Providers that append to the same file all contribute
+
+In 0.3, when two allowed providers shipped the same destination in the `append` or `prepend` mode, only the stub of the
+later one was merged into the file. From 0.4 every stub is merged, in the order the providers are applied, and the later
+provider is the one the lock records.
+
+A project is affected only when two of its providers ship the same `append` or `prepend` destination: on the first run
+after the upgrade the lines of the earlier provider arrive in the file. To keep only the later stub, list the
+destination in the `remove` key of the later provider and name its mode in `modes` again.
+
+### `append` merges `*.json` files as JSON
+
+In 0.3 a `*.json` destination in the `append` mode used the `text` strategy, which adds lines and breaks the document.
+From 0.4 it uses the new `json` strategy, which merges objects by key. To keep the old behavior for a file, name the
+strategy in the manifest: `"merge": {"data.json": "text"}`.
+
 ### Overrides are reported once per pair of providers
 
 In 0.3 every run printed one line for each file that a later provider took from an earlier one:

@@ -167,16 +167,16 @@ Excerpt from a project that installed `php-forge/baseline` and `php-forge/coding
 
 `files.<destination>`:
 
-| Key         | Meaning                                                                                                          |
-| ----------- | ---------------------------------------------------------------------------------------------------------------- |
-| `hash`      | `sha256:<hex>` of the destination as scaffold last left it (see [Hash tracking](modes.md#hash-tracking)).        |
-| `provider`  | Package that owns the destination.                                                                               |
-| `source`    | Path of the stub inside the provider.                                                                            |
-| `mode`      | `replace`, `preserve`, `append` or `prepend`.                                                                    |
-| `stub-hash` | `sha256:<hex>` of the stub at the last apply. Entries written by `0.2.x` lack it until a run applies them again. |
-| `merge`     | Merge strategy (`ini`, `list` or `text`) selected by the manifest `merge` map; absent when the name decides it.  |
-| `ejected`   | `true` after `vendor/bin/scaffold eject <file> --yes`: no run writes the file until `reapply <file> --force`.    |
-| `adopted`   | `true` for a `preserve` file that existed before scaffold tracked it.                                            |
+| Key         | Meaning                                                                                                                 |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `hash`      | `sha256:<hex>` of the destination as scaffold last left it (see [Hash tracking](modes.md#hash-tracking)).               |
+| `provider`  | Package that owns the destination.                                                                                      |
+| `source`    | Path of the stub inside the provider.                                                                                   |
+| `mode`      | `replace`, `preserve`, `append` or `prepend`.                                                                           |
+| `stub-hash` | `sha256:<hex>` of the stub at the last apply. Entries written by `0.2.x` lack it until a run applies them again.        |
+| `merge`     | Merge strategy (`ini`, `json`, `list` or `text`) selected by the manifest `merge` map; absent when the name decides it. |
+| `ejected`   | `true` after `vendor/bin/scaffold eject <file> --yes`: no run writes the file until `reapply <file> --force`.           |
+| `adopted`   | `true` for a `preserve` file that existed before scaffold tracked it.                                                   |
 
 The file is written atomically with `providers` and `files` sorted by key and a trailing newline, so diffs stay small.
 Keys that scaffold does not know are kept. A lock with Git conflict markers is rejected with a message that names them;

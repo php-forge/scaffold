@@ -6,9 +6,11 @@ namespace PHPForge\Scaffold\Tests\Scaffold;
 
 use PHPForge\Scaffold\Config\ProjectConfig;
 use PHPForge\Scaffold\Console\Message;
+use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
 use PHPForge\Scaffold\Manifest\{FileMapping, FileMode};
+use PHPForge\Scaffold\Merge\MergeStrategyKind;
 use PHPForge\Scaffold\Scaffold\FileApplier;
-use PHPForge\Scaffold\Scaffold\Modes\{ApplyOutcome, PreserveMode, ReplaceMode};
+use PHPForge\Scaffold\Scaffold\Modes\{AppendMode, ApplyOutcome, PreserveMode, ReplaceMode};
 use PHPForge\Scaffold\Security\PathValidator;
 use PHPForge\Scaffold\Tests\Provider\FileApplierProvider;
 use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, FileAssert, InspectionProject, TempDirectoryTrait};
@@ -19,6 +21,7 @@ use Testo\Data\DataProvider;
 use Testo\Expect;
 use Testo\Test;
 
+use function file_get_contents;
 use function hash;
 
 /**
@@ -89,6 +92,42 @@ final class FileApplierTest
     }
 
     /**
+     * Ensures the mode receives the stacked mappings with their canonical provider roots, and that an unsafe source
+     * of a stacked mapping is rejected before the mode runs.
+     */
+    public function stackedMappingsAreValidatedAndPassedToTheMode(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->stub('p/a', 'output.txt', "a\n")
+            ->stub('p/base', 'output.txt', "base\n");
+
+        $stacked = static fn(string $root, string $source): FileMapping => new FileMapping(
+            'output.txt',
+            'stubs/output.txt',
+            FileMode::Append,
+            'p/a',
+            "{$root}/vendor/p/a/.",
+            MergeStrategyKind::Text,
+            stack: [new FileMapping('output.txt', $source, FileMode::Append, 'p/base', "{$root}/vendor/p/base/.")],
+        );
+
+        $applier = new FileApplier(new ProjectConfig(['p/a', 'p/base']), new PathValidator(), new BufferedOutputWriter());
+
+        $applier->apply($stacked($this->tempDir, 'stubs/output.txt'), $this->tempDir, new AppendMode(), null);
+
+        Assert::same(
+            file_get_contents("{$this->tempDir}/output.txt"),
+            "base\n\na\n",
+            'Both stubs must be merged, the stacked one first.',
+        );
+
+        Expect::exception(RuntimeException::class)
+            ->withMessage(ExceptionMessage::PATH_TRAVERSAL->getMessage('source', '../output.txt'));
+
+        $applier->apply($stacked($this->tempDir, '../output.txt'), $this->tempDir, new AppendMode(), null);
+    }
+
+    /**
      * Ensures a mapping of a provider that is not allowed, or with a traversal path, is rejected before any mode runs.
      */
     #[DataProvider(FileApplierProvider::class . '::rejectedMappings')]
@@ -105,6 +144,41 @@ final class FileApplierTest
             $this->mapping($destination, $source, $providerName),
             $this->tempDir,
             new ReplaceMode(),
+            null,
+        );
+    }
+
+    /**
+     * Ensures a mapping that stacks on a provider that is not allowed is rejected, so its stub never reaches a file.
+     */
+    public function throwRuntimeExceptionWhenAStackedProviderIsNotAllowed(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->stub('p/a', 'output.txt', "a\n")
+            ->stub('p/base', 'output.txt', "base\n");
+
+        Expect::exception(RuntimeException::class)
+            ->withMessage(ExceptionMessage::PACKAGE_NOT_ALLOWED->getMessage('p/base'));
+
+        $this->applier(new BufferedOutputWriter())->apply(
+            new FileMapping(
+                'output.txt',
+                'stubs/output.txt',
+                FileMode::Append,
+                'p/a',
+                "{$this->tempDir}/vendor/p/a",
+                stack: [
+                    new FileMapping(
+                        'output.txt',
+                        'stubs/output.txt',
+                        FileMode::Append,
+                        'p/base',
+                        "{$this->tempDir}/vendor/p/base",
+                    ),
+                ],
+            ),
+            $this->tempDir,
+            new AppendMode(),
             null,
         );
     }

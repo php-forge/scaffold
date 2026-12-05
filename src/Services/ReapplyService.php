@@ -10,10 +10,9 @@ use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
 use PHPForge\Scaffold\Filesystem;
 use PHPForge\Scaffold\Manifest\{FileMapping, FileMode};
 use PHPForge\Scaffold\Merge\MergeStrategyKind;
-use PHPForge\Scaffold\Scaffold\{ExpectedState, FileApplier};
+use PHPForge\Scaffold\Scaffold\{ExpectedState, FileApplier, PathResolver, Stub};
 use PHPForge\Scaffold\Scaffold\Lock\{Hasher, LockFile};
 use PHPForge\Scaffold\Scaffold\Modes\{AppendMode, ApplyOutcome, PrependMode, ReplaceMode};
-use PHPForge\Scaffold\Scaffold\PathResolver;
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 use Throwable;
@@ -217,6 +216,7 @@ final class ReapplyService
      * @param string $providerRoot Absolute path to the provider root.
      * @param bool $merge Whether the entry is merged with its `append` or `prepend` mode.
      * @param OutputWriter $out Output sink for the unknown merge strategy warning.
+     * @param list<FileMapping> $stack Mappings of the providers whose stubs are merged before the stub of the entry.
      *
      * @throws RuntimeException when the recorded mode is unknown.
      *
@@ -229,10 +229,12 @@ final class ReapplyService
         string $providerRoot,
         bool $merge,
         OutputWriter $out,
+        array $stack = [],
     ): FileMapping {
         $strategy = null;
 
-        if ($merge && isset($entry['merge'])) {
+        // A stacked entry is composed from its stubs even when forced, so it needs its strategy too.
+        if (($merge || $stack !== []) && isset($entry['merge'])) {
             $strategy = MergeStrategyKind::tryFrom($entry['merge']);
 
             if ($strategy === null) {
@@ -250,6 +252,7 @@ final class ReapplyService
             $entry['provider'],
             $providerRoot,
             $strategy,
+            stack: $stack,
         );
     }
 
@@ -259,7 +262,6 @@ final class ReapplyService
      * @param FileMapping $mapping Mapping of the entry.
      * @param LockEntry $entry Lock entry of the destination.
      * @param string $projectRoot Absolute path to the project root.
-     * @param string $stubPath Absolute path to the provider stub.
      * @param ReapplySummary $summary Run counters, updated in place.
      * @param OutputWriter $out Output sink.
      *
@@ -271,14 +273,13 @@ final class ReapplyService
         FileMapping $mapping,
         array $entry,
         string $projectRoot,
-        string $stubPath,
         ReapplySummary $summary,
         OutputWriter $out,
     ): array {
         $mode = $mapping->mode === FileMode::Append ? new AppendMode() : new PrependMode();
 
         $result = $mode->apply($mapping, $projectRoot, $entry['hash']);
-        $stubHash = Hasher::hash($stubPath);
+        $stubHash = Stub::hash($mapping);
 
         if ($result->outcome === ApplyOutcome::Written) {
             $out->writeStdout(
@@ -423,7 +424,21 @@ final class ReapplyService
         }
 
         try {
-            $mapping = self::mapping($destination, $entry, $providerRoot, $merge, $out);
+            $winner = $expected->mapping($destination);
+
+            // The stubs of the providers the entry stacks on are part of what it ships, as long as the entry is
+            // recorded in the mode it stacks in: a file recorded as `replace` is still copied from its own stub.
+            $stacked = $winner !== null
+                && $winner->providerName === $entry['provider']
+                && $winner->mode->value === $entry['mode'];
+
+            $stack = $stacked ? $winner->stack : [];
+
+            foreach ($stack as $part) {
+                $validator->validateSource($part->source, $part->providerPath);
+            }
+
+            $mapping = self::mapping($destination, $entry, $providerRoot, $merge, $out, $stack);
 
             if (!$merge && !$force && self::isUserModified($destPath, $entry)) {
                 $out->writeStderr(
@@ -449,7 +464,7 @@ final class ReapplyService
             }
 
             return $merge
-                ? $this->merge($mapping, $entry, $projectRoot, $stubPath, $summary, $out)
+                ? $this->merge($mapping, $entry, $projectRoot, $summary, $out)
                 : $this->write($applier, $mapping, $entry, $projectRoot, $destPath, $summary, $out);
         } catch (Throwable $e) {
             $out->writeStderr(
@@ -483,7 +498,14 @@ final class ReapplyService
             $exists
                 ? Filesystem::read($destPath, ExceptionMessage::SERVICE_CURRENT_FILE_UNREADABLE->getMessage($destPath))
                 : '',
-            Filesystem::read($stubPath, ExceptionMessage::SERVICE_STUB_UNREADABLE->getMessage($stubPath)),
+            match (true) {
+                $mapping->stack === [] => Filesystem::read(
+                    $stubPath,
+                    ExceptionMessage::SERVICE_STUB_UNREADABLE->getMessage($stubPath),
+                ),
+                $mapping->mode === FileMode::Append => Stub::append($mapping, null),
+                default => Stub::prepend($mapping, null),
+            },
         );
     }
 
@@ -511,11 +533,18 @@ final class ReapplyService
         ReapplySummary $summary,
         OutputWriter $out,
     ): array {
+        // A stacked entry has no single stub to copy: its mode writes what every provider ships, from nothing.
+        $mode = match (true) {
+            $mapping->stack === [] => new ReplaceMode(),
+            $mapping->mode === FileMode::Append => new AppendMode(true),
+            default => new PrependMode(true),
+        };
+
         // The destination is pristine or forced: passing its current hash lets the stub overwrite it without warning.
         $result = $applier->apply(
             $mapping,
             $projectRoot,
-            new ReplaceMode(),
+            $mode,
             file_exists($destPath) ? Hasher::hash($destPath) : null,
         );
 
@@ -525,7 +554,7 @@ final class ReapplyService
             Message::REAPPLY_APPLIED->getMessage($mapping->destination),
         );
 
-        // The destination is now a copy of the stub, so both hashes are the hash of the stub.
-        return self::entry($entry, $result->newHash, $result->newHash);
+        // A copy of the stub has the hash of the stub; a stacked entry records the hash over all its stubs.
+        return self::entry($entry, $result->newHash, $mapping->stack === [] ? $result->newHash : Stub::hash($mapping));
     }
 }
