@@ -202,7 +202,7 @@ final class JsonMergeStrategy implements MergeStrategy
      *
      * @param mixed $value Decoded value.
      *
-     * @return string|false Encoded value with the keys of every object sorted, or `false` when it cannot be encoded.
+     * @return false|string Encoded value with the keys of every object sorted, or `false` when it cannot be encoded.
      */
     private static function signature(mixed $value): string|false
     {
