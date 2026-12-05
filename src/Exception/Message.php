@@ -136,10 +136,11 @@ enum Message: string
     case MANIFEST_EXTENDS_NOT_LIST = 'Manifest "extends" must be a list of provider names when present.';
 
     /**
-     * Error when the manifest `extends` names a provider that is not allowed and installed with a loaded manifest.
+     * Error when the manifest `extends` names a provider without a usable manifest: it is not allowed, not installed,
+     * failed to load, or was rejected itself.
      */
-    case MANIFEST_EXTENDS_UNAVAILABLE = 'Manifest "extends" names "%s", which is not an allowed and installed '
-        . 'provider.';
+    case MANIFEST_EXTENDS_UNAVAILABLE = 'Manifest "extends" names "%s", which has no usable manifest: it must be '
+        . 'allowed, installed and load without errors.';
 
     /**
      * Error when the manifest declares an unknown key.

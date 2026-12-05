@@ -25,6 +25,7 @@ use function array_filter;
 use function array_keys;
 use function array_map;
 use function array_shift;
+use function array_unique;
 use function count;
 use function file_exists;
 use function is_array;
@@ -99,9 +100,12 @@ final readonly class ScaffoldRunner
         $merged = [];
         $providerEntries = [];
 
-        $manifests = $this->loadManifests($config, $providers);
+        $loaded = $this->loadManifests($config, $providers);
 
-        foreach ($this->applyOrder($config, $manifests) as $name) {
+        $manifests = $loaded['manifests'];
+        $failures = $loaded['failures'];
+
+        foreach ($this->applyOrder($config, $manifests, $failures !== []) as $name) {
             $provider = $providers[$name] ?? null;
 
             if ($provider === null) {
@@ -124,12 +128,11 @@ final readonly class ScaffoldRunner
                 continue;
             }
 
-            try {
-                // A manifest that failed to load is loaded again here, so its failure is reported in its turn.
-                $mappings = ($manifests[$name] ?? $this->loadManifest($name, $provider, $provider->installPath))
-                    ->mappings;
-            } catch (Throwable $e) {
-                $message = Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($name, $e->getMessage());
+            $failure = $failures[$name] ?? null;
+
+            // The failure recorded while loading the manifests is reported in the turn of its provider.
+            if ($failure !== null) {
+                $message = Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($name, $failure->getMessage());
 
                 $this->out->writeStderr(
                     $message,
@@ -138,8 +141,10 @@ final readonly class ScaffoldRunner
                 $this->summary->errors++;
 
                 // Applying the other providers could write the wrong owner of a shared destination: abort first.
-                throw new ScaffoldException($message, previous: $e);
+                throw new ScaffoldException($message, previous: $failure);
             }
+
+            $mappings = ($manifests[$name] ?? new ProviderManifest([]))->mappings;
 
             // Recorded only after a successful load, so a failing provider never advances its version in the lock.
             $providerEntries[$name] = [
@@ -309,31 +314,30 @@ final readonly class ScaffoldRunner
     }
 
     /**
-     * Returns the order in which the allowed providers are applied: `allowed-packages` order, with each provider moved
-     * after the providers its manifest `extends`.
+     * Returns the order in which the allowed providers are applied: `allowed-packages` order as written when no
+     * provider declares `extends`; otherwise without repeated names and with each provider that declares `extends`
+     * moved after the providers it extends.
      *
      * @param ProjectConfig $config Consumer settings that list the allowed providers in order.
-     * @param array<string, ProviderManifest|null> $manifests Manifests keyed by provider name; `null` for one that
-     * failed to load.
+     * @param array<string, ProviderManifest> $manifests Manifests that loaded, keyed by provider name.
+     * @param bool $failed Whether a manifest failed to load; the run aborts at that provider, so the order is not
+     * resolved around it.
      *
-     * @throws ScaffoldException when a provider extends one that is not allowed and installed, or closes a cycle; the
-     * message is written to stderr first.
+     * @throws ScaffoldException when a provider extends one without a usable manifest, or closes a cycle; the message
+     * is written to stderr first.
      *
-     * @return list<string> Every allowed provider; the ones without a manifest keep their position, and the allowed
-     * order is kept as it is when a manifest failed to load, because the run aborts at that provider.
+     * @return list<string> Allowed providers in the order to apply; the ones without a manifest keep their position.
      */
-    private function applyOrder(ProjectConfig $config, array $manifests): array
+    private function applyOrder(ProjectConfig $config, array $manifests, bool $failed): array
     {
-        $loaded = array_filter($manifests);
+        $extends = array_map(static fn(ProviderManifest $manifest): array => $manifest->extends, $manifests);
 
-        if (count($loaded) !== count($manifests)) {
+        // Without `extends` the allowed list is applied exactly as it is written, repeated names included.
+        if ($failed || array_filter($extends) === []) {
             return $config->allowedPackages;
         }
 
-        $resolved = ProviderOrder::resolve(
-            array_keys($loaded),
-            array_map(static fn(ProviderManifest $manifest): array => $manifest->extends, $loaded),
-        );
+        $resolved = ProviderOrder::resolve(array_keys($manifests), $extends);
 
         foreach ($resolved['rejected'] as $name => $reason) {
             $message = Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($name, $reason);
@@ -351,9 +355,10 @@ final readonly class ScaffoldRunner
         $order = [];
         $queue = $resolved['order'];
 
-        foreach ($config->allowedPackages as $name) {
+        // A repeated name is applied once, at its first position, so a repeated base cannot overwrite its layer.
+        foreach (array_unique($config->allowedPackages) as $name) {
             // The providers with a manifest take, in resolved order, the positions they hold in the allowed list.
-            $order[] = isset($loaded[$name]) ? array_shift($queue) ?? $name : $name;
+            $order[] = isset($manifests[$name]) ? array_shift($queue) ?? $name : $name;
         }
 
         return $order;
@@ -443,17 +448,19 @@ final readonly class ScaffoldRunner
     }
 
     /**
-     * Loads the manifests of the allowed and installed providers; a manifest that fails is recorded as `null` and the
-     * run reports the failure when it reaches that provider.
+     * Loads the manifests of the allowed and installed providers and keeps the failure of each one that cannot be
+     * loaded, so the run reports it when it reaches that provider without reading the manifest again.
      *
      * @param ProjectConfig $config Consumer settings that list the allowed providers in order.
      * @param array<string, ProviderPackage> $providers Installed packages keyed by package name.
      *
-     * @return array<string, ProviderManifest|null> Manifests keyed by provider name, in `allowed-packages` order.
+     * @return array{manifests: array<string, ProviderManifest>, failures: array<string, Throwable>} Manifests and
+     * failures keyed by provider name, in `allowed-packages` order.
      */
     private function loadManifests(ProjectConfig $config, array $providers): array
     {
         $manifests = [];
+        $failures = [];
 
         foreach ($config->allowedPackages as $name) {
             $provider = $providers[$name] ?? null;
@@ -464,13 +471,12 @@ final readonly class ScaffoldRunner
 
             try {
                 $manifests[$name] = $this->loadManifest($name, $provider, $provider->installPath);
-            } catch (Throwable) {
-                // Reported by the run in the turn of this provider.
-                $manifests[$name] = null;
+            } catch (Throwable $e) {
+                $failures[$name] = $e;
             }
         }
 
-        return $manifests;
+        return ['manifests' => $manifests, 'failures' => $failures];
     }
 
     /**

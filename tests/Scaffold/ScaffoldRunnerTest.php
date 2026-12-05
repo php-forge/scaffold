@@ -414,6 +414,37 @@ final class ScaffoldRunnerTest
     }
 
     /**
+     * Ensures a provider repeated in the allowed list is applied once, so a repeated base cannot overwrite its layer.
+     */
+    public function layerStillWinsWhenItsBaseIsListedTwice(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/layer', ['a.txt' => "layer\n"], extends: ['p/base'])
+            ->provider('p/base', ['a.txt' => "base\n"]);
+
+        $this->runner(['p/layer', 'p/base'], new BufferedOutputWriter())
+            ->run(
+                new ProjectConfig(['p/layer', 'p/base', 'p/base']),
+                [
+                    'p/layer' => new ProviderPackage('p/layer', '1.0.0', "{$this->tempDir}/vendor/p/layer"),
+                    'p/base' => new ProviderPackage('p/base', '1.0.0', "{$this->tempDir}/vendor/p/base"),
+                ],
+                $this->tempDir,
+            );
+
+        FileAssert::contentSame(
+            "{$this->tempDir}/a.txt",
+            "layer\n",
+            'The layer must win the shared destination.',
+        );
+        Assert::same(
+            $project->lock()->read()['files']['a.txt']['provider'] ?? null,
+            'p/layer',
+            'The lock must name the layer.',
+        );
+    }
+
+    /**
      * Ensures the failure of a base manifest is reported, not the layer that extends it.
      */
     public function manifestFailureOfABaseIsReportedInsteadOfItsLayer(): void
@@ -741,6 +772,33 @@ final class ScaffoldRunnerTest
             ],
             [$owner, 'p/b', $conflict, 1],
             'The shared file must follow the outcome and the orphan must keep its entry and be counted.',
+        );
+    }
+
+    /**
+     * Ensures a name repeated in the allowed list is applied again when no provider declares `extends`, as before the
+     * key existed.
+     */
+    public function repeatedProviderIsAppliedAgainWithoutExtends(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['a.txt' => "a\n"])
+            ->provider('p/b', ['a.txt' => "b\n"]);
+
+        $this->runner(['p/a', 'p/b'], new BufferedOutputWriter())
+            ->run(
+                new ProjectConfig(['p/a', 'p/b', 'p/a']),
+                [
+                    'p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a"),
+                    'p/b' => new ProviderPackage('p/b', '1.0.0', "{$this->tempDir}/vendor/p/b"),
+                ],
+                $this->tempDir,
+            );
+
+        Assert::same(
+            $project->lock()->read()['files']['a.txt']['provider'] ?? null,
+            'p/a',
+            'The provider listed last must still win.',
         );
     }
 

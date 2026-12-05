@@ -6,13 +6,14 @@ namespace PHPForge\Scaffold\Scaffold;
 
 use PHPForge\Scaffold\Exception\Message;
 
+use function array_diff;
 use function array_filter;
 use function array_values;
 use function in_array;
 
 /**
- * Orders providers so each one is applied after the providers its manifest `extends`, keeping the
- * `allowed-packages` order wherever no `extends` constrains it.
+ * Orders providers so each one is applied after the providers its manifest `extends`; a provider that declares
+ * `extends` moves after them, and the providers without `extends` keep their `allowed-packages` order.
  *
  * `extends` grants nothing: a provider it names must be allowed and installed on its own, or the provider that names
  * it is rejected.
@@ -51,8 +52,15 @@ final class ProviderOrder
 
         $order = [];
 
-        foreach ($accepted as $name) {
-            self::place($name, $extends, $order);
+        // Each pass places the first provider, in allowed order, whose extended providers are all placed.
+        foreach ($accepted as $_) {
+            foreach ($accepted as $name) {
+                if (!in_array($name, $order, true) && array_diff($extends[$name] ?? [], $order) === []) {
+                    $order[] = $name;
+
+                    break;
+                }
+            }
         }
 
         return ['order' => $order, 'rejected' => $rejected];
@@ -111,26 +119,5 @@ final class ProviderOrder
         }
 
         return null;
-    }
-
-    /**
-     * Appends `$name` to `$order` after the providers it extends.
-     *
-     * @param string $name Provider to place.
-     * @param array<string, list<string>> $extends Providers each provider layers on, keyed by provider name; free of
-     * cycles among the providers being placed, which {@see self::firstProblem()} rejects first.
-     * @param list<string> $order Providers placed so far, extended in place.
-     */
-    private static function place(string $name, array $extends, array &$order): void
-    {
-        if (in_array($name, $order, true)) {
-            return;
-        }
-
-        foreach ($extends[$name] ?? [] as $base) {
-            self::place($base, $extends, $order);
-        }
-
-        $order[] = $name;
     }
 }

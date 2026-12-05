@@ -142,7 +142,8 @@ final class MessageProvider
             'MANIFEST_EXTENDS_UNAVAILABLE' => [
                 Message::MANIFEST_EXTENDS_UNAVAILABLE,
                 ['p/base'],
-                'Manifest "extends" names "p/base", which is not an allowed and installed provider.',
+                'Manifest "extends" names "p/base", which has no usable manifest: it must be allowed, installed and load '
+                . 'without errors.',
             ],
             'MANIFEST_KEY_UNKNOWN' => [
                 Message::MANIFEST_KEY_UNKNOWN,

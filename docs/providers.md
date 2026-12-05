@@ -40,12 +40,15 @@ A provider that ships only what differs from another one names it in `extends`:
 ```
 
 - The provider is applied after every provider it extends, wherever the project lists it in `allowed-packages`, so its
-  files win the destinations both ship. Providers without `extends` keep the order of `allowed-packages`.
+  files win the destinations both ship. Only a provider that declares `extends` moves; the other providers keep the
+  order of `allowed-packages` among themselves.
 - `extends` orders; it grants nothing. The project still has to require and list each extended provider. When one is not
-  allowed and installed, or its manifest fails to load, the run stops before writing any file:
-  `[scaffold] Failed to load manifest for "acme/layer": Manifest "extends" names "acme/base", which is not an allowed and installed provider.`
+  allowed, is not installed or fails to load, the run stops before writing any file:
+  `[scaffold] Failed to load manifest for "acme/layer": Manifest "extends" names "acme/base", which has no usable manifest: it must be allowed, installed and load without errors.`
 - Providers that extend each other are rejected the same way: `Manifest "extends" forms a cycle through "acme/layer".`
 - `status`, `diff`, `reapply` and `prune` report such a provider like one whose manifest cannot be loaded.
+- When any provider declares `extends`, a provider named more than once in `allowed-packages` is applied once, at its
+  first position.
 
 ## External manifest
 

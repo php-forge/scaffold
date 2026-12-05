@@ -46,10 +46,16 @@ final class ProviderOrderProvider
             ['p/c', 'p/b', 'p/a'],
             [],
         ];
-        yield 'several bases keep their declared order' => [
+        yield 'several bases keep the allowed order' => [
             ['p/layer', 'p/x', 'p/y'],
             ['p/layer' => ['p/y', 'p/x']],
-            ['p/y', 'p/x', 'p/layer'],
+            ['p/x', 'p/y', 'p/layer'],
+            [],
+        ];
+        yield 'providers without extends keep their order when a layer moves' => [
+            ['p/layer', 'p/x', 'p/y'],
+            ['p/layer' => ['p/y']],
+            ['p/x', 'p/y', 'p/layer'],
             [],
         ];
         yield 'shared base is placed once' => [
