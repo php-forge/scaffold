@@ -21,6 +21,11 @@ Rules:
   `Manifest contains unknown key "mode". Allowed keys: copy, exclude, extends, merge, modes, remove.`
 - Every path and pattern must be relative and must not contain `..` segments; absolute paths, `\` prefixes and Windows
   drive letters are rejected. A path listed in `copy` must exist in the provider.
+- Paths and patterns are read with forward slashes and without empty or `.` segments, so `./a.txt`, `.\a.txt` and
+  `a.txt` name the same destination in `copy`, in the patterns of every key and in the project's `ignore`. When two
+  spellings of one pattern appear in `modes` or `merge`, the first one wins.
+- `scaffold-lock.json` and the `file` argument of `diff`, `eject` and `reapply` drop empty and `.` segments too, so
+  `./a.txt` finds the entry of `a.txt`. A backslash there stays part of the file name.
 - In `modes` and `merge`, an exact destination wins over patterns; patterns are tried in declaration order and the first
   match wins.
 - `exclude` applies only to the files found while walking a `copy` directory; a file listed explicitly in `copy` is

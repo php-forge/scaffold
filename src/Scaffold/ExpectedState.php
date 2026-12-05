@@ -8,7 +8,14 @@ use LogicException;
 use PHPForge\Scaffold\Config\ProjectContext;
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
-use PHPForge\Scaffold\Manifest\{FileMapping, ManifestExpander, ManifestLoader, ManifestSchema, ProviderManifest};
+use PHPForge\Scaffold\Manifest\{
+    FileMapping,
+    Glob,
+    ManifestExpander,
+    ManifestLoader,
+    ManifestSchema,
+    ProviderManifest,
+};
 use Throwable;
 
 use function array_filter;
@@ -36,11 +43,13 @@ final readonly class ExpectedState
      * @param array<array-key, FileMapping> $mappings Expected mappings keyed by destination.
      * @param list<string> $failedProviders Allowed and installed providers whose manifest could not be loaded.
      * @param list<string> $warnings Messages about provider roots and manifests, prefixed with `[scaffold]`.
+     * @param list<string> $ignore Destination paths or glob patterns the project takes from no provider.
      */
     public function __construct(
         private array $mappings,
         private array $failedProviders = [],
         public array $warnings = [],
+        private array $ignore = [],
     ) {}
 
     /**
@@ -114,6 +123,9 @@ final readonly class ExpectedState
             MappingMerger::merge($merged, $manifest->mappings);
         }
 
+        // The project has the last word: a destination it ignores is expected from no provider.
+        MappingMerger::remove($merged, $context->config->ignore);
+
         $failed = [];
 
         foreach ($resolved['providers'] as $name => $_) {
@@ -122,7 +134,7 @@ final readonly class ExpectedState
             }
         }
 
-        return new self($merged, $failed, $warnings);
+        return new self($merged, $failed, $warnings, $context->config->ignore);
     }
 
     /**
@@ -145,6 +157,18 @@ final readonly class ExpectedState
     public function hasFailed(string $provider): bool
     {
         return in_array($provider, $this->failedProviders, true);
+    }
+
+    /**
+     * Returns whether the project ignores `$destination`, so no provider is expected to ship it.
+     *
+     * @param string $destination Project-relative destination path with forward slashes.
+     *
+     * @return bool `true` when an `ignore` pattern of the project matches the destination, `false` otherwise.
+     */
+    public function isIgnored(string $destination): bool
+    {
+        return Glob::matchesAny($this->ignore, $destination);
     }
 
     /**
@@ -201,8 +225,9 @@ final readonly class ExpectedState
     }
 
     /**
-     * Returns the lock entries that no allowed and installed provider ships anymore; ejected entries and entries of a
-     * provider whose manifest could not be loaded are never orphans.
+     * Returns the lock entries that no allowed and installed provider ships anymore; ejected entries are never
+     * orphans, and neither are the entries of a provider whose manifest could not be loaded unless the project
+     * ignores their destination.
      *
      * @template TEntry of array<array-key, mixed>
      *
@@ -223,7 +248,8 @@ final readonly class ExpectedState
 
             $provider = $entry['provider'] ?? null;
 
-            if (is_string($provider) && $this->hasFailed($provider)) {
+            // A failed provider may still ship its files, except the ones the project takes from no provider.
+            if (is_string($provider) && $this->hasFailed($provider) && !$this->isIgnored((string) $destination)) {
                 continue;
             }
 

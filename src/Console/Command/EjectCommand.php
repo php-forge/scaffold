@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Console\Command;
 
 use PHPForge\Scaffold\Console\SymfonyOutputWriter;
+use PHPForge\Scaffold\Security\PathValidator;
 use PHPForge\Scaffold\Services\EjectService;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\{InputArgument, InputInterface, InputOption};
@@ -51,6 +52,11 @@ final class EjectCommand extends AbstractScaffoldCommand
         /** @var string $file */
         $file = $input->getArgument('file');
 
-        return (new EjectService())->run($projectRoot, $out, $file, (bool) $input->getOption('yes'));
+        return (new EjectService())->run(
+            $projectRoot,
+            $out,
+            PathValidator::canonical($file),
+            (bool) $input->getOption('yes'),
+        );
     }
 }

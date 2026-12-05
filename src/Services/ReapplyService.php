@@ -374,7 +374,11 @@ final class ReapplyService
             return null;
         }
 
-        if ($expected->mapping($destination) === null && !$expected->hasFailed($entry['provider'])) {
+        // A destination the project ignores is never written, even when its provider failed to load and its mapping
+        // cannot be told apart from a missing one.
+        $ignored = $expected->isIgnored($destination);
+
+        if ($expected->mapping($destination) === null && ($ignored || !$expected->hasFailed($entry['provider']))) {
             $out->writeStderr(
                 Message::REAPPLY_ORPHANED->getMessage($destination),
             );

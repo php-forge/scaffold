@@ -7,6 +7,7 @@ namespace PHPForge\Scaffold\Scaffold\Lock;
 use JsonException;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Filesystem;
+use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
 use function array_diff_key;
@@ -142,7 +143,7 @@ final class LockFile
         }
 
         $providers = is_array($decoded['providers'] ?? null) ? $decoded['providers'] : [];
-        $files = is_array($decoded['files'] ?? null) ? $decoded['files'] : [];
+        $files = self::canonicalFiles(is_array($decoded['files'] ?? null) ? $decoded['files'] : []);
 
         $unknownKeys = [];
 
@@ -200,6 +201,9 @@ final class LockFile
         $files = $data['files'] ?? [];
 
         if (is_array($files)) {
+            // Unknown keys are kept under the canonical destination, whichever spelling the caller writes.
+            $files = self::canonicalFiles($files);
+
             foreach ($this->unknownEntryKeys as $destination => $extra) {
                 if (is_array($files[$destination] ?? null)) {
                     $files[$destination] += $extra;
@@ -235,6 +239,29 @@ final class LockFile
         }
 
         Filesystem::writeAtomic($path, $json, Message::LOCK_UNWRITABLE->getMessage($path));
+    }
+
+    /**
+     * Returns `$files` keyed by canonical destination, so a lock that recorded `./a.txt` addresses `a.txt`; when both
+     * spellings are present the entry under the canonical one is kept. Absolute keys stay as written, to be reported
+     * as unsafe, and a backslash stays a character of the file name.
+     *
+     * @param array<array-key, mixed> $files Decoded `files` map of the lock.
+     *
+     * @return array<array-key, mixed> Entries keyed by canonical destination.
+     */
+    private static function canonicalFiles(array $files): array
+    {
+        $canonical = [];
+
+        foreach ($files as $destination => $entry) {
+            // PHP turns integer-like destinations ("123") into integer array keys.
+            $key = PathValidator::canonical((string) $destination);
+
+            $canonical[$key] = $files[$key] ?? $entry;
+        }
+
+        return $canonical;
     }
 
     /**

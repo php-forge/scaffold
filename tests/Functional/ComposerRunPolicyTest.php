@@ -203,7 +203,7 @@ final class ComposerRunPolicyTest
             'demo/scaffold',
             Message::MANIFEST_KEY_UNKNOWN->getMessage(
                 'mdoes',
-                'allowed-packages, auto, copy, exclude, extends, manifest, merge, modes, remove',
+                'allowed-packages, auto, copy, exclude, extends, ignore, manifest, merge, modes, remove',
             ),
         );
 

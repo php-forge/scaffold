@@ -43,6 +43,37 @@ final class ExpectedStateTest
         );
     }
 
+    /**
+     * Ensures an ignored destination recorded for a provider that failed to load is an orphan, while the other files
+     * of that provider are not.
+     */
+    public function ignoredEntryOfAFailedProviderIsAnOrphan(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/broken'], ['docs/*.md'])
+            ->provider('p/broken', ['b.txt' => "b\n"])
+            ->file('vendor/p/broken/composer.json', '{broken');
+
+        $state = ExpectedState::build($project->context(), []);
+
+        $entry = [
+            'hash' => 'sha256:x',
+            'source' => 's',
+            'mode' => 'replace',
+            'provider' => 'p/broken',
+        ];
+
+        Assert::same(
+            [
+                array_keys($state->orphans(['b.txt' => $entry, 'docs/b.md' => $entry, 123 => $entry])),
+                $state->isIgnored('docs/b.md'),
+                $state->isIgnored('b.txt'),
+            ],
+            [['docs/b.md'], true, false],
+            'Only the ignored destination must be an orphan while its provider cannot be loaded.',
+        );
+    }
+
     public function lastAllowedProviderWinsPerDestination(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -222,6 +253,22 @@ final class ExpectedStateTest
             ],
             [['gone.txt', 123, 'old.txt'], ['p/broken'], ['a.txt']],
             'Only unshipped, non-ejected entries of loadable providers must be orphans.',
+        );
+    }
+
+    public function projectIgnoresDestinationsWhateverProviderShipsThem(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/a', 'p/b'], ['docs/*.md', 'b.txt'])
+            ->provider('p/a', ['a.txt' => "a\n", 'docs/a.md' => "a\n"])
+            ->provider('p/b', ['b.txt' => "b\n", 'docs/b.md' => "b\n"]);
+
+        $state = ExpectedState::build($project->context(), []);
+
+        Assert::same(
+            array_keys($state->all()),
+            ['a.txt'],
+            'Ignored destinations must be expected from no provider.',
         );
     }
 

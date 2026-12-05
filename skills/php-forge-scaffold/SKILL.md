@@ -21,16 +21,17 @@ Classes under `PHPForge\Scaffold` are implementation details and out of scope fo
 
 The plugin writes consumer files on `post-install-cmd`, `post-update-cmd` and `post-create-project-cmd`; the last is
 skipped when one of the others already ran in the same process. `vendor/bin/scaffold` `sync`, `reapply`, `eject` and
-`prune` also write, outside Composer. Only the root `extra.scaffold` configures a project: `allowed-packages` (ordered;
-a provider that is not listed is ignored without a message) and `auto` (only an explicit `false` disables the Composer
-hooks). A provider declares its manifest inline in `extra.scaffold` or in the file named by `extra.scaffold.manifest`; a
-`scaffold.json` that nothing references is not read. Inspect those keys, `scaffold-lock.json` and the current files
-before an operation. For one destination the provider listed later in `allowed-packages` wins, except that a provider is
-always applied after the providers its manifest `extends`; `extends` orders and grants nothing, and an extended provider
-that is not allowed and installed fails the run. A provider that overrides a destination without naming a mode for it
-inherits the mode and merge strategy of the provider it overrides. `remove` takes destinations away from the providers
-applied before; files already written become orphans. The lock records per file `hash` (the destination as scaffold last
-left it) and `stub-hash` (the provider source at that moment).
+`prune` also write, outside Composer. Only the root `extra.scaffold` configures a project: `ignore` (destination
+patterns taken from no provider), `allowed-packages` (ordered; a provider that is not listed is ignored without a
+message) and `auto` (only an explicit `false` disables the Composer hooks). A provider declares its manifest inline in
+`extra.scaffold` or in the file named by `extra.scaffold.manifest`; a `scaffold.json` that nothing references is not
+read. Inspect those keys, `scaffold-lock.json` and the current files before an operation. For one destination the
+provider listed later in `allowed-packages` wins, except that a provider is always applied after the providers its
+manifest `extends`; `extends` orders and grants nothing, and an extended provider that is not allowed and installed
+fails the run. A provider that overrides a destination without naming a mode for it inherits the mode and merge strategy
+of the provider it overrides. `remove` takes destinations away from the providers applied before; files already written
+become orphans. The lock records per file `hash` (the destination as scaffold last left it) and `stub-hash` (the
+provider source at that moment).
 
 Do not "fix" these intended behaviors:
 

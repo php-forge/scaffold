@@ -20,7 +20,7 @@ final class ManifestSchemaProvider
     public static function invalidManifests(): iterable
     {
         $external = 'copy, exclude, extends, merge, modes, remove';
-        $inline = 'allowed-packages, auto, copy, exclude, extends, manifest, merge, modes, remove';
+        $inline = 'allowed-packages, auto, copy, exclude, extends, ignore, manifest, merge, modes, remove';
 
         yield 'consumer key in manifest body' => [
             ['copy' => ['src'], 'auto' => false],
@@ -224,6 +224,55 @@ final class ManifestSchemaProvider
                     ['from' => 'config/web.php', 'to' => 'config/web.php'],
                     ['from' => 'stubs/app/.env', 'to' => 'app/.env'],
                 ],
+            ),
+        ];
+        yield 'redundant segments' => [
+            [
+                'copy' => [
+                    './a.txt',
+                    'config//web.php',
+                    ['from' => 'stubs/./app/', 'to' => '.\\app\\.\\'],
+                    ['from' => './', 'to' => '.'],
+                ],
+            ],
+            false,
+            self::validated(
+                [
+                    ['from' => 'a.txt', 'to' => 'a.txt'],
+                    ['from' => 'config/web.php', 'to' => 'config/web.php'],
+                    ['from' => 'stubs/app', 'to' => 'app'],
+                    ['from' => '.', 'to' => '.'],
+                ],
+            ),
+        ];
+        yield 'redundant segments in patterns' => [
+            [
+                'copy' => ['src'],
+                'exclude' => ['./src//*.bak', 'src\\.\\tmp/**'],
+                'modes' => ['./config//params.php' => 'preserve'],
+                'merge' => ['.\\.gitignore' => 'list'],
+                'remove' => ['./views/./about.php'],
+            ],
+            false,
+            self::validated(
+                [['from' => 'src', 'to' => 'src']],
+                ['src/*.bak', 'src/tmp/**'],
+                ['config/params.php' => FileMode::Preserve],
+                ['.gitignore' => MergeStrategyKind::ListFile],
+                remove: ['views/about.php'],
+            ),
+        ];
+        yield 'first spelling of a repeated pattern wins' => [
+            [
+                'copy' => ['src'],
+                'modes' => ['*.txt' => 'preserve', './*.txt' => 'replace', 'b.md' => 'append'],
+                'merge' => ['.gitignore' => 'list', './/.gitignore' => 'text'],
+            ],
+            false,
+            self::validated(
+                [['from' => 'src', 'to' => 'src']],
+                modes: ['*.txt' => FileMode::Preserve, 'b.md' => FileMode::Append],
+                merge: ['.gitignore' => MergeStrategyKind::ListFile],
             ),
         ];
         yield 'colon past the drive-letter position' => [

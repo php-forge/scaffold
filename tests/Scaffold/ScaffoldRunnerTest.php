@@ -27,9 +27,11 @@ use Testo\Test;
 
 use function array_key_exists;
 use function dirname;
+use function file_get_contents;
 use function file_put_contents;
 use function implode;
 use function is_file;
+use function ksort;
 use function ltrim;
 use function realpath;
 use function str_replace;
@@ -485,6 +487,46 @@ final class ScaffoldRunnerTest
     }
 
     /**
+     * Ensures a lock written with redundant segments still protects its files: a user-modified file and an ejected
+     * one keep their content, and their entries are read under the canonical path.
+     */
+    public function lockRecordedWithRedundantSegmentsStillProtectsItsFiles(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['./a.txt' => "v1\n", './b.txt' => "v1\n"])
+            ->file('a.txt', "v1\n")
+            ->file('b.txt', "mine\n")
+            ->track('./a.txt', 'p/a')
+            ->track('./b.txt', 'p/a', extra: ['ejected' => true])
+            ->file('a.txt', "mine\n")
+            ->stub('p/a', 'a.txt', "v2\n")
+            ->stub('p/a', 'b.txt', "v2\n");
+
+        $summary = $this->runner(['p/a'], new BufferedOutputWriter())
+            ->run(
+                new ProjectConfig(['p/a']),
+                ['p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a")],
+                $this->tempDir,
+            );
+
+        $files = $project->lock()->read()['files'];
+
+        ksort($files);
+
+        Assert::same(
+            [
+                file_get_contents("{$this->tempDir}/a.txt"),
+                file_get_contents("{$this->tempDir}/b.txt"),
+                array_keys($files),
+                $files['b.txt']['ejected'] ?? null,
+                $summary->written,
+            ],
+            ["mine\n", "mine\n", ['a.txt', 'b.txt'], true, 0],
+            'Neither file may be overwritten, and both entries must be read under the canonical path.',
+        );
+    }
+
+    /**
      * Ensures the failure of a base manifest is reported, not the layer that extends it.
      */
     public function manifestFailureOfABaseIsReportedInsteadOfItsLayer(): void
@@ -683,6 +725,73 @@ final class ScaffoldRunnerTest
                 1,
             ],
             'Orphan must be reported and counted without mappings.',
+        );
+    }
+
+    /**
+     * Ensures a destination the project ignores is written by no provider, and one already installed becomes an
+     * orphan that stays on disk.
+     */
+    public function projectIgnoresADestinationOfEveryProvider(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['a.txt' => "a\n", 'docs/a.md' => "a\n", 'old.txt' => "old\n"])
+            ->provider('p/b', ['docs/b.md' => "b\n"])
+            ->file('old.txt', "old\n")
+            ->track('old.txt', 'p/a');
+
+        $config = new ProjectConfig(['p/a', 'p/b'], ignore: ['docs/*.md', 'old.txt']);
+
+        $summary = $this->runner(['p/a', 'p/b'], new BufferedOutputWriter())
+            ->run(
+                $config,
+                [
+                    'p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a"),
+                    'p/b' => new ProviderPackage('p/b', '1.0.0', "{$this->tempDir}/vendor/p/b"),
+                ],
+                $this->tempDir,
+            );
+
+        Assert::same(
+            [
+                is_file("{$this->tempDir}/a.txt"),
+                is_file("{$this->tempDir}/docs/a.md"),
+                is_file("{$this->tempDir}/docs/b.md"),
+                is_file("{$this->tempDir}/old.txt"),
+                array_keys($project->lock()->read()['files']),
+                $summary->written,
+                $summary->orphan,
+            ],
+            [true, false, false, true, ['a.txt', 'old.txt'], 1, 1],
+            'Only the file that is not ignored may be written; the installed one must stay as an orphan.',
+        );
+    }
+
+    /**
+     * Ensures a destination spelled with redundant segments is the same destination as its canonical spelling: the
+     * project ignores it, and the lock records the canonical path.
+     */
+    public function projectIgnoresADestinationSpelledWithRedundantSegments(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['./a.txt' => "provider\n", 'docs//./b.md' => "b\n"])
+            ->file('a.txt', "mine\n");
+
+        $summary = $this->runner(['p/a'], new BufferedOutputWriter())
+            ->run(
+                new ProjectConfig(['p/a'], ignore: ['a.txt']),
+                ['p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a")],
+                $this->tempDir,
+            );
+
+        Assert::same(
+            [
+                file_get_contents("{$this->tempDir}/a.txt"),
+                array_keys($project->lock()->read()['files']),
+                $summary->written,
+            ],
+            ["mine\n", ['docs/b.md'], 1],
+            'The ignored file must keep its content and the other one must be recorded under its canonical path.',
         );
     }
 

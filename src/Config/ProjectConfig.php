@@ -7,6 +7,7 @@ namespace PHPForge\Scaffold\Config;
 use JsonException;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Filesystem;
+use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
 use function in_array;
@@ -28,6 +29,8 @@ final readonly class ProjectConfig
      * @param int $ignoredEntries Number of non-string `allowed-packages` entries that were ignored.
      * @param bool $declared Whether `extra.scaffold` is an object.
      * @param string|null $vendorDir Non-empty `config.vendor-dir` as written in `composer.json`, or `null` when unset.
+     * @param list<string> $ignore Destination paths or glob patterns the project takes from no provider, with forward
+     * slashes.
      */
     public function __construct(
         public array $allowedPackages = [],
@@ -35,6 +38,7 @@ final readonly class ProjectConfig
         public int $ignoredEntries = 0,
         public bool $declared = false,
         public string|null $vendorDir = null,
+        public array $ignore = [],
     ) {}
 
     /**
@@ -84,12 +88,13 @@ final readonly class ProjectConfig
             $config->ignoredEntries,
             $config->declared,
             is_string($vendorDir) && $vendorDir !== '' ? $vendorDir : null,
+            $config->ignore,
         );
     }
 
     /**
      * Reads the configuration from the `extra` section of the root package; only an explicit `false` in `auto`
-     * disables the Composer hooks.
+     * disables the Composer hooks, and `ignore` entries that are not non-empty strings are dropped.
      *
      * @param array<mixed> $extra `extra` section of the root package.
      *
@@ -118,7 +123,19 @@ final readonly class ProjectConfig
             }
         }
 
-        return new self($allowed, ($scaffold['auto'] ?? null) !== false, $ignored, true);
+        $rawIgnore = $scaffold['ignore'] ?? null;
+
+        $ignore = [];
+
+        if (is_array($rawIgnore)) {
+            foreach ($rawIgnore as $pattern) {
+                if (is_string($pattern) && $pattern !== '') {
+                    $ignore[] = PathValidator::normalize($pattern);
+                }
+            }
+        }
+
+        return new self($allowed, ($scaffold['auto'] ?? null) !== false, $ignored, true, null, $ignore);
     }
 
     /**
