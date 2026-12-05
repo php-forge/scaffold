@@ -31,6 +31,7 @@ use function file_get_contents;
 use function file_put_contents;
 use function implode;
 use function is_file;
+use function ksort;
 use function ltrim;
 use function realpath;
 use function str_replace;
@@ -482,6 +483,46 @@ final class ScaffoldRunnerTest
             $project->lock()->read()['files']['a.txt']['provider'] ?? null,
             'p/layer',
             'The lock must name the layer.',
+        );
+    }
+
+    /**
+     * Ensures a lock written with redundant segments still protects its files: a user-modified file and an ejected
+     * one keep their content, and their entries are read under the canonical path.
+     */
+    public function lockRecordedWithRedundantSegmentsStillProtectsItsFiles(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['./a.txt' => "v1\n", './b.txt' => "v1\n"])
+            ->file('a.txt', "v1\n")
+            ->file('b.txt', "mine\n")
+            ->track('./a.txt', 'p/a')
+            ->track('./b.txt', 'p/a', extra: ['ejected' => true])
+            ->file('a.txt', "mine\n")
+            ->stub('p/a', 'a.txt', "v2\n")
+            ->stub('p/a', 'b.txt', "v2\n");
+
+        $summary = $this->runner(['p/a'], new BufferedOutputWriter())
+            ->run(
+                new ProjectConfig(['p/a']),
+                ['p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a")],
+                $this->tempDir,
+            );
+
+        $files = $project->lock()->read()['files'];
+
+        ksort($files);
+
+        Assert::same(
+            [
+                file_get_contents("{$this->tempDir}/a.txt"),
+                file_get_contents("{$this->tempDir}/b.txt"),
+                array_keys($files),
+                $files['b.txt']['ejected'] ?? null,
+                $summary->written,
+            ],
+            ["mine\n", "mine\n", ['a.txt', 'b.txt'], true, 0],
+            'Neither file may be overwritten, and both entries must be read under the canonical path.',
         );
     }
 
