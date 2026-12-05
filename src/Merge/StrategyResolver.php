@@ -52,6 +52,7 @@ final class StrategyResolver
     {
         return match ($kind) {
             MergeStrategyKind::Ini => new IniMergeStrategy(),
+            MergeStrategyKind::Json => new JsonMergeStrategy(),
             MergeStrategyKind::ListFile => new ListMergeStrategy(),
             MergeStrategyKind::Text => new TextMergeStrategy(),
         };
@@ -62,7 +63,8 @@ final class StrategyResolver
      *
      * @param string $destination Destination path relative to the project root.
      *
-     * @return MergeStrategyKind `Ini` for `.editorconfig` and `*.ini`, `ListFile` for known ignore lists, else `Text`.
+     * @return MergeStrategyKind `Ini` for `.editorconfig` and `*.ini`, `Json` for `*.json`, `ListFile` for known ignore
+     * lists, else `Text`.
      */
     private static function defaultKind(string $destination): MergeStrategyKind
     {
@@ -72,6 +74,10 @@ final class StrategyResolver
 
         if ($basename === '.editorconfig' || str_ends_with($basename, '.ini')) {
             return MergeStrategyKind::Ini;
+        }
+
+        if (str_ends_with($basename, '.json')) {
+            return MergeStrategyKind::Json;
         }
 
         if (in_array($basename, self::LIST_BASENAMES, true)) {

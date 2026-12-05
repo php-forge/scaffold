@@ -201,6 +201,16 @@ final class MessageProvider
                 ['/vendor/p/a/stubs/a.txt', '/project/a.txt'],
                 'Could not copy "/vendor/p/a/stubs/a.txt" to "/project/a.txt".',
             ],
+            'MERGE_JSON_CONSUMER_INVALID' => [
+                Message::MERGE_JSON_CONSUMER_INVALID,
+                ['Syntax error'],
+                'The file is not valid JSON, so it cannot be merged: Syntax error.',
+            ],
+            'MERGE_JSON_PROVIDER_INVALID' => [
+                Message::MERGE_JSON_PROVIDER_INVALID,
+                ['Syntax error'],
+                'The provider stub is not valid JSON, so it cannot be merged: Syntax error.',
+            ],
             'MODE_DESTINATION_UNREADABLE' => [
                 Message::MODE_DESTINATION_UNREADABLE,
                 ['/project/a.txt'],

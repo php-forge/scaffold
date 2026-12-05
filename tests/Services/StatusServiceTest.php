@@ -486,6 +486,39 @@ final class StatusServiceTest
         );
     }
 
+    /**
+     * Ensures a file two providers contribute to is `synced` while it holds every stub, `outdated` when the stub of
+     * the provider it stacks on gains a line, and an `error` when that stub escapes its provider.
+     */
+    public function stackedFileFollowsTheStubOfEveryProvider(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/base', 'p/layer'])
+            ->provider('p/base', ['list.txt' => "base\n"], ['list.txt' => 'append'])
+            ->provider('p/layer', ['list.txt' => "layer\n"])
+            ->file('list.txt', "base\nlayer\n")
+            ->track('list.txt', 'p/layer', 'append')
+            ->file('outside.txt', "a\n");
+
+        $synced = $this->states($project);
+
+        $project->stub('p/base', 'list.txt', "base\nmore\n");
+
+        $outdated = $this->states($project);
+
+        unlink("{$this->tempDir}/vendor/p/base/stubs/list.txt");
+
+        if (@symlink("{$this->tempDir}/outside.txt", "{$this->tempDir}/vendor/p/base/stubs/list.txt") === false) {
+            throw new SkipTest('Symbolic links are not available.');
+        }
+
+        Assert::same(
+            [$synced, $outdated, $this->states($project)],
+            [['list.txt' => 'synced'], ['list.txt' => 'outdated'], ['list.txt' => 'error']],
+            'The state must follow the stub of the provider the file stacks on.',
+        );
+    }
+
     public function stubSymlinkEscapingTheProviderIsError(): void
     {
         $project = $this->project()

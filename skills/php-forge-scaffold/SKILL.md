@@ -29,11 +29,12 @@ read. Inspect those keys, `scaffold-lock.json` and the current files before an o
 provider listed later in `allowed-packages` wins, except that a provider is always applied after the providers its
 manifest `extends`; `extends` orders and grants nothing, and an extended provider that is not allowed and installed
 fails the run. A provider that overrides a destination without naming a mode for it inherits the mode and merge strategy
-of the provider it overrides. `remove` takes destinations away from the providers applied before; files already written
-become orphans. A run reports overrides once per pair of providers, counting only the override that decides each file in
-the end; `status` shows `<recorded> -> <next>` for a file that another provider ships now, which becomes its owner when
-a run or `reapply` writes the file. The lock records per file `hash` (the destination as scaffold last left it) and
-`stub-hash` (the provider source at that moment).
+of the provider it overrides. Providers that ship the same destination in `append` or in `prepend` all contribute, in
+the order they are applied; the last one is the recorded owner. `remove` takes destinations away from the providers
+applied before; files already written become orphans. A run reports overrides once per pair of providers, counting only
+the override that decides each file in the end; `status` shows `<recorded> -> <next>` for a file that another provider
+ships now, which becomes its owner when a run or `reapply` writes the file. The lock records per file `hash` (the
+destination as scaffold last left it) and `stub-hash` (the provider source at that moment).
 
 Do not "fix" these intended behaviors:
 
@@ -43,10 +44,11 @@ Do not "fix" these intended behaviors:
 - `preserve` seeds a missing file once and never updates it. A changed stub is reported as `outdated` once, then the
   lock takes the new `stub-hash`; `diff <file>` keeps showing the difference. Only `reapply <file> --force` rewrites it.
 - `append` never removes, reorders or overrides consumer lines. The `text` strategy compares whole lines, so a provider
-  `APP_ENV=dev` lands under a consumer `APP_ENV=prod`; `ini` keeps the consumer value; a `list` entry can land after,
-  and override, a consumer negation; JSON and YAML are not understood. `prepend` writes the block once and counts it as
-  present wherever it already appears in the file. `reapply --force` bypasses both merges: it rewrites the file from its
-  stub and consumer additions are lost, for every tracked file unless a file or `--provider` narrows the run.
+  `APP_ENV=dev` lands under a consumer `APP_ENV=prod`; `ini` keeps the consumer value; `json` (the default for `*.json`)
+  merges objects by key and keeps the consumer value; a `list` entry can land after, and override, a consumer negation;
+  YAML is not understood. `prepend` writes the block once and counts it as present wherever it already appears in the
+  file. `reapply --force` bypasses both merges: it rewrites the file from its stub and consumer additions are lost, for
+  every tracked file unless a file or `--provider` narrows the run.
 - Warnings never fail a run: conflicts, skipped user-modified files and orphans exit 0. Errors (invalid manifest or
   lock, unsafe path, failed write) exit 1; `status --exit-code` is the drift gate, and `pending` counts as drift.
 - Manifests are strict: an unknown key (`mode` for `modes`), unknown mode or merge strategy, absolute path, `..` segment

@@ -1,0 +1,125 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PHPForge\Scaffold\Scaffold;
+
+use PHPForge\Scaffold\Exception\Message;
+use PHPForge\Scaffold\Filesystem;
+use PHPForge\Scaffold\Manifest\FileMapping;
+use PHPForge\Scaffold\Merge\StrategyResolver;
+use PHPForge\Scaffold\Scaffold\Lock\Hasher;
+use PHPForge\Scaffold\Scaffold\Modes\PrependMode;
+use RuntimeException;
+
+use function array_map;
+use function hash;
+use function implode;
+
+/**
+ * Reads the provider side of a mapping: one stub, or, for an `append` or `prepend` destination that several providers
+ * ship, the stub of each provider in the order they are applied.
+ */
+final class Stub
+{
+    /**
+     * Returns the content an `append` mapping leaves in its destination: every stub merged into `$current` with the
+     * merge strategy of the mapping, the stubs of the stacked providers first.
+     *
+     * @param FileMapping $mapping Mapping to merge.
+     * @param string|null $current Destination content, or `null` when the destination does not exist.
+     *
+     * @throws RuntimeException when a stub cannot be read, or the merge strategy rejects a document.
+     *
+     * @return string Destination content after the merge; `$current` itself when it lacks nothing.
+     */
+    public static function append(FileMapping $mapping, string|null $current): string
+    {
+        $strategy = $mapping->mergeStrategy !== null
+            ? StrategyResolver::forKind($mapping->mergeStrategy)
+            : StrategyResolver::for($mapping->destination);
+
+        $content = $current ?? '';
+
+        foreach (self::contents($mapping) as $stub) {
+            $content = $strategy->merge($stub, $content)->content;
+        }
+
+        return $content;
+    }
+
+    /**
+     * Returns the hash recorded as `stub-hash`: the hash of the stub, or, for a stacked mapping, one hash over the
+     * hashes of every stub, so a change in any of them is a change of the whole.
+     *
+     * @param FileMapping $mapping Mapping whose stubs are hashed.
+     *
+     * @throws RuntimeException when a stub cannot be hashed.
+     *
+     * @return string Hash with the `sha256:` prefix.
+     */
+    public static function hash(FileMapping $mapping): string
+    {
+        $hashes = array_map(
+            static fn(FileMapping $part): string => Hasher::hash(
+                PathResolver::source($part->providerPath, $part->source),
+            ),
+            self::parts($mapping),
+        );
+
+        return $mapping->stack === [] ? $hashes[0] : 'sha256:' . hash('sha256', implode("\n", $hashes));
+    }
+
+    /**
+     * Returns the mappings whose stubs make up the provider side of `$mapping`, in the order they are applied.
+     *
+     * @param FileMapping $mapping Mapping to expand.
+     *
+     * @return non-empty-list<FileMapping> The stacked mappings followed by `$mapping` itself.
+     */
+    public static function parts(FileMapping $mapping): array
+    {
+        return [...$mapping->stack, $mapping];
+    }
+
+    /**
+     * Returns the content a `prepend` mapping leaves in its destination: the block of every stub that `$current`
+     * lacks placed above it, the stubs of the stacked providers first, so the last provider ends on top.
+     *
+     * @param FileMapping $mapping Mapping to prepend.
+     * @param string|null $current Destination content, or `null` when the destination does not exist.
+     *
+     * @throws RuntimeException when a stub cannot be read.
+     *
+     * @return string Destination content after prepending; `$current` itself when it lacks nothing.
+     */
+    public static function prepend(FileMapping $mapping, string|null $current): string
+    {
+        foreach (self::contents($mapping) as $stub) {
+            $current = PrependMode::prepend($stub, $current) ?? $current;
+        }
+
+        return $current ?? '';
+    }
+
+    /**
+     * Returns the content of every stub of `$mapping`, in the order they are applied.
+     *
+     * @param FileMapping $mapping Mapping whose stubs are read.
+     *
+     * @throws RuntimeException when a stub cannot be read.
+     *
+     * @return non-empty-list<string> Stub contents, the stubs of the stacked providers first.
+     */
+    private static function contents(FileMapping $mapping): array
+    {
+        return array_map(
+            static function (FileMapping $part): string {
+                $path = PathResolver::source($part->providerPath, $part->source);
+
+                return Filesystem::read($path, Message::MODE_SOURCE_UNREADABLE->getMessage($path));
+            },
+            self::parts($mapping),
+        );
+    }
+}

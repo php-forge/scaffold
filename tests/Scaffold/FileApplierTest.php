@@ -6,9 +6,11 @@ namespace PHPForge\Scaffold\Tests\Scaffold;
 
 use PHPForge\Scaffold\Config\ProjectConfig;
 use PHPForge\Scaffold\Console\Message;
+use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
 use PHPForge\Scaffold\Manifest\{FileMapping, FileMode};
+use PHPForge\Scaffold\Merge\MergeStrategyKind;
 use PHPForge\Scaffold\Scaffold\FileApplier;
-use PHPForge\Scaffold\Scaffold\Modes\{ApplyOutcome, PreserveMode, ReplaceMode};
+use PHPForge\Scaffold\Scaffold\Modes\{AppendMode, ApplyOutcome, PreserveMode, ReplaceMode};
 use PHPForge\Scaffold\Security\PathValidator;
 use PHPForge\Scaffold\Tests\Provider\FileApplierProvider;
 use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, FileAssert, InspectionProject, TempDirectoryTrait};
@@ -19,6 +21,7 @@ use Testo\Data\DataProvider;
 use Testo\Expect;
 use Testo\Test;
 
+use function file_get_contents;
 use function hash;
 
 /**
@@ -86,6 +89,42 @@ final class FileApplierTest
             [ApplyOutcome::Skipped, ''],
             "Preserved file must be 'Skipped' without any stderr output.",
         );
+    }
+
+    /**
+     * Ensures the mode receives the stacked mappings with their canonical provider roots, and that an unsafe source
+     * of a stacked mapping is rejected before the mode runs.
+     */
+    public function stackedMappingsAreValidatedAndPassedToTheMode(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->stub('p/a', 'output.txt', "a\n")
+            ->stub('p/base', 'output.txt', "base\n");
+
+        $stacked = static fn(string $root, string $source): FileMapping => new FileMapping(
+            'output.txt',
+            'stubs/output.txt',
+            FileMode::Append,
+            'p/a',
+            "{$root}/vendor/p/a/.",
+            MergeStrategyKind::Text,
+            stack: [new FileMapping('output.txt', $source, FileMode::Append, 'p/base', "{$root}/vendor/p/base/.")],
+        );
+
+        $applier = $this->applier(new BufferedOutputWriter());
+
+        $applier->apply($stacked($this->tempDir, 'stubs/output.txt'), $this->tempDir, new AppendMode(), null);
+
+        Assert::same(
+            file_get_contents("{$this->tempDir}/output.txt"),
+            "base\n\na\n",
+            'Both stubs must be merged, the stacked one first.',
+        );
+
+        Expect::exception(RuntimeException::class)
+            ->withMessage(ExceptionMessage::PATH_TRAVERSAL->getMessage('source', '../output.txt'));
+
+        $applier->apply($stacked($this->tempDir, '../output.txt'), $this->tempDir, new AppendMode(), null);
     }
 
     /**

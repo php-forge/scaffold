@@ -1001,6 +1001,77 @@ final class ReapplyServiceTest
         );
     }
 
+    /**
+     * Ensures a file two providers contribute to is reapplied from both stubs: merged into the file without `--force`,
+     * and written from the stubs alone with it, with the recorded strategy and one hash over both stubs.
+     */
+    #[DataSet(['append', false, "mine\n\n# c\nbase\n\nlayer\n"], 'append merged')]
+    #[DataSet(['append', true, "# c\nbase\n\nlayer\n"], 'append forced')]
+    #[DataSet(['prepend', false, "# c\nlayer\n# c\nbase\nmine\n"], 'prepend merged')]
+    #[DataSet(['prepend', true, "# c\nlayer\n# c\nbase\n"], 'prepend forced')]
+    public function stackedFileIsReappliedFromEveryStub(string $mode, bool $force, string $expected): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/base', 'p/layer'])
+            ->provider('p/base', ['.gitignore' => "# c\nbase\n"], ['.gitignore' => $mode])
+            ->provider('p/layer', ['.gitignore' => "# c\nlayer\n"], merge: ['.gitignore' => 'text'])
+            ->file('.gitignore', "mine\n")
+            ->track('.gitignore', 'p/layer', $mode, ['merge' => 'text']);
+
+        $this->reapply($project, new BufferedOutputWriter(), '.gitignore', force: $force);
+
+        $entry = $project->lock()->read()['files']['.gitignore'] ?? [];
+
+        Assert::same(
+            [file_get_contents("{$this->tempDir}/.gitignore"), $entry['hash'] ?? null, $entry['stub-hash'] ?? null],
+            [
+                $expected,
+                'sha256:' . hash('sha256', $expected),
+                'sha256:' . hash(
+                    'sha256',
+                    'sha256:' . hash('sha256', "# c\nbase\n") . "\n" . 'sha256:' . hash('sha256', "# c\nlayer\n"),
+                ),
+            ],
+            'Both stubs must reach the file, and the lock must record the file hash and the hash over both stubs.',
+        );
+    }
+
+    /**
+     * Ensures a stub that escapes its provider fails the reapply of the file that stacks on it.
+     */
+    public function stackedFileWithAnEscapingStubIsNotReapplied(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/base', 'p/layer'])
+            ->provider('p/base', ['list.txt' => "base\n"], ['list.txt' => 'append'])
+            ->provider('p/layer', ['list.txt' => "layer\n"])
+            ->file('list.txt', "mine\n")
+            ->track('list.txt', 'p/layer', 'append')
+            ->file('outside.txt', "a\n");
+
+        unlink("{$this->tempDir}/vendor/p/base/stubs/list.txt");
+
+        if (@symlink("{$this->tempDir}/outside.txt", "{$this->tempDir}/vendor/p/base/stubs/list.txt") === false) {
+            throw new SkipTest('Symbolic links are not available.');
+        }
+
+        $out = new BufferedOutputWriter();
+
+        $this->reapply($project, $out, 'list.txt', force: true);
+
+        Assert::same(
+            [file_get_contents("{$this->tempDir}/list.txt"), $out->stderrBuffer],
+            [
+                "mine\n",
+                ConsoleMessage::REAPPLY_FAILED->getMessage(
+                    'list.txt',
+                    Message::PATH_SYMLINK_ESCAPE->getMessage('Source', 'stubs/list.txt'),
+                ) . PHP_EOL,
+            ],
+            'The file must stay as it is and the escaping stub must be reported.',
+        );
+    }
+
     public function stubReadFailureContinuesToTheNextEntry(): void
     {
         $project = (new InspectionProject($this->tempDir))

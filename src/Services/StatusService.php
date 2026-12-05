@@ -11,7 +11,7 @@ use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Manifest\{FileMapping, FileMode};
 use PHPForge\Scaffold\Scaffold\ExpectedState;
 use PHPForge\Scaffold\Scaffold\Lock\{Hasher, LockFile};
-use PHPForge\Scaffold\Scaffold\PathResolver;
+use PHPForge\Scaffold\Scaffold\{PathResolver, Stub};
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 use Throwable;
@@ -333,7 +333,9 @@ final class StatusService
                     : FileStatus::Orphan;
             }
 
-            $validator->validateSource($mapping->source, $mapping->providerPath);
+            foreach (Stub::parts($mapping) as $part) {
+                $validator->validateSource($part->source, $part->providerPath);
+            }
         } catch (RuntimeException) {
             return FileStatus::Error;
         }

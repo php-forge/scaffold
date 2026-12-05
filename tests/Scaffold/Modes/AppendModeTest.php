@@ -26,6 +26,56 @@ final class AppendModeTest
 {
     use TempDirectoryTrait;
 
+    /**
+     * Ensures a fresh mode ignores what the destination holds and writes only what the providers ship, and skips a
+     * destination that already is exactly that.
+     */
+    public function freshModeWritesOnlyWhatTheProvidersShip(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->stub('p/base', 'output.txt', "base\n")
+            ->stub('p/a', 'output.txt', "alpha\n")
+            ->file('output.txt', "mine\nalpha\n");
+
+        $mapping = new FileMapping(
+            'output.txt',
+            'stubs/output.txt',
+            FileMode::Append,
+            'p/a',
+            "{$this->tempDir}/vendor/p/a",
+            stack: [
+                new FileMapping(
+                    'output.txt',
+                    'stubs/output.txt',
+                    FileMode::Append,
+                    'p/base',
+                    "{$this->tempDir}/vendor/p/base",
+                ),
+            ],
+        );
+
+        $path = "{$this->tempDir}/output.txt";
+
+        $merged = (new AppendMode())->apply($mapping, $this->tempDir, null);
+        $afterMerge = file_get_contents($path);
+        $fresh = (new AppendMode(true))->apply($mapping, $this->tempDir, null);
+        $afterFresh = file_get_contents($path);
+        $again = (new AppendMode(true))->apply($mapping, $this->tempDir, null);
+
+        Assert::same(
+            [$merged->outcome, $afterMerge, $fresh->outcome, $afterFresh, $again->outcome, $again->newHash],
+            [
+                ApplyOutcome::Written,
+                "mine\nalpha\n\nbase\n",
+                ApplyOutcome::Written,
+                "base\n\nalpha\n",
+                ApplyOutcome::Skipped,
+                Hasher::hash($path),
+            ],
+            'The merge must keep the user line, and the fresh write must hold only the stubs, base first.',
+        );
+    }
+
     public function mergesMissingLinesIntoExistingDestination(): void
     {
         (new InspectionProject($this->tempDir))

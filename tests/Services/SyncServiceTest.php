@@ -301,6 +301,38 @@ final class SyncServiceTest
         );
     }
 
+    /**
+     * Ensures a dry run reports a stub that escapes its provider when it belongs to the provider a file stacks on.
+     */
+    public function dryRunReportsEscapingStubsOfAStackedProvider(): void
+    {
+        $project = $this->seedProject(['p/base', 'p/a'])
+            ->installed(['p/base' => '1.0.0', 'p/a' => '1.0.0'])
+            ->provider('p/base', ['.gitignore' => "/base\n"], ['.gitignore' => 'append'])
+            ->file('outside.txt', "a\n");
+
+        unlink("{$this->tempDir}/vendor/p/base/stubs/.gitignore");
+
+        if (@symlink("{$this->tempDir}/outside.txt", "{$this->tempDir}/vendor/p/base/stubs/.gitignore") === false) {
+            throw new SkipTest(
+                'Symbolic links are not available.',
+            );
+        }
+
+        $out = new BufferedOutputWriter();
+
+        (new SyncService())->run($project->context(), $out, dryRun: true);
+
+        Assert::same(
+            $out->stderrBuffer,
+            ConsoleMessage::COMMAND_FILE_ERROR->getMessage(
+                '.gitignore',
+                Message::PATH_SYMLINK_ESCAPE->getMessage('Source', 'stubs/.gitignore'),
+            ) . PHP_EOL,
+            'Escaping stub of the stacked provider must be the only stderr line.',
+        );
+    }
+
     public function dryRunReportsUnsafeDestinations(): void
     {
         $project = $this->seedProject()->file(

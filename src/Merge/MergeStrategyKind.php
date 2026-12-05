@@ -15,6 +15,11 @@ enum MergeStrategyKind: string
     case Ini = 'ini';
 
     /**
+     * Key-based merge for JSON documents ({@see JsonMergeStrategy}).
+     */
+    case Json = 'json';
+
+    /**
      * Entry-based merge for ignore-style list files ({@see ListMergeStrategy}).
      */
     case ListFile = 'list';

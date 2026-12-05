@@ -90,6 +90,51 @@ final class MappingMergerTest
     }
 
     /**
+     * Ensures providers that ship a destination in the same `append` or `prepend` mode stack in the order they are
+     * applied, each provider once, and that any other pair of modes is an override without a stack.
+     */
+    public function mappingsInTheSameMergeModeStack(): void
+    {
+        $map = static fn(string $file, string $provider, FileMode $mode, array $stack = []): FileMapping
+            => new FileMapping($file, 's', $mode, $provider, "/{$provider}", null, true, $stack);
+
+        $merged = [];
+        $overrides = [];
+
+        $turns = [
+            [$map('a', 'p/a', FileMode::Append), $map('p', 'p/a', FileMode::Prepend), $map('m', 'p/a', FileMode::Append)],
+            [$map('a', 'p/b', FileMode::Append), $map('p', 'p/b', FileMode::Prepend), $map('m', 'p/b', FileMode::Prepend)],
+            [$map('a', 'p/c', FileMode::Append), $map('r', 'p/c', FileMode::Replace)],
+            [$map('a', 'p/a', FileMode::Append), $map('r', 'p/a', FileMode::Replace)],
+        ];
+
+        foreach ($turns as $turn) {
+            $overrides = [...$overrides, ...MappingMerger::merge($merged, $turn)];
+        }
+
+        $a = $map('a', 'p/a', FileMode::Append);
+        $b = $map('a', 'p/b', FileMode::Append, [$a]);
+        $c = $map('a', 'p/c', FileMode::Append, [$a, $b]);
+
+        Assert::equals(
+            [$merged, $overrides],
+            [
+                [
+                    'a' => $map('a', 'p/a', FileMode::Append, [$b, $c]),
+                    'p' => $map('p', 'p/b', FileMode::Prepend, [$map('p', 'p/a', FileMode::Prepend)]),
+                    'm' => $map('m', 'p/b', FileMode::Prepend),
+                    'r' => $map('r', 'p/a', FileMode::Replace),
+                ],
+                [
+                    [$map('m', 'p/b', FileMode::Prepend), $map('m', 'p/a', FileMode::Append)],
+                    [$map('r', 'p/a', FileMode::Replace), $map('r', 'p/c', FileMode::Replace)],
+                ],
+            ],
+            'Only mappings in the same merge mode must stack, in order and without the provider itself.',
+        );
+    }
+
+    /**
      * Ensures a mapping without a declared mode takes the mode and merge strategy of the mapping of another provider
      * that it overrides, and keeps what its own manifest declares.
      */
@@ -119,22 +164,25 @@ final class MappingMergerTest
         // A third provider inherits what the second one inherited.
         MappingMerger::merge($merged, [new FileMapping('a.txt', 't', FileMode::Replace, 'p/top', '/top', null, false)]);
 
+        $ini = MergeStrategyKind::Ini;
+        $text = MergeStrategyKind::Text;
+
+        // An inherited merge mode stacks on the mapping it is inherited from instead of overriding it.
+        $layer = new FileMapping('a.txt', 'l', FileMode::Append, 'p/layer', '/layer', $ini, false, [$base[0]]);
+
         Assert::equals(
-            [$merged, $overrides[0] ?? null],
+            [$merged, $overrides],
             [
                 [
-                    'a.txt' => new FileMapping('a.txt', 't', FileMode::Append, 'p/top', '/top', MergeStrategyKind::Ini, false),
+                    'a.txt' => new FileMapping('a.txt', 't', FileMode::Append, 'p/top', '/top', $ini, false, [$base[0], $layer]),
                     'b.txt' => new FileMapping('b.txt', 'l', FileMode::Replace, 'p/layer', '/layer', null, true),
-                    'c.txt' => new FileMapping('c.txt', 'l', FileMode::Append, 'p/layer', '/layer', MergeStrategyKind::Text, false),
+                    'c.txt' => new FileMapping('c.txt', 'l', FileMode::Append, 'p/layer', '/layer', $text, false, [$base[2]]),
                     'd.txt' => $base[3],
                     'e.txt' => new FileMapping('e.txt', 'l', FileMode::Replace, 'p/layer', '/layer', null, false),
                 ],
-                [
-                    new FileMapping('a.txt', 'l', FileMode::Append, 'p/layer', '/layer', MergeStrategyKind::Ini, false),
-                    $base[0],
-                ],
+                [[new FileMapping('b.txt', 'l', FileMode::Replace, 'p/layer', '/layer', null, true), $base[1]]],
             ],
-            'Mode and strategy must be inherited only without a declared mode, and reported as inherited.',
+            'Mode and strategy must be inherited only without a declared mode; only the replaced file is an override.',
         );
     }
 

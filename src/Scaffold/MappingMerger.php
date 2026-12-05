@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Scaffold;
 
-use PHPForge\Scaffold\Manifest\{FileMapping, Glob};
+use PHPForge\Scaffold\Manifest\{FileMapping, FileMode, Glob};
+
+use function array_filter;
+use function array_values;
 
 /**
- * Merges provider file mappings by destination; a later provider overrides an earlier one for the same destination.
+ * Merges provider file mappings by destination: a later provider overrides an earlier one for the same destination, or
+ * stacks on it when both ship the destination in the same `append` or `prepend` mode.
  */
 final class MappingMerger
 {
@@ -19,7 +23,7 @@ final class MappingMerger
      * @param list<FileMapping> $mappings Mappings of the next provider, in manifest order.
      *
      * @return list<array{FileMapping, FileMapping}> Overrides across providers, as pairs of the new mapping and the
-     * mapping it replaced.
+     * mapping it replaced; a mapping that stacks on the earlier one overrides nothing.
      */
     public static function merge(array &$merged, array $mappings): array
     {
@@ -44,7 +48,28 @@ final class MappingMerger
                 );
             }
 
-            if ($previous !== null && !$sameProvider) {
+            $stacks = $previous !== null
+                && $previous->mode === $mapping->mode
+                && ($mapping->mode === FileMode::Append || $mapping->mode === FileMode::Prepend);
+
+            if ($previous !== null && $stacks) {
+                // Both providers add to the file: the earlier stubs are merged first, each provider once.
+                $mapping = new FileMapping(
+                    $mapping->destination,
+                    $mapping->source,
+                    $mapping->mode,
+                    $mapping->providerName,
+                    $mapping->providerPath,
+                    $mapping->mergeStrategy,
+                    $mapping->modeDeclared,
+                    array_values(
+                        array_filter(
+                            [...$previous->stack, $previous],
+                            static fn(FileMapping $part): bool => $part->providerName !== $mapping->providerName,
+                        ),
+                    ),
+                );
+            } elseif ($previous !== null && !$sameProvider) {
                 $overrides[] = [$mapping, $previous];
             }
 

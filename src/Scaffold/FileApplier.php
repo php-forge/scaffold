@@ -12,6 +12,8 @@ use PHPForge\Scaffold\Scaffold\Modes\{ApplyResult, ModeInterface};
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
+use function array_map;
+
 /**
  * Applies a single file mapping after checking that its provider is in `allowed-packages` and validating its source
  * and destination, reporting mode warnings through an {@see OutputWriter}.
@@ -60,6 +62,18 @@ final readonly class FileApplier
         $realRoot = $this->pathValidator->validateDestination($mapping->destination, $projectRoot);
         $realProviderPath = $this->pathValidator->validateSource($mapping->source, $mapping->providerPath);
 
+        // The stubs of the stacked providers are read too: each one is validated against its own provider root.
+        $stack = array_map(
+            fn(FileMapping $part): FileMapping => new FileMapping(
+                $part->destination,
+                $part->source,
+                $part->mode,
+                $part->providerName,
+                $this->pathValidator->validateSource($part->source, $part->providerPath),
+            ),
+            $mapping->stack,
+        );
+
         $result = $mode->apply(
             new FileMapping(
                 $mapping->destination,
@@ -68,6 +82,7 @@ final readonly class FileApplier
                 $mapping->providerName,
                 $realProviderPath,
                 $mapping->mergeStrategy,
+                stack: $stack,
             ),
             $realRoot,
             $hashAtScaffold,

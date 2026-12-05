@@ -22,7 +22,7 @@ use function get_object_vars;
 final class FileMappingTest
 {
     /**
-     * Ensures the constructor assigns every property and defaults the merge strategy to `null`.
+     * Ensures the constructor assigns every property, with no merge strategy, a declared mode and no stack by default.
      */
     public function constructorAssignsEveryProperty(): void
     {
@@ -44,8 +44,9 @@ final class FileMappingTest
                 'providerPath' => '/vendor/php-forge/nginx-scaffold',
                 'mergeStrategy' => null,
                 'modeDeclared' => true,
+                'stack' => [],
             ],
-            "Properties must hold the constructor arguments, a 'null' merge strategy and a declared mode.",
+            "Properties must hold the constructor arguments, a 'null' merge strategy, a declared mode and no stack.",
         );
     }
 

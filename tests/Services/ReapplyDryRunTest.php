@@ -178,6 +178,34 @@ final class ReapplyDryRunTest
         );
     }
 
+    /**
+     * Ensures a forced dry run of a file two providers contribute to previews the content of both stubs, in the order
+     * of its mode.
+     */
+    #[DataSet(['append', "+base\n+\n+layer"], 'append')]
+    #[DataSet(['prepend', "+layer\n+base"], 'prepend')]
+    public function dryRunWithForceShowsEveryStubOfAStackedFile(string $mode, string $added): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/base', 'p/layer'])
+            ->provider('p/base', ['list.txt' => "base\n"], ['list.txt' => $mode])
+            ->provider('p/layer', ['list.txt' => "layer\n"])
+            ->file('list.txt', "mine\n")
+            ->track('list.txt', 'p/layer', $mode);
+
+        $out = new BufferedOutputWriter();
+
+        $this->reapply($project, $out, force: true, dryRun: true);
+
+        Assert::same(
+            $out->stdoutBuffer,
+            ConsoleMessage::DIFF_PREVIEW_HEADER->getMessage('list.txt', $mode, 'p/layer', '') . PHP_EOL
+            . "--- a/list.txt\n+++ b/list.txt\n@@ -1 +1," . ($mode === 'append' ? 3 : 2) . " @@\n-mine\n{$added}" . PHP_EOL
+            . ExpectedSummary::reapplyDryRun(1, 0, 0, 0) . PHP_EOL,
+            'Force must preview the content of both stubs.',
+        );
+    }
+
     public function dryRunWithForceShowsTheStubOverwriteOfAnAppendFile(): void
     {
         $project = (new InspectionProject($this->tempDir))

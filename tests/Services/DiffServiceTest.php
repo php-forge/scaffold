@@ -463,6 +463,51 @@ final class DiffServiceTest
         );
     }
 
+    /**
+     * Ensures the diff of a file two providers contribute to shows what both add, and that a stub of the provider it
+     * stacks on that escapes its provider is an error.
+     */
+    public function stackedFileIsDiffedAgainstEveryStub(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/base', 'p/layer'])
+            ->provider('p/base', ['list.txt' => "base\n"], ['list.txt' => 'append'])
+            ->provider('p/layer', ['list.txt' => "layer\n"])
+            ->file('list.txt', "mine\n")
+            ->track('list.txt', 'p/layer', 'append')
+            ->file('outside.txt', "a\n");
+
+        $diff = new BufferedOutputWriter();
+
+        (new DiffService())->run($project->context(), $diff, 'list.txt');
+
+        unlink("{$this->tempDir}/vendor/p/base/stubs/list.txt");
+
+        if (@symlink("{$this->tempDir}/outside.txt", "{$this->tempDir}/vendor/p/base/stubs/list.txt") === false) {
+            throw new SkipTest('Symbolic links are not available.');
+        }
+
+        $unsafe = new BufferedOutputWriter();
+
+        Assert::same(
+            [
+                $diff->stdoutBuffer,
+                (new DiffService())->run($project->context(), $unsafe, 'list.txt'),
+                $unsafe->stderrBuffer,
+            ],
+            [
+                ConsoleMessage::DIFF_PREVIEW_HEADER->getMessage('list.txt', 'append', 'p/layer', '') . PHP_EOL
+                . "--- a/list.txt\n+++ b/list.txt\n@@ -1 +1,5 @@\n mine\n+\n+base\n+\n+layer" . PHP_EOL,
+                1,
+                ConsoleMessage::COMMAND_UNSAFE_ENTRY->getMessage(
+                    'list.txt',
+                    Message::PATH_SYMLINK_ESCAPE->getMessage('Source', 'stubs/list.txt'),
+                ) . PHP_EOL,
+            ],
+            'Both stubs must be in the diff, and the escaping stub must be an error.',
+        );
+    }
+
     public function unloadableManifestIsWarnedAndIsAnError(): void
     {
         $project = $this->project()
