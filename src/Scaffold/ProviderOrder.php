@@ -39,15 +39,13 @@ final class ProviderOrder
         foreach ($names as $_) {
             $problem = self::firstProblem($accepted, $extends);
 
-            if ($problem === null) {
-                break;
+            if ($problem !== null) {
+                $rejected[$problem['name']] = $problem['reason'];
+
+                $accepted = array_values(
+                    array_filter($accepted, static fn(string $name): bool => $name !== $problem['name']),
+                );
             }
-
-            $rejected[$problem['name']] = $problem['reason'];
-
-            $accepted = array_values(
-                array_filter($accepted, static fn(string $name): bool => $name !== $problem['name']),
-            );
         }
 
         $order = [];

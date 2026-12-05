@@ -34,6 +34,12 @@ final class ProviderOrderProvider
             ['p/base', 'p/layer'],
             [],
         ];
+        yield 'layer stays ahead of the providers listed after its base' => [
+            ['p/layer', 'p/base', 'p/other'],
+            ['p/layer' => ['p/base']],
+            ['p/base', 'p/layer', 'p/other'],
+            [],
+        ];
         yield 'base already before its layer stays' => [
             ['p/base', 'p/other', 'p/layer'],
             ['p/layer' => ['p/base']],
