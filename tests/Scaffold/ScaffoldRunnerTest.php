@@ -15,6 +15,7 @@ use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, FileAssert, Inspectio
 use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Data\DataProvider;
+use Testo\Data\DataSet;
 use Testo\Test;
 
 use function array_key_exists;
@@ -305,6 +306,64 @@ final class ScaffoldRunnerTest
         );
     }
 
+    /**
+     * Ensures a provider added after the first install takes an untouched file of the earlier provider and leaves an
+     * edited one to its recorded owner as a conflict.
+     *
+     * @param string $content Content of the file when the later provider is added.
+     * @param string $expected Content of the file afterwards.
+     * @param string $owner Provider the lock must name afterwards.
+     * @param int $written Expected count of written files.
+     * @param int $conflict Expected count of conflicts, each reported with one warning.
+     */
+    #[DataSet(["base\n", "layer\n", 'p/b', 1, 0], 'untouched file')]
+    #[DataSet(["mine\n", "mine\n", 'p/a', 0, 1], 'edited file')]
+    public function laterProviderTakesOverAnInstalledReplaceFile(
+        string $content,
+        string $expected,
+        string $owner,
+        int $written,
+        int $conflict,
+    ): void {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['a.txt' => "base\n"])
+            ->file('a.txt', "base\n")
+            ->track('a.txt', 'p/a')
+            ->file('a.txt', $content)
+            ->provider('p/b', ['a.txt' => "layer\n"]);
+
+        $summary = $this->runner(['p/a', 'p/b'], new BufferedOutputWriter())
+            ->run(
+                new ProjectConfig(['p/a', 'p/b']),
+                [
+                    'p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a"),
+                    'p/b' => new ProviderPackage('p/b', '1.0.0', "{$this->tempDir}/vendor/p/b"),
+                ],
+                $this->tempDir,
+            );
+
+        FileAssert::contentSame(
+            "{$this->tempDir}/a.txt",
+            $expected,
+            'Only an untouched file may take the stub of the later provider.',
+        );
+        Assert::same(
+            [$project->lock()->read()['files']['a.txt']['provider'] ?? null, self::counters($summary)],
+            [
+                $owner,
+                [
+                    'written' => $written,
+                    'unchanged' => 0,
+                    'warnings' => $conflict,
+                    'errors' => 0,
+                    'conflict' => $conflict,
+                    'outdated' => 0,
+                ],
+            ],
+            'The lock owner and the counters must follow the outcome.',
+        );
+    }
+
     public function metapackageAloneLeavesNoLockFile(): void
     {
         $this->runner(['p/meta'], new BufferedOutputWriter())
@@ -533,6 +592,63 @@ final class ScaffoldRunnerTest
             (new LockFile($this->tempDir))->read()['providers'],
             ['p/a' => ['version' => '1.0.0', 'path' => $this->expand($expected)]],
             'Recorded provider path must match.',
+        );
+    }
+
+    /**
+     * Ensures a provider removed from the allowed list hands an untouched shared file back to the remaining provider,
+     * keeps an edited one as a conflict and leaves the files only it shipped as orphans.
+     *
+     * @param string $content Content of the shared file when the provider is removed.
+     * @param string $expected Content of the shared file afterwards.
+     * @param string $owner Provider the lock must name for the shared file afterwards.
+     * @param int $conflict Expected conflict count.
+     */
+    #[DataSet(["layer\n", "base\n", 'p/a', 0], 'untouched file')]
+    #[DataSet(["mine\n", "mine\n", 'p/b', 1], 'edited file')]
+    public function removedProviderHandsSharedFilesBackAndLeavesItsOwnAsOrphans(
+        string $content,
+        string $expected,
+        string $owner,
+        int $conflict,
+    ): void {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['a.txt' => "base\n"])
+            ->provider('p/b', ['a.txt' => "layer\n", 'only-b.txt' => "b\n"])
+            ->file('a.txt', "layer\n")
+            ->track('a.txt', 'p/b')
+            ->file('only-b.txt', "b\n")
+            ->track('only-b.txt', 'p/b')
+            ->file('a.txt', $content);
+
+        $summary = $this->runner(['p/a'], new BufferedOutputWriter())
+            ->run(
+                new ProjectConfig(['p/a']),
+                ['p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a")],
+                $this->tempDir,
+            );
+
+        $files = $project->lock()->read()['files'];
+
+        FileAssert::contentSame(
+            "{$this->tempDir}/a.txt",
+            $expected,
+            'Only an untouched shared file may take the stub of the remaining provider.',
+        );
+        FileAssert::contentSame(
+            "{$this->tempDir}/only-b.txt",
+            "b\n",
+            'A file only the removed provider shipped must stay on disk.',
+        );
+        Assert::same(
+            [
+                $files['a.txt']['provider'] ?? null,
+                $files['only-b.txt']['provider'] ?? null,
+                $summary->conflict,
+                $summary->orphan,
+            ],
+            [$owner, 'p/b', $conflict, 1],
+            'The shared file must follow the outcome and the orphan must keep its entry and be counted.',
         );
     }
 
