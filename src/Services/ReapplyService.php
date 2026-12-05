@@ -92,7 +92,10 @@ final class ReapplyService
         $anyUpdated = false;
 
         foreach ($matching as $destination => $recorded) {
-            $entry = self::currentOwner($recorded, $expected->mapping((string) $destination));
+            // A provider whose manifest failed to load keeps its files: without it the winner is only what is left.
+            $entry = $expected->hasFailed($recorded['provider'])
+                ? $recorded
+                : self::currentOwner($recorded, $expected->mapping((string) $destination));
 
             $updated = $this->reapplyEntry(
                 (string) $destination,
@@ -107,8 +110,8 @@ final class ReapplyService
                 $dryRun,
             );
 
-            // A skipped or failed file returns `$entry` unchanged, so the lock keeps what it recorded.
-            if ($updated !== $entry) {
+            // A skipped, failed or previewed file returns `null`, so the lock keeps what it recorded.
+            if ($updated !== null && $updated !== $recorded) {
                 $updatedFiles[$destination] = $updated;
                 $anyUpdated = true;
             }
@@ -131,14 +134,15 @@ final class ReapplyService
     }
 
     /**
-     * Returns the entry as the provider that ships the destination now would record it, so a file whose lock entry
-     * names another provider, such as a layer that is no longer allowed, is reapplied from its current owner.
+     * Returns the entry as the provider that wins the destination now would record it, so a file whose lock entry
+     * names another provider is reapplied from its current owner: a provider that is no longer allowed loses the file,
+     * and so does an allowed provider that a later one in `allowed-packages` overrides.
      *
      * @param LockEntry $entry Lock entry of the destination.
-     * @param FileMapping|null $winner Mapping of the allowed provider that ships the destination, or `null` when none
-     * does.
+     * @param FileMapping|null $winner Mapping of the allowed provider that wins the destination, or `null` when none
+     * ships it.
      *
-     * @return LockEntry `$entry` itself when no provider ships the destination or the recorded provider still does;
+     * @return LockEntry `$entry` itself when no provider ships the destination or the recorded provider wins it;
      * otherwise the entry with the provider, source, mode and merge strategy of `$winner`.
      */
     private static function currentOwner(array $entry, FileMapping|null $winner): array
@@ -313,8 +317,8 @@ final class ReapplyService
      * @param bool $force Whether to overwrite the file with its stub whatever its state.
      * @param bool $dryRun Whether to print the change instead of writing it.
      *
-     * @return LockEntry Entry to record; `$entry` itself when the file is skipped, fails, is only previewed or is
-     * already up to date with an unchanged stub.
+     * @return LockEntry|null Entry to record after a write or a merge, also when the file was already up to date, or
+     * `null` when the file is skipped, fails or is only previewed.
      */
     private function reapplyEntry(
         string $destination,
@@ -327,7 +331,7 @@ final class ReapplyService
         OutputWriter $out,
         bool $force,
         bool $dryRun,
-    ): array {
+    ): array|null {
         $projectRoot = $context->projectRoot;
         $validator = new PathValidator();
 
@@ -338,7 +342,7 @@ final class ReapplyService
 
             $summary->errors++;
 
-            return $entry;
+            return null;
         }
 
         $resolved = $context->providerRoot($entry['provider'], $providerLock);
@@ -358,7 +362,7 @@ final class ReapplyService
 
             $summary->errors++;
 
-            return $entry;
+            return null;
         }
 
         if (!$force && ($entry['ejected'] ?? false) === true) {
@@ -367,7 +371,7 @@ final class ReapplyService
             );
             $summary->skip('ejected');
 
-            return $entry;
+            return null;
         }
 
         if ($expected->mapping($destination) === null && !$expected->hasFailed($entry['provider'])) {
@@ -376,7 +380,7 @@ final class ReapplyService
             );
             $summary->skip('orphaned');
 
-            return $entry;
+            return null;
         }
 
         try {
@@ -389,7 +393,7 @@ final class ReapplyService
 
             $summary->errors++;
 
-            return $entry;
+            return null;
         }
 
         $merge = !$force
@@ -403,7 +407,7 @@ final class ReapplyService
             );
             $summary->skip('preserve');
 
-            return $entry;
+            return null;
         }
 
         if (!is_file($stubPath)) {
@@ -413,7 +417,7 @@ final class ReapplyService
 
             $summary->errors++;
 
-            return $entry;
+            return null;
         }
 
         try {
@@ -425,7 +429,7 @@ final class ReapplyService
                 );
                 $summary->skip('user-modified');
 
-                return $entry;
+                return null;
             }
 
             if ($dryRun) {
@@ -439,7 +443,7 @@ final class ReapplyService
                     $summary->unchanged++;
                 }
 
-                return $entry;
+                return null;
             }
 
             return $merge
@@ -452,7 +456,7 @@ final class ReapplyService
 
             $summary->errors++;
 
-            return $entry;
+            return null;
         }
     }
 
