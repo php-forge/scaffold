@@ -327,6 +327,95 @@ final class ReapplyServiceTest
         );
     }
 
+    /**
+     * Ensures a file recorded for a provider that is no longer allowed is reapplied from the provider that ships it
+     * now, which becomes its owner.
+     */
+    #[DataSet([false, "layer\n"], 'untouched file without force')]
+    #[DataSet([true, "mine\n"], 'edited file with force')]
+    public function fileOfADroppedProviderIsReappliedFromTheCurrentOwner(bool $force, string $content): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['a.txt' => "base\n"])
+            ->provider('p/b', ['a.txt' => "layer\n"])
+            ->file('a.txt', "layer\n")
+            ->track('a.txt', 'p/b')
+            ->file('a.txt', $content)
+            ->composer(['p/a']);
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            $this->reapply($project, $out, 'a.txt', force: $force),
+            0,
+            "Exit code must be '0': an allowed provider ships the file.",
+        );
+        FileAssert::contentSame(
+            "{$this->tempDir}/a.txt",
+            "base\n",
+            'The stub of the current owner must be written.',
+        );
+        Assert::same(
+            [$out->stderrBuffer, $project->lock()->read()['files']['a.txt'] ?? null],
+            ['', self::writtenEntry('a.txt', "base\n")],
+            'Nothing may be reported and the lock must name the current owner.',
+        );
+    }
+
+    /**
+     * Ensures an allowed provider overridden by a later one loses the file to the current winner.
+     */
+    public function fileOfAnOverriddenProviderIsReappliedFromTheWinner(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/a', 'p/b'])
+            ->provider('p/a', ['a.txt' => "base\n"])
+            ->file('a.txt', "base\n")
+            ->track('a.txt', 'p/a')
+            ->provider('p/b', ['a.txt' => "layer\n"]);
+
+        $this->reapply($project, new BufferedOutputWriter(), 'a.txt');
+
+        FileAssert::contentSame(
+            "{$this->tempDir}/a.txt",
+            "layer\n",
+            'The stub of the winner must be written.',
+        );
+        Assert::same(
+            $project->lock()->read()['files']['a.txt'] ?? null,
+            ['hash' => 'sha256:' . hash('sha256', "layer\n"), 'provider' => 'p/b', 'source' => 'stubs/a.txt', 'mode' => 'replace', 'stub-hash' => 'sha256:' . hash('sha256', "layer\n")],
+            'The lock must name the winner.',
+        );
+    }
+
+    /**
+     * Ensures a provider whose manifest cannot be loaded keeps its file instead of losing it to the provider that is
+     * left as the winner.
+     */
+    public function fileOfAProviderThatFailedToLoadKeepsItsOwner(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/a', 'p/b'])
+            ->provider('p/a', ['a.txt' => "base\n"])
+            ->provider('p/b', ['a.txt' => "layer\n"])
+            ->file('a.txt', "layer\n")
+            ->track('a.txt', 'p/b')
+            ->file('vendor/p/b/composer.json', '{broken');
+
+        $this->reapply($project, new BufferedOutputWriter(), 'a.txt');
+
+        FileAssert::contentSame(
+            "{$this->tempDir}/a.txt",
+            "layer\n",
+            'The stub recorded for the failed provider must be reapplied.',
+        );
+        Assert::same(
+            $project->lock()->read()['files']['a.txt']['provider'] ?? null,
+            'p/b',
+            'The lock must keep the recorded owner.',
+        );
+    }
+
     public function forceOverwritesAUserModifiedFileAndUpdatesTheLock(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -492,6 +581,72 @@ final class ReapplyServiceTest
             ConsoleMessage::REAPPLY_APPLIED->getMessage('second.txt') . PHP_EOL
             . ExpectedSummary::reapply(1, 0, 0, 1) . PHP_EOL,
             "'second.txt' must still be reapplied.",
+        );
+    }
+
+    /**
+     * Ensures a merged file that is already up to date still records the provider that owns it now.
+     */
+    #[DataSet(['append'], 'append')]
+    #[DataSet(['prepend'], 'prepend')]
+    public function mergedFileAlreadyUpToDateRecordsTheCurrentOwner(string $mode): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['a.txt' => "block\n"], ['a.txt' => $mode])
+            ->provider('p/b', ['a.txt' => "block\n"], ['a.txt' => $mode])
+            ->file('a.txt', "block\n")
+            ->track('a.txt', 'p/b', $mode)
+            ->composer(['p/a']);
+
+        $out = new BufferedOutputWriter();
+
+        $this->reapply($project, $out, 'a.txt');
+
+        Assert::same(
+            [$out->stdoutBuffer, $project->lock()->read()['files']['a.txt']['provider'] ?? null],
+            [
+                ConsoleMessage::REAPPLY_ALREADY_UP_TO_DATE->getMessage('a.txt') . PHP_EOL
+                . ExpectedSummary::reapply(0, 1, 0, 0) . PHP_EOL,
+                'p/a',
+            ],
+            'The file must be reported as up to date and the lock must name the current owner.',
+        );
+    }
+
+    /**
+     * Ensures the merge strategy recorded for a dropped provider is replaced by the one of the current owner.
+     *
+     * @param array<string, string> $merge Merge strategies of the current owner, keyed by destination.
+     * @param string|null $recorded Merge strategy recorded for the dropped provider, or `null` for none.
+     * @param string|null $expected Merge strategy the lock must hold afterwards, or `null` for none.
+     */
+    #[DataSet([['a.txt' => 'list'], null, 'list'], 'current owner declares one')]
+    #[DataSet([[], 'list', null], 'current owner declares none')]
+    public function mergedFileOfADroppedProviderTakesTheStrategyOfTheCurrentOwner(
+        array $merge,
+        string|null $recorded,
+        string|null $expected,
+    ): void {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['a.txt' => "base\n"], ['a.txt' => 'append'], $merge)
+            ->provider('p/b', ['a.txt' => "layer\n"], ['a.txt' => 'append'])
+            ->file('a.txt', "mine\n")
+            ->track('a.txt', 'p/b', 'append', ['merge' => $recorded])
+            ->composer(['p/a']);
+
+        $this->reapply($project, new BufferedOutputWriter(), 'a.txt');
+
+        $entry = $project->lock()->read()['files']['a.txt'] ?? [];
+
+        FileAssert::contentSame(
+            "{$this->tempDir}/a.txt",
+            "mine\n\nbase\n",
+            'The stub of the current owner must be appended after the consumer line.',
+        );
+        Assert::same(
+            [$entry['provider'] ?? null, $entry['mode'] ?? null, $entry['merge'] ?? null],
+            ['p/a', 'append', $expected],
+            'The lock must name the current owner with its mode and merge strategy.',
         );
     }
 
@@ -755,6 +910,33 @@ final class ReapplyServiceTest
             "{$this->tempDir}/{$file}",
             "A=1\n",
             'File must be untouched.',
+        );
+    }
+
+    /**
+     * Ensures a file that is skipped or only previewed keeps the provider recorded in the lock.
+     */
+    #[DataSet([false], 'user-modified skip')]
+    #[DataSet([true], 'forced dry run')]
+    public function skippedOrPreviewedFileOfADroppedProviderKeepsTheRecordedOwner(bool $dryRun): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['a.txt' => "base\n"])
+            ->provider('p/b', ['a.txt' => "layer\n"])
+            ->file('a.txt', "layer\n")
+            ->track('a.txt', 'p/b')
+            ->file('a.txt', "mine\n")
+            ->composer(['p/a']);
+
+        $lock = (string) file_get_contents("{$this->tempDir}/scaffold-lock.json");
+
+        (new ReapplyService())
+            ->run($project->context(), new BufferedOutputWriter(), 'a.txt', force: $dryRun, dryRun: $dryRun);
+
+        Assert::same(
+            [file_get_contents("{$this->tempDir}/a.txt"), file_get_contents("{$this->tempDir}/scaffold-lock.json")],
+            ["mine\n", $lock],
+            'Neither the file nor the lock may change.',
         );
     }
 
