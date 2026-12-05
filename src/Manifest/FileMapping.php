@@ -21,6 +21,8 @@ final readonly class FileMapping
      * @param string $providerPath Absolute path to the provider root on disk.
      * @param MergeStrategyKind|null $mergeStrategy Merge strategy declared by the manifest `merge` map for the
      * `append` mode, or `null` to resolve it from the destination basename.
+     * @param bool $modeDeclared Whether the manifest `modes` map names a mode for the destination; when it does not,
+     * `$mode` is the default and the mapping takes the mode of the mapping of another provider that it overrides.
      */
     public function __construct(
         public string $destination,
@@ -29,5 +31,6 @@ final readonly class FileMapping
         public string $providerName,
         public string $providerPath,
         public MergeStrategyKind|null $mergeStrategy = null,
+        public bool $modeDeclared = true,
     ) {}
 }

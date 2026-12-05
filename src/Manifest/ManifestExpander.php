@@ -62,14 +62,17 @@ final class ManifestExpander
             };
 
             foreach ($pairs as $source => $destination) {
+                $mode = Glob::lookup($manifest['modes'], $destination);
+
                 // Assigning an existing key keeps its position, so a later entry overrides an earlier one in place.
                 $mappings[$destination] = new FileMapping(
                     $destination,
                     (string) $source,
-                    Glob::lookup($manifest['modes'], $destination) ?? FileMode::Replace,
+                    $mode ?? FileMode::Replace,
                     $providerName,
                     $providerPath,
                     Glob::lookup($manifest['merge'] ?? [], $destination),
+                    $mode !== null,
                 );
             }
         }

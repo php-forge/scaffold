@@ -4,6 +4,29 @@ This file lists, for each release, the changes that need an action from you or t
 runs. Features that need neither are described in the [documentation](README.md#documentation) and the
 [changelog](CHANGELOG.md).
 
+## Upgrading from 0.3.x to 0.4.x
+
+### A provider that overrides a file inherits its mode
+
+When two allowed providers ship the same destination, the later one wins. In 0.3 its file used the mode of its own
+manifest, `replace` when the manifest named none. From 0.4, a provider that overrides a destination without naming a
+mode for it in `modes` takes the mode, and the merge strategy, the earlier provider declared.
+
+A project is affected only when a later provider overrides a file that an earlier provider declares as `preserve`,
+`append` or `prepend`, and names no mode for it. That file is no longer overwritten as a `replace` file: a `preserve`
+file stays as the project has it, and an `append` or `prepend` file is merged.
+
+To keep the 0.3 behavior, name the mode in the manifest of the overriding provider:
+
+```json
+{
+    "copy": ["config"],
+    "modes": {
+        "config/params.php": "replace"
+    }
+}
+```
+
 ## Upgrading from yii2-extensions/scaffold 0.2.x to php-forge/scaffold 0.3.x
 
 ### Rename the package

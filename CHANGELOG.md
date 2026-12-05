@@ -5,10 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.3.1 Under development
+## 0.4.0 Under development
 
 - fix: reapply a file from the provider that ships it now when its lock entry names a provider that is no longer allowed.
 - feat: add the `extends` manifest key so a provider is applied after the providers it layers on, whatever the `allowed-packages` order.
+- feat!: a provider that overrides a file without naming a mode inherits the mode and merge strategy of the provider it overrides.
 
 ## 0.3.0 December 05, 2026
 

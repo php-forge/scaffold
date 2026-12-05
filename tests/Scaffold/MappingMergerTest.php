@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Scaffold;
 
 use PHPForge\Scaffold\Manifest\{FileMapping, FileMode};
+use PHPForge\Scaffold\Merge\MergeStrategyKind;
 use PHPForge\Scaffold\Scaffold\MappingMerger;
 use Testo\Assert;
 use Testo\Codecov\Covers;
@@ -40,6 +41,73 @@ final class MappingMergerTest
             $merged,
             ['a.txt' => $other, '123' => $numeric],
             'Last mapping must win and an integer-like destination must be kept.',
+        );
+    }
+
+    /**
+     * Ensures a later mapping of the same provider keeps its own default mode.
+     */
+    public function mappingOfTheSameProviderDoesNotInheritItsEarlierMode(): void
+    {
+        $merged = [];
+
+        $later = new FileMapping('a.txt', 's2', FileMode::Replace, 'p/a', '/a', null, false);
+
+        MappingMerger::merge($merged, [new FileMapping('a.txt', 's', FileMode::Preserve, 'p/a', '/a'), $later]);
+
+        Assert::same(
+            $merged,
+            ['a.txt' => $later],
+            'The later mapping must be kept as it is.',
+        );
+    }
+
+    /**
+     * Ensures a mapping without a declared mode takes the mode and merge strategy of the mapping of another provider
+     * that it overrides, and keeps what its own manifest declares.
+     */
+    public function mappingWithoutADeclaredModeInheritsFromTheProviderItOverrides(): void
+    {
+        $merged = [];
+
+        $base = [
+            new FileMapping('a.txt', 's', FileMode::Append, 'p/base', '/base', MergeStrategyKind::Ini),
+            new FileMapping('b.txt', 's', FileMode::Preserve, 'p/base', '/base'),
+            new FileMapping('c.txt', 's', FileMode::Append, 'p/base', '/base', MergeStrategyKind::Ini),
+            new FileMapping('d.txt', 's', FileMode::Preserve, 'p/base', '/base'),
+        ];
+
+        MappingMerger::merge($merged, $base);
+
+        $overrides = MappingMerger::merge(
+            $merged,
+            [
+                new FileMapping('a.txt', 'l', FileMode::Replace, 'p/layer', '/layer', null, false),
+                new FileMapping('b.txt', 'l', FileMode::Replace, 'p/layer', '/layer', null, true),
+                new FileMapping('c.txt', 'l', FileMode::Replace, 'p/layer', '/layer', MergeStrategyKind::Text, false),
+                new FileMapping('e.txt', 'l', FileMode::Replace, 'p/layer', '/layer', null, false),
+            ],
+        );
+
+        // A third provider inherits what the second one inherited.
+        MappingMerger::merge($merged, [new FileMapping('a.txt', 't', FileMode::Replace, 'p/top', '/top', null, false)]);
+
+        Assert::equals(
+            [$merged, $overrides[0] ?? null],
+            [
+                [
+                    'a.txt' => new FileMapping('a.txt', 't', FileMode::Append, 'p/top', '/top', MergeStrategyKind::Ini, false),
+                    'b.txt' => new FileMapping('b.txt', 'l', FileMode::Replace, 'p/layer', '/layer', null, true),
+                    'c.txt' => new FileMapping('c.txt', 'l', FileMode::Append, 'p/layer', '/layer', MergeStrategyKind::Text, false),
+                    'd.txt' => $base[3],
+                    'e.txt' => new FileMapping('e.txt', 'l', FileMode::Replace, 'p/layer', '/layer', null, false),
+                ],
+                [
+                    new FileMapping('a.txt', 'l', FileMode::Append, 'p/layer', '/layer', MergeStrategyKind::Ini, false),
+                    $base[0],
+                ],
+            ],
+            'Mode and strategy must be inherited only without a declared mode, and reported as inherited.',
         );
     }
 }
