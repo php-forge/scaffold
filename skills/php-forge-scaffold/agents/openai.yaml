@@ -1,0 +1,4 @@
+interface:
+  display_name: "PHP Forge Scaffold"
+  short_description: "Review and apply scaffold providers safely"
+  default_prompt: "Use $php-forge-scaffold to review what applying scaffold providers would change and keep consumer-edited files."

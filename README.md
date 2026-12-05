@@ -12,14 +12,14 @@
     <a href="https://github.com/php-forge/scaffold/actions/workflows/build.yml" target="_blank">
         <img src="https://img.shields.io/github/actions/workflow/status/php-forge/scaffold/build.yml?style=for-the-badge&label=Testo&logo=github" alt="Testo">
     </a>
+    <a href="https://codecov.io/github/php-forge/scaffold" target="_blank">
+        <img src="https://img.shields.io/codecov/c/github/php-forge/scaffold.svg?style=for-the-badge&logo=codecov&logoColor=white&label=Coverage" alt="Coverage">
+    </a>
     <a href="https://dashboard.stryker-mutator.io/reports/github.com/php-forge/scaffold/main" target="_blank">
         <img src="https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fbadge-api.stryker-mutator.io%2Fgithub.com%2Fphp-forge%2Fscaffold%2Fmain" alt="Mutation Testing">
     </a>
     <a href="https://github.com/php-forge/scaffold/actions/workflows/static.yml" target="_blank">
         <img src="https://img.shields.io/github/actions/workflow/status/php-forge/scaffold/static.yml?style=for-the-badge&label=PHPStan&logo=github" alt="PHPStan">
-    </a>
-    <a href="https://github.com/php-forge/scaffold/actions/workflows/security.yml" target="_blank">
-        <img src="https://img.shields.io/github/actions/workflow/status/php-forge/scaffold/security.yml?style=for-the-badge&label=Security&logo=github" alt="Security">
     </a>
 </p>
 
@@ -31,8 +31,8 @@
 ## Features
 
 <picture>
-    <source media="(max-width: 767px)" srcset="./docs/svgs/features-mobile.svg">
-    <img src="./docs/svgs/features.svg" alt="Feature Overview" style="width: 100%;">
+    <source media="(max-width: 767px)" srcset="https://raw.githubusercontent.com/php-forge/scaffold/main/docs/svgs/features-mobile.svg">
+    <img src="https://raw.githubusercontent.com/php-forge/scaffold/main/docs/svgs/features.svg" alt="Feature Overview" style="width: 100%;">
 </picture>
 
 ## Installation
@@ -142,13 +142,32 @@ Upgrading from `yii2-extensions/scaffold` `0.2`? Read [UPGRADE.md](UPGRADE.md).
 
 ## Documentation
 
-- 📚 [Installation Guide](docs/installation.md)
-- ⚙️ [Configuration Reference](docs/configuration.md)
-- 📦 [Creating Providers](docs/providers.md)
-- 🔀 [File Modes](docs/modes.md)
-- 🖥️ [Console Commands](docs/console.md)
-- 🧪 [Testing Guide](docs/testing.md)
+Guides for installing the plugin, configuring a project, writing providers and using the console commands.
+
+- 📚 [Installation Guide](https://github.com/php-forge/scaffold/blob/main/docs/installation.md)
+- ⚙️ [Configuration Reference](https://github.com/php-forge/scaffold/blob/main/docs/configuration.md)
+- 📦 [Creating Providers](https://github.com/php-forge/scaffold/blob/main/docs/providers.md)
+- 🔀 [File Modes](https://github.com/php-forge/scaffold/blob/main/docs/modes.md)
+- 🖥️ [Console Commands](https://github.com/php-forge/scaffold/blob/main/docs/console.md)
 - ⬆️ [Upgrade Guide](UPGRADE.md)
+- 🧪 [Testing Guide](https://github.com/php-forge/scaffold/blob/main/docs/testing.md)
+
+The guides and the [API reference](https://yii2-framework.github.io/docs/extensions/scaffold/reference/) generated from
+the PHPDoc in `src/` are published at <https://yii2-framework.github.io/docs/extensions/scaffold/>.
+
+## AI assistance
+
+AI agents: read the [documentation index](https://yii2-framework.github.io/docs/llms.txt) and fetch the Markdown version
+of a page by appending `index.md` to its URL. The
+[AI agents guide](https://github.com/yii2-framework/docs/blob/main/src/content/docs/project/ai-agents.md) covers skill
+installation, client setup and verification.
+
+- 🤖 [`php-forge-scaffold` skill](https://github.com/php-forge/scaffold/blob/main/docs/agents.md): review and apply
+  scaffold providers, file modes, `scaffold-lock.json` and the `vendor/bin/scaffold` commands without overwriting
+  consumer-edited files.
+
+See the [repository guides](#documentation), the [skill source](skills/php-forge-scaffold/SKILL.md), the source PHPDoc
+and the [changelog](CHANGELOG.md).
 
 ## Package information
 
@@ -158,15 +177,19 @@ Upgrading from `yii2-extensions/scaffold` `0.2`? Read [UPGRADE.md](UPGRADE.md).
 
 ## Project status
 
-[![Codecov](https://img.shields.io/codecov/c/github/php-forge/scaffold.svg?style=for-the-badge&logo=codecov&logoColor=white&label=Coverage)](https://codecov.io/github/php-forge/scaffold)
 [![PHPStan Level Max](https://img.shields.io/badge/PHPStan-Level%20Max-4F5D95.svg?style=for-the-badge&logo=github&logoColor=white)](https://github.com/php-forge/scaffold/actions/workflows/static.yml)
 [![Quality](https://img.shields.io/github/actions/workflow/status/php-forge/scaffold/quality.yml?style=for-the-badge&label=Quality&logo=github)](https://github.com/php-forge/scaffold/actions/workflows/quality.yml)
-[![StyleCI](https://img.shields.io/badge/StyleCI-Passed-44CC11.svg?style=for-the-badge&logo=github&logoColor=white)](https://github.styleci.io/repos/1212894073?branch=main)
+[![StyleCI](https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fgithub.styleci.io%2Frepos%2F1212894073%2Fshield%3Fbranch%3Dmain&query=%2F%2F*%5Blocal-name%28%29%3D%27text%27%5D%5B2%5D&label=StyleCI&style=for-the-badge&logo=github&logoColor=white&color=4F5D95)](https://github.styleci.io/repos/1212894073?branch=main)
+
+## Security
+
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/php-forge/scaffold/badge?style=for-the-badge)](https://scorecard.dev/viewer/?uri=github.com/php-forge/scaffold)
+[![Zizmor](https://img.shields.io/github/actions/workflow/status/php-forge/scaffold/security.yml?style=for-the-badge&label=Zizmor&logo=github)](https://github.com/php-forge/scaffold/actions/workflows/security.yml)
 
 ## Built with AI
 
 [![Built with Claude Code](https://img.shields.io/badge/Built%20with-Claude%20Code-D97757.svg?style=for-the-badge&logo=claude&logoColor=white)](https://claude.com/claude-code)
-[![Reviewed by Codex](https://img.shields.io/badge/Reviewed%20by-Codex-10A37F.svg?style=for-the-badge&logo=openaigym&logoColor=white)](https://openai.com/codex)
+[![Built with Codex](https://img.shields.io/badge/Built%20with-Codex-10A37F.svg?style=for-the-badge&logo=openaigym&logoColor=white)](https://openai.com/codex)
 [![Reviewed by CodeRabbit](https://img.shields.io/badge/Reviewed%20by-CodeRabbit-FF570A.svg?style=for-the-badge&logo=coderabbit&logoColor=white)](https://www.coderabbit.ai)
 
 ## Our social networks

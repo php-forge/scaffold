@@ -1,2 +1,0 @@
-[codespell]
-skip = ./.git,.claude/*,.codex/*,.vscode/*,composer.lock,runtime/*,scaffold-lock.json,vendor/*
