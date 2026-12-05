@@ -172,6 +172,47 @@ final class SyncServiceTest
         );
     }
 
+    public function dryRunKeepsPreviewingFilesAfterAnEjectedOne(): void
+    {
+        $project = $this->seedProject()
+            ->file('a.txt', "mine\n")
+            ->track('a.txt', 'p/a', extra: ['ejected' => true]);
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            (new SyncService())->run($project->context(), $out, dryRun: true, exitCode: true),
+            1,
+            "Exit code must be '1': the file after the ejected one is still pending.",
+        );
+        Assert::string($out->stdoutBuffer)->contains(
+            ConsoleMessage::DIFF_PREVIEW_HEADER->getMessage('.gitignore', 'append', 'p/a', '') . PHP_EOL
+            . "--- a/.gitignore\n+++ b/.gitignore\n@@ -0,0 +1 @@\n+/vendor" . PHP_EOL,
+            'The file after the ejected one must still be previewed.',
+        );
+    }
+
+    public function dryRunLeavesEjectedFilesOutOfThePreview(): void
+    {
+        $project = $this->seedProject()
+            ->file('a.txt', "mine\n")
+            ->track('a.txt', 'p/a', extra: ['ejected' => true])
+            ->file('.gitignore', "/vendor\n")
+            ->track('.gitignore', 'p/a', 'append');
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            (new SyncService())->run($project->context(), $out, dryRun: true, exitCode: true),
+            0,
+            "Exit code must be '0': the ejected file is not a pending change.",
+        );
+        Assert::string($out->stdoutBuffer)->notContains(
+            'a.txt',
+            'The ejected file must not be previewed.',
+        );
+    }
+
     public function dryRunPreviewsPendingFilesAndOrphansWithoutWriting(): void
     {
         $project = $this->seedProject()
@@ -496,6 +537,54 @@ final class SyncServiceTest
             ExpectedSummary::withCommand('sync', 2, 0, ExpectedSummary::part(1, ConsoleMessage::FRAGMENT_WARNING))
             . PHP_EOL,
             'Warning must be counted.',
+        );
+    }
+
+    public function providerPathOutsideTheVendorDirectoryIsWarnedInBothModes(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->file(
+                'composer.json',
+                json_encode(
+                    ['extra' => ['scaffold' => ['allowed-packages' => ['p/a'], 'auto' => false]]],
+                    JSON_THROW_ON_ERROR,
+                ),
+            )
+            ->provider('p/a', ['a.txt' => "a\n"])
+            ->file('a.txt', "a\n")
+            ->track('a.txt', 'p/a');
+
+        $data = $project->lock()->read();
+
+        $data['providers']['p/a'] = [
+            'version' => '1.0.0',
+            'path' => '../outside-vendor',
+        ];
+
+        $project->lock()->write($data);
+
+        $warning = ConsoleMessage::SCAFFOLD_PROVIDER_ROOT_OUTSIDE_VENDOR->getMessage('p/a') . PHP_EOL;
+
+        $preview = new BufferedOutputWriter();
+
+        (new SyncService())
+            ->run($project->context(), $preview, dryRun: true);
+
+        Assert::same(
+            $preview->stderrBuffer,
+            $warning,
+            'Dry run must warn.',
+        );
+
+        $out = new BufferedOutputWriter();
+
+        (new SyncService())
+            ->run($project->context(), $out);
+
+        Assert::same(
+            $out->stderrBuffer,
+            $warning,
+            'Sync must warn.',
         );
     }
 

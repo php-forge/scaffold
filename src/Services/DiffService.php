@@ -14,6 +14,8 @@ use RuntimeException;
 
 /**
  * Renders Git-compatible unified diffs of what applying the provider would change in tracked files.
+ *
+ * @phpstan-import-type LockEntry from LockFile
  */
 final class DiffService
 {
@@ -117,69 +119,29 @@ final class DiffService
             $out->writeStderr($warning);
         }
 
-        $validator = new PathValidator();
-        $previewer = new ApplyPreviewer();
+        // A named file is tracked, so it is the only entry to inspect.
+        $entries = $file === null ? $data['files'] : [$file => $data['files'][$file]];
 
         $errors = 0;
         $changes = 0;
 
-        foreach ($data['files'] as $destination => $entry) {
+        foreach ($entries as $destination => $entry) {
             // PHP turns integer-like destinations ("123") into integer array keys.
-            $destination = (string) $destination;
+            $outcome = $this->diffEntry(
+                (string) $destination,
+                $entry,
+                $context,
+                $expected,
+                $out,
+                $file !== null,
+                $decorated,
+            );
 
-            if ($file !== null && $destination !== $file) {
-                continue;
-            }
-
-            if (($entry['ejected'] ?? false) === true) {
-                if ($file !== null) {
-                    $out->writeStdout(
-                        Message::DIFF_EJECTED->getMessage($file),
-                    );
-                }
-
-                continue;
-            }
-
-            try {
-                $validator->validateDestination($destination, $context->projectRoot);
-
-                $mapping = $expected->mapping($destination);
-
-                if ($mapping === null) {
-                    if ($this->reportUnmapped($destination, $entry['provider'], $context, $expected, $out)) {
-                        $errors++;
-                    }
-
-                    continue;
-                }
-
-                $validator->validateSource($mapping->source, $mapping->providerPath);
-            } catch (RuntimeException $e) {
-                $out->writeStderr(
-                    Message::COMMAND_UNSAFE_ENTRY->getMessage($destination, $e->getMessage()),
-                );
-
-                $errors++;
-
-                continue;
-            }
-
-            try {
-                $preview = $previewer->preview($mapping, $context->projectRoot, $entry);
-            } catch (RuntimeException $e) {
-                $out->writeStderr(
-                    Message::COMMAND_FILE_ERROR->getMessage($destination, $e->getMessage()),
-                );
-
-                $errors++;
-
-                continue;
-            }
-
-            if ($this->renderPreview($preview, $out, $decorated)) {
-                $changes++;
-            }
+            match ($outcome) {
+                EntryOutcome::Changed => $changes++,
+                EntryOutcome::Failed => $errors++,
+                EntryOutcome::Skipped, EntryOutcome::Unchanged => null,
+            };
         }
 
         if ($errors > 0) {
@@ -187,6 +149,74 @@ final class DiffService
         }
 
         return $exitCode && $changes > 0 ? ExitCode::Error->value : ExitCode::Ok->value;
+    }
+
+    /**
+     * Renders what applying the provider would change in one tracked file, or reports why it cannot.
+     *
+     * @param string $destination Destination path as recorded in `scaffold-lock.json`.
+     * @param LockEntry $entry Lock entry of the destination.
+     * @param ProjectContext $context Project the entry belongs to.
+     * @param ExpectedState $expected Expected mappings of the allowed and installed providers.
+     * @param OutputWriter $out Output sink.
+     * @param bool $named Whether the file was named on the command line; only then an ejected file is reported.
+     * @param bool $decorated Whether to wrap the diff lines in ANSI color escape codes.
+     *
+     * @return EntryOutcome `Changed` or `Unchanged` for a rendered diff, `Skipped` for an ejected file or an orphan,
+     * or `Failed` when the entry is unsafe, its provider is not allowed or failed to load, or a file cannot be read.
+     */
+    private function diffEntry(
+        string $destination,
+        array $entry,
+        ProjectContext $context,
+        ExpectedState $expected,
+        OutputWriter $out,
+        bool $named,
+        bool $decorated,
+    ): EntryOutcome {
+        if (($entry['ejected'] ?? false) === true) {
+            if ($named) {
+                $out->writeStdout(
+                    Message::DIFF_EJECTED->getMessage($destination),
+                );
+            }
+
+            return EntryOutcome::Skipped;
+        }
+
+        $validator = new PathValidator();
+
+        try {
+            $validator->validateDestination($destination, $context->projectRoot);
+
+            $mapping = $expected->mapping($destination);
+
+            if ($mapping === null) {
+                return $this->reportUnmapped($destination, $entry['provider'], $context, $expected, $out)
+                    ? EntryOutcome::Failed
+                    : EntryOutcome::Skipped;
+            }
+
+            $validator->validateSource($mapping->source, $mapping->providerPath);
+        } catch (RuntimeException $e) {
+            $out->writeStderr(
+                Message::COMMAND_UNSAFE_ENTRY->getMessage($destination, $e->getMessage()),
+            );
+
+            return EntryOutcome::Failed;
+        }
+
+        try {
+            $preview = (new ApplyPreviewer())->preview($mapping, $context->projectRoot, $entry);
+        } catch (RuntimeException $e) {
+            $out->writeStderr(
+                Message::COMMAND_FILE_ERROR->getMessage($destination, $e->getMessage()),
+            );
+
+            return EntryOutcome::Failed;
+        }
+
+        return $this->renderPreview($preview, $out, $decorated) ? EntryOutcome::Changed : EntryOutcome::Unchanged;
     }
 
     /**

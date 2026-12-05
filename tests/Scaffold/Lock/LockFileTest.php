@@ -259,6 +259,19 @@ final class LockFileTest
         );
     }
 
+    public function writeKeepsExtraTopLevelKeysAndNonArrayMapsAsGiven(): void
+    {
+        $lock = new LockFile($this->tempDir);
+
+        $lock->write(['providers' => 'not-a-map', 'files' => [], 'version' => 2]);
+
+        FileAssert::contentSame(
+            $lock->getPath(),
+            "{\n    \"providers\": \"not-a-map\",\n    \"files\": {},\n    \"version\": 2\n}\n",
+            'Extra key must follow the maps and a value that is not an array must be written unchanged.',
+        );
+    }
+
     public function writePreservesUnknownEntryKeysOfRewrittenEntries(): void
     {
         $lock = new LockFile($this->tempDir);

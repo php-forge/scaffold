@@ -38,6 +38,33 @@ final class ScaffoldRunnerTest
 {
     use TempDirectoryTrait;
 
+    public function adoptedReplaceFileWithChangedStubIsSkippedAsConflict(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['a.txt' => "provider\n"])
+            ->file('a.txt', "mine\n")
+            ->track('a.txt', 'p/a', 'replace', ['adopted' => true])
+            ->stub('p/a', 'a.txt', "provider v2\n");
+
+        $summary = $this->runner(['p/a'], new BufferedOutputWriter())
+            ->run(
+                new ProjectConfig(['p/a']),
+                ['p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a")],
+                $this->tempDir,
+            );
+
+        FileAssert::contentSame(
+            "{$this->tempDir}/a.txt",
+            "mine\n",
+            'Adopted file must stay.',
+        );
+        Assert::same(
+            self::counters($summary),
+            ['written' => 0, 'unchanged' => 0, 'warnings' => 1, 'errors' => 0, 'conflict' => 1, 'outdated' => 0],
+            'Skip must count one warning and one conflict when the recorded stub changed.',
+        );
+    }
+
     public function adoptedReplaceFileWithoutStubHashIsSkippedWithoutConflict(): void
     {
         (new InspectionProject($this->tempDir))

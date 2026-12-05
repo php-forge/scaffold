@@ -10,7 +10,7 @@ use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
 use PHPForge\Scaffold\Filesystem;
 use PHPForge\Scaffold\Manifest\{FileMapping, FileMode};
 use PHPForge\Scaffold\Merge\MergeStrategyKind;
-use PHPForge\Scaffold\Scaffold\ExpectedState;
+use PHPForge\Scaffold\Scaffold\{ExpectedState, FileApplier};
 use PHPForge\Scaffold\Scaffold\Lock\{Hasher, LockFile};
 use PHPForge\Scaffold\Scaffold\Modes\{AppendMode, ApplyOutcome, PrependMode, ReplaceMode};
 use PHPForge\Scaffold\Scaffold\PathResolver;
@@ -18,8 +18,11 @@ use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 use Throwable;
 
+use function array_filter;
 use function file_exists;
 use function is_file;
+
+use const ARRAY_FILTER_USE_BOTH;
 
 /**
  * Rewrites tracked files from their provider stubs; without `force` it merges `append` and `prepend` files and skips
@@ -63,166 +66,49 @@ final class ReapplyService
 
         $data = $lock->read();
 
-        $expected = ExpectedState::build($context, $data['providers']);
-
-        $validator = new PathValidator();
-        $summary = new ReapplySummary();
-
-        $updatedFiles = $data['files'];
-
-        $anyUpdated = false;
-        $anyMatched = false;
-
-        foreach ($data['files'] as $destination => $entry) {
+        $matching = array_filter(
+            $data['files'],
             // PHP turns integer-like destinations ("123") into integer array keys.
-            $destination = (string) $destination;
+            static fn(array $entry, int|string $destination): bool => ($file === '' || (string) $destination === $file)
+                && ($provider === '' || $entry['provider'] === $provider),
+            ARRAY_FILTER_USE_BOTH,
+        );
 
-            if ($file !== '' && $destination !== $file) {
-                continue;
-            }
-
-            if ($provider !== '' && $entry['provider'] !== $provider) {
-                continue;
-            }
-
-            $anyMatched = true;
-
-            if (!$context->config->isAllowed($entry['provider'])) {
-                $out->writeStderr(
-                    Message::COMMAND_PROVIDER_NOT_ALLOWED->getMessage($destination, $entry['provider']),
-                );
-
-                $summary->errors++;
-
-                continue;
-            }
-
-            $resolved = $context->providerRoot($entry['provider'], $data['providers'][$entry['provider']] ?? null);
-
-            $providerRoot = $resolved['root'];
-
-            if ($resolved['warning'] !== null) {
-                $out->writeStderr($resolved['warning']);
-            }
-
-            try {
-                $validator->validateDestination($destination, $projectRoot);
-            } catch (RuntimeException $e) {
-                $out->writeStderr(
-                    Message::REAPPLY_UNSAFE_ENTRY->getMessage($destination, $e->getMessage()),
-                );
-
-                $summary->errors++;
-
-                continue;
-            }
-
-            if (!$force && ($entry['ejected'] ?? false) === true) {
-                $out->writeStderr(
-                    Message::REAPPLY_EJECTED->getMessage($destination),
-                );
-                $summary->skip('ejected');
-
-                continue;
-            }
-
-            if ($expected->mapping($destination) === null && !$expected->hasFailed($entry['provider'])) {
-                $out->writeStderr(
-                    Message::REAPPLY_ORPHANED->getMessage($destination),
-                );
-                $summary->skip('orphaned');
-
-                continue;
-            }
-
-            try {
-                // The source is validated after the orphan check: the root of an uninstalled provider does not exist.
-                $validator->validateSource($entry['source'], $providerRoot);
-            } catch (RuntimeException $e) {
-                $out->writeStderr(
-                    Message::REAPPLY_UNSAFE_ENTRY->getMessage($destination, $e->getMessage()),
-                );
-
-                $summary->errors++;
-
-                continue;
-            }
-
-            $merge = !$force
-                && ($entry['mode'] === FileMode::Append->value || $entry['mode'] === FileMode::Prepend->value);
-            $destPath = PathResolver::destination($projectRoot, $destination);
-            $stubPath = PathResolver::source($providerRoot, $entry['source']);
-
-            if (!$force && $entry['mode'] === FileMode::Preserve->value && is_file($destPath)) {
-                $out->writeStderr(
-                    Message::REAPPLY_PRESERVE->getMessage($destination),
-                );
-                $summary->skip('preserve');
-
-                continue;
-            }
-
-            if (!is_file($stubPath)) {
-                $out->writeStderr(
-                    Message::REAPPLY_STUB_NOT_FOUND->getMessage($stubPath),
-                );
-
-                $summary->errors++;
-
-                continue;
-            }
-
-            try {
-                $mapping = self::mapping($destination, $entry, $providerRoot, $merge, $out);
-
-                if (!$merge && !$force && self::isUserModified($destPath, $entry)) {
-                    $out->writeStderr(
-                        Message::REAPPLY_USER_MODIFIED->getMessage($destination),
-                    );
-                    $summary->skip('user-modified');
-
-                    continue;
-                }
-
-                if ($dryRun) {
-                    $preview = $merge
-                        ? (new ApplyPreviewer())->preview($mapping, $projectRoot, $entry)
-                        : self::stubPreview($mapping, $destPath, $stubPath);
-
-                    if ((new DiffService())->renderPreview($preview, $out)) {
-                        $summary->written++;
-                    } else {
-                        $summary->unchanged++;
-                    }
-
-                    continue;
-                }
-
-                $updated = $merge
-                    ? $this->merge($mapping, $entry, $projectRoot, $stubPath, $summary, $out)
-                    : $this->write($mapping, $entry, $projectRoot, $destPath, $summary, $out);
-            } catch (Throwable $e) {
-                $out->writeStderr(
-                    Message::REAPPLY_FAILED->getMessage($destination, $e->getMessage()),
-                );
-
-                $summary->errors++;
-
-                continue;
-            }
-
-            if ($updated !== $entry) {
-                $updatedFiles[$destination] = $updated;
-                $anyUpdated = true;
-            }
-        }
-
-        if (($file !== '' || $provider !== '') && !$anyMatched) {
+        if ($matching === [] && ($file !== '' || $provider !== '')) {
             $out->writeStderr(
                 Message::REAPPLY_NO_MATCH->getMessage(),
             );
 
             return ExitCode::Error->value;
+        }
+
+        $expected = ExpectedState::build($context, $data['providers']);
+
+        $applier = new FileApplier($context->config, new PathValidator(), $out);
+        $summary = new ReapplySummary();
+
+        $updatedFiles = $data['files'];
+
+        $anyUpdated = false;
+
+        foreach ($matching as $destination => $entry) {
+            $updated = $this->reapplyEntry(
+                (string) $destination,
+                $entry,
+                $context,
+                $data['providers'][$entry['provider']] ?? null,
+                $expected,
+                $applier,
+                $summary,
+                $out,
+                $force,
+                $dryRun,
+            );
+
+            if ($updated !== $entry) {
+                $updatedFiles[$destination] = $updated;
+                $anyUpdated = true;
+            }
         }
 
         // A dry run never reaches the update of an entry, so an updated entry implies a real run.
@@ -378,6 +264,164 @@ final class ReapplyService
     }
 
     /**
+     * Reapplies one tracked file, or with `$dryRun` prints what reapplying it would change, and reports why a file
+     * is skipped.
+     *
+     * @param string $destination Destination path as recorded in `scaffold-lock.json`.
+     * @param LockEntry $entry Lock entry of the destination.
+     * @param ProjectContext $context Project the entry belongs to.
+     * @param mixed $providerLock Lock data recorded for the provider of the entry, or `null` when there is none.
+     * @param ExpectedState $expected Expected mappings, used to detect orphans and providers that failed to load.
+     * @param FileApplier $applier Applier that validates a mapping and reports the mode warning on stderr.
+     * @param ReapplySummary $summary Run counters, updated in place.
+     * @param OutputWriter $out Output sink.
+     * @param bool $force Whether to overwrite the file with its stub whatever its state.
+     * @param bool $dryRun Whether to print the change instead of writing it.
+     *
+     * @return LockEntry Entry to record; `$entry` itself when the file is skipped, fails, is only previewed or is
+     * already up to date with an unchanged stub.
+     */
+    private function reapplyEntry(
+        string $destination,
+        array $entry,
+        ProjectContext $context,
+        mixed $providerLock,
+        ExpectedState $expected,
+        FileApplier $applier,
+        ReapplySummary $summary,
+        OutputWriter $out,
+        bool $force,
+        bool $dryRun,
+    ): array {
+        $projectRoot = $context->projectRoot;
+        $validator = new PathValidator();
+
+        if (!$context->config->isAllowed($entry['provider'])) {
+            $out->writeStderr(
+                Message::COMMAND_PROVIDER_NOT_ALLOWED->getMessage($destination, $entry['provider']),
+            );
+
+            $summary->errors++;
+
+            return $entry;
+        }
+
+        $resolved = $context->providerRoot($entry['provider'], $providerLock);
+
+        $providerRoot = $resolved['root'];
+
+        if ($resolved['warning'] !== null) {
+            $out->writeStderr($resolved['warning']);
+        }
+
+        try {
+            $validator->validateDestination($destination, $projectRoot);
+        } catch (RuntimeException $e) {
+            $out->writeStderr(
+                Message::REAPPLY_UNSAFE_ENTRY->getMessage($destination, $e->getMessage()),
+            );
+
+            $summary->errors++;
+
+            return $entry;
+        }
+
+        if (!$force && ($entry['ejected'] ?? false) === true) {
+            $out->writeStderr(
+                Message::REAPPLY_EJECTED->getMessage($destination),
+            );
+            $summary->skip('ejected');
+
+            return $entry;
+        }
+
+        if ($expected->mapping($destination) === null && !$expected->hasFailed($entry['provider'])) {
+            $out->writeStderr(
+                Message::REAPPLY_ORPHANED->getMessage($destination),
+            );
+            $summary->skip('orphaned');
+
+            return $entry;
+        }
+
+        try {
+            // The source is validated after the orphan check: the root of an uninstalled provider does not exist.
+            $validator->validateSource($entry['source'], $providerRoot);
+        } catch (RuntimeException $e) {
+            $out->writeStderr(
+                Message::REAPPLY_UNSAFE_ENTRY->getMessage($destination, $e->getMessage()),
+            );
+
+            $summary->errors++;
+
+            return $entry;
+        }
+
+        $merge = !$force
+            && ($entry['mode'] === FileMode::Append->value || $entry['mode'] === FileMode::Prepend->value);
+        $destPath = PathResolver::destination($projectRoot, $destination);
+        $stubPath = PathResolver::source($providerRoot, $entry['source']);
+
+        if (!$force && $entry['mode'] === FileMode::Preserve->value && is_file($destPath)) {
+            $out->writeStderr(
+                Message::REAPPLY_PRESERVE->getMessage($destination),
+            );
+            $summary->skip('preserve');
+
+            return $entry;
+        }
+
+        if (!is_file($stubPath)) {
+            $out->writeStderr(
+                Message::REAPPLY_STUB_NOT_FOUND->getMessage($stubPath),
+            );
+
+            $summary->errors++;
+
+            return $entry;
+        }
+
+        try {
+            $mapping = self::mapping($destination, $entry, $providerRoot, $merge, $out);
+
+            if (!$merge && !$force && self::isUserModified($destPath, $entry)) {
+                $out->writeStderr(
+                    Message::REAPPLY_USER_MODIFIED->getMessage($destination),
+                );
+                $summary->skip('user-modified');
+
+                return $entry;
+            }
+
+            if ($dryRun) {
+                $preview = $merge
+                    ? (new ApplyPreviewer())->preview($mapping, $projectRoot, $entry)
+                    : self::stubPreview($mapping, $destPath, $stubPath);
+
+                if ((new DiffService())->renderPreview($preview, $out)) {
+                    $summary->written++;
+                } else {
+                    $summary->unchanged++;
+                }
+
+                return $entry;
+            }
+
+            return $merge
+                ? $this->merge($mapping, $entry, $projectRoot, $stubPath, $summary, $out)
+                : $this->write($applier, $mapping, $entry, $projectRoot, $destPath, $summary, $out);
+        } catch (Throwable $e) {
+            $out->writeStderr(
+                Message::REAPPLY_FAILED->getMessage($destination, $e->getMessage()),
+            );
+
+            $summary->errors++;
+
+            return $entry;
+        }
+    }
+
+    /**
      * Returns the preview of a stub write that a dry run skips.
      *
      * @param FileMapping $mapping Mapping of the entry.
@@ -405,6 +449,7 @@ final class ReapplyService
     /**
      * Overwrites the destination with its stub through the `replace` mode and reports the write.
      *
+     * @param FileApplier $applier Applier that validates the mapping and reports the mode warning on stderr.
      * @param FileMapping $mapping Mapping of the entry.
      * @param LockEntry $entry Lock entry of the destination.
      * @param string $projectRoot Absolute path to the project root.
@@ -417,6 +462,7 @@ final class ReapplyService
      * @return LockEntry Entry to record.
      */
     private function write(
+        FileApplier $applier,
         FileMapping $mapping,
         array $entry,
         string $projectRoot,
@@ -425,17 +471,12 @@ final class ReapplyService
         OutputWriter $out,
     ): array {
         // The destination is pristine or forced: passing its current hash lets the stub overwrite it without warning.
-        $result = (new ReplaceMode())->apply(
+        $result = $applier->apply(
             $mapping,
             $projectRoot,
+            new ReplaceMode(),
             file_exists($destPath) ? Hasher::hash($destPath) : null,
         );
-
-        if ($result->warning !== null) {
-            $out->writeStderr(
-                Message::SCAFFOLD_PREFIXED->getMessage($result->warning),
-            );
-        }
 
         $summary->written++;
 

@@ -230,6 +230,40 @@ final class DiffServiceTest
         );
     }
 
+    public function ejectedFileIsReportedWhenNamedAndSkippedWhenDiffingAll(): void
+    {
+        $project = $this->project()
+            ->provider('p/a', ['a.txt' => "a\n", 'b.txt' => "b\n"])
+            ->file('a.txt', "mine\n")
+            ->track('a.txt', 'p/a', extra: ['ejected' => true])
+            ->file('b.txt', "b\n")
+            ->track('b.txt', 'p/a')
+            ->stub('p/a', 'b.txt', "b2\n");
+
+        $named = new BufferedOutputWriter();
+
+        (new DiffService())
+            ->run($project->context(), $named, 'a.txt');
+
+        Assert::same(
+            $named->stdoutBuffer,
+            ConsoleMessage::DIFF_EJECTED->getMessage('a.txt') . PHP_EOL,
+            'A named ejected file must be reported.',
+        );
+
+        $all = new BufferedOutputWriter();
+
+        (new DiffService())
+            ->run($project->context(), $all);
+
+        Assert::same(
+            $all->stdoutBuffer,
+            ConsoleMessage::DIFF_PREVIEW_HEADER->getMessage('b.txt', 'replace', 'p/a', '') . PHP_EOL
+            . "--- a/b.txt\n+++ b/b.txt\n@@ -1 +1 @@\n-b\n+b2" . PHP_EOL,
+            'The file after the ejected one must still be diffed.',
+        );
+    }
+
     public function ejectedFileIsReportedWithoutDiff(): void
     {
         $project = $this->project()
