@@ -8,7 +8,7 @@ use PHPForge\Scaffold\Config\{ProjectConfig, ProviderPackage};
 use PHPForge\Scaffold\Console\{Message as ConsoleMessage, OutputWriter};
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Exception\ScaffoldException;
-use PHPForge\Scaffold\Manifest\{FileMapping, FileMode, ManifestLoader};
+use PHPForge\Scaffold\Manifest\{FileMapping, FileMode, ManifestLoader, ProviderManifest};
 use PHPForge\Scaffold\Scaffold\Lock\{Hasher, LockFile};
 use PHPForge\Scaffold\Scaffold\Modes\{
     AppendMode,
@@ -21,6 +21,10 @@ use PHPForge\Scaffold\Scaffold\Modes\{
 };
 use Throwable;
 
+use function array_filter;
+use function array_keys;
+use function array_map;
+use function array_shift;
 use function count;
 use function file_exists;
 use function is_array;
@@ -95,7 +99,9 @@ final readonly class ScaffoldRunner
         $merged = [];
         $providerEntries = [];
 
-        foreach ($config->allowedPackages as $name) {
+        $manifests = $this->loadManifests($config, $providers);
+
+        foreach ($this->applyOrder($config, $manifests) as $name) {
             $provider = $providers[$name] ?? null;
 
             if ($provider === null) {
@@ -119,9 +125,9 @@ final readonly class ScaffoldRunner
             }
 
             try {
-                $mappings = $provider->extra === null
-                    ? $this->loader->loadFromPath($name, $provider->installPath)
-                    : $this->loader->loadFromExtra($provider->extra, $name, $provider->installPath);
+                // A manifest that failed to load is loaded again here, so its failure is reported in its turn.
+                $mappings = ($manifests[$name] ?? $this->loadManifest($name, $provider, $provider->installPath))
+                    ->mappings;
             } catch (Throwable $e) {
                 $message = Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($name, $e->getMessage());
 
@@ -303,6 +309,57 @@ final readonly class ScaffoldRunner
     }
 
     /**
+     * Returns the order in which the allowed providers are applied: `allowed-packages` order, with each provider moved
+     * after the providers its manifest `extends`.
+     *
+     * @param ProjectConfig $config Consumer settings that list the allowed providers in order.
+     * @param array<string, ProviderManifest|null> $manifests Manifests keyed by provider name; `null` for one that
+     * failed to load.
+     *
+     * @throws ScaffoldException when a provider extends one that is not allowed and installed, or closes a cycle; the
+     * message is written to stderr first.
+     *
+     * @return list<string> Every allowed provider; the ones without a manifest keep their position, and the allowed
+     * order is kept as it is when a manifest failed to load, because the run aborts at that provider.
+     */
+    private function applyOrder(ProjectConfig $config, array $manifests): array
+    {
+        $loaded = array_filter($manifests);
+
+        if (count($loaded) !== count($manifests)) {
+            return $config->allowedPackages;
+        }
+
+        $resolved = ProviderOrder::resolve(
+            array_keys($loaded),
+            array_map(static fn(ProviderManifest $manifest): array => $manifest->extends, $loaded),
+        );
+
+        foreach ($resolved['rejected'] as $name => $reason) {
+            $message = Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($name, $reason);
+
+            $this->out->writeStderr(
+                $message,
+            );
+
+            $this->summary->errors++;
+
+            // Applying without the layer order could write the wrong owner of a shared destination: abort first.
+            throw new ScaffoldException($message);
+        }
+
+        $order = [];
+        $queue = $resolved['order'];
+
+        foreach ($config->allowedPackages as $name) {
+            // The providers with a manifest take, in resolved order, the positions they hold in the allowed list.
+            $order[] = isset($loaded[$name]) ? array_shift($queue) ?? $name : $name;
+        }
+
+        return $order;
+    }
+
+    /**
      * Returns the lock entry to record for an applied mapping, with a fresh `stub-hash`.
      *
      * @param FileMapping $mapping Applied file mapping.
@@ -364,6 +421,56 @@ final readonly class ScaffoldRunner
         if ($result->warning !== null) {
             $this->summary->warnings++;
         }
+    }
+
+    /**
+     * Loads the manifest of one provider from its `extra` section when Composer supplied it, or from its
+     * `composer.json` otherwise.
+     *
+     * @param string $name Composer package name of the provider.
+     * @param ProviderPackage $provider Installed provider package.
+     * @param string $installPath Absolute install path of the provider.
+     *
+     * @throws Throwable when the manifest cannot be loaded.
+     *
+     * @return ProviderManifest Loaded manifest.
+     */
+    private function loadManifest(string $name, ProviderPackage $provider, string $installPath): ProviderManifest
+    {
+        return $provider->extra === null
+            ? $this->loader->manifestFromPath($name, $installPath)
+            : $this->loader->manifestFromExtra($provider->extra, $name, $installPath);
+    }
+
+    /**
+     * Loads the manifests of the allowed and installed providers; a manifest that fails is recorded as `null` and the
+     * run reports the failure when it reaches that provider.
+     *
+     * @param ProjectConfig $config Consumer settings that list the allowed providers in order.
+     * @param array<string, ProviderPackage> $providers Installed packages keyed by package name.
+     *
+     * @return array<string, ProviderManifest|null> Manifests keyed by provider name, in `allowed-packages` order.
+     */
+    private function loadManifests(ProjectConfig $config, array $providers): array
+    {
+        $manifests = [];
+
+        foreach ($config->allowedPackages as $name) {
+            $provider = $providers[$name] ?? null;
+
+            if ($provider === null || $provider->installPath === null) {
+                continue;
+            }
+
+            try {
+                $manifests[$name] = $this->loadManifest($name, $provider, $provider->installPath);
+            } catch (Throwable) {
+                // Reported by the run in the turn of this provider.
+                $manifests[$name] = null;
+            }
+        }
+
+        return $manifests;
     }
 
     /**

@@ -21,7 +21,8 @@ use function sort;
 use function str_replace;
 
 /**
- * Validates a provider manifest and normalises it into typed `copy`, `exclude`, `modes` and `merge` entries.
+ * Validates a provider manifest and normalises it into typed `copy`, `exclude`, `modes`, `merge` and `extends`
+ * entries.
  *
  * @phpstan-type CopyEntry array{from: string, to: string}
  * @phpstan-type ValidatedManifest array{
@@ -29,6 +30,7 @@ use function str_replace;
  *   exclude: list<string>,
  *   modes: array<array-key, FileMode>,
  *   merge: array<array-key, MergeStrategyKind>,
+ *   extends: list<non-empty-string>,
  * }
  */
 final class ManifestSchema
@@ -40,7 +42,7 @@ final class ManifestSchema
     /**
      * Keys of a manifest body.
      */
-    private const array MANIFEST_KEYS = ['copy', 'exclude', 'merge', 'modes'];
+    private const array MANIFEST_KEYS = ['copy', 'exclude', 'extends', 'merge', 'modes'];
 
     /**
      * Validates a raw decoded manifest array and returns the typed structure.
@@ -56,9 +58,11 @@ final class ManifestSchema
      *   exclude: list<string>,
      *   modes: array<array-key, FileMode>,
      *   merge: array<array-key, MergeStrategyKind>,
+     *   extends: list<non-empty-string>,
      * }
      * Typed manifest with `copy[]` entries normalised to `{from, to}` form, `modes` values resolved to
-     * {@see FileMode} cases and `merge` values resolved to {@see MergeStrategyKind} cases.
+     * {@see FileMode} cases, `merge` values resolved to {@see MergeStrategyKind} cases and `extends` as the provider
+     * names this provider layers on, without duplicates.
      */
     public function validate(array $raw, bool $inline = false): array
     {
@@ -69,6 +73,7 @@ final class ManifestSchema
             'exclude' => $this->validateExclude($raw),
             'modes' => $this->validateEnumMap($raw, 'modes', FileMode::class, 'mode', false),
             'merge' => $this->validateEnumMap($raw, 'merge', MergeStrategyKind::class, 'strategy', true),
+            'extends' => $this->validateExtends($raw),
         ];
     }
 
@@ -264,6 +269,46 @@ final class ManifestSchema
         }
 
         return $patterns;
+    }
+
+    /**
+     * Validates the optional `extends` key: the provider package names this provider layers on.
+     *
+     * @param array<mixed> $raw Raw manifest array.
+     *
+     * @throws RuntimeException when `extends` is not a list or holds an entry that is not a non-empty string.
+     *
+     * @return list<non-empty-string> Provider names in declaration order, without duplicates.
+     */
+    private function validateExtends(array $raw): array
+    {
+        if (!array_key_exists('extends', $raw)) {
+            return [];
+        }
+
+        $extends = $raw['extends'];
+
+        if (!is_array($extends) || !array_is_list($extends)) {
+            throw new RuntimeException(
+                Message::MANIFEST_EXTENDS_NOT_LIST->getMessage(),
+            );
+        }
+
+        $names = [];
+
+        foreach ($extends as $name) {
+            if (!is_string($name) || $name === '') {
+                throw new RuntimeException(
+                    Message::MANIFEST_ENTRY_EMPTY->getMessage('extends'),
+                );
+            }
+
+            if (!in_array($name, $names, true)) {
+                $names[] = $name;
+            }
+        }
+
+        return $names;
     }
 
     /**

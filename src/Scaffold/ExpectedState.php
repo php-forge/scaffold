@@ -8,9 +8,11 @@ use LogicException;
 use PHPForge\Scaffold\Config\ProjectContext;
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
-use PHPForge\Scaffold\Manifest\{FileMapping, ManifestExpander, ManifestLoader, ManifestSchema};
+use PHPForge\Scaffold\Manifest\{FileMapping, ManifestExpander, ManifestLoader, ManifestSchema, ProviderManifest};
 use Throwable;
 
+use function array_keys;
+use function array_map;
 use function array_slice;
 use function count;
 use function in_array;
@@ -67,8 +69,8 @@ final readonly class ExpectedState
     ): self {
         $resolved = $context->providers($lockProviders);
 
-        $merged = [];
-        $failed = [];
+        $manifests = [];
+        $reasons = [];
         $warnings = [];
 
         foreach ($resolved['providers'] as $name => $provider) {
@@ -77,20 +79,41 @@ final readonly class ExpectedState
             }
 
             try {
-                $mappings = $loader->loadFromPath(
+                $manifests[$name] = $loader->manifestFromPath(
                     $name,
                     $provider->installPath ?? throw new LogicException(
                         Message::PROVIDER_INSTALL_PATH_MISSING->getMessage($name),
                     ),
                 );
             } catch (Throwable $e) {
-                $failed[] = $name;
+                $reasons[$name] = $e->getMessage();
                 $warnings[] = Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($name, $e->getMessage());
-
-                continue;
             }
+        }
 
-            MappingMerger::merge($merged, $mappings);
+        $order = ProviderOrder::resolve(
+            array_keys($manifests),
+            array_map(static fn(ProviderManifest $manifest): array => $manifest->extends, $manifests),
+        );
+
+        // A provider whose `extends` cannot be honored contributes nothing, like one whose manifest failed to load.
+        foreach ($order['rejected'] as $name => $reason) {
+            $reasons[$name] = $reason;
+            $warnings[] = Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($name, $reason);
+        }
+
+        $merged = [];
+
+        foreach ($order['order'] as $name) {
+            MappingMerger::merge($merged, ($manifests[$name] ?? new ProviderManifest([]))->mappings);
+        }
+
+        $failed = [];
+
+        foreach ($resolved['providers'] as $name => $_) {
+            if (isset($reasons[$name])) {
+                $failed[] = $name;
+            }
         }
 
         return new self($merged, $failed, $warnings);

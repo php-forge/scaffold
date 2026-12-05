@@ -44,19 +44,7 @@ final readonly class ManifestLoader
      */
     public function loadFromExtra(array $extra, string $packageName, string $packagePath): array
     {
-        $scaffold = $extra['scaffold'] ?? null;
-
-        if (!is_array($scaffold)) {
-            return [];
-        }
-
-        // The inline block may carry consumer-side keys ('manifest', 'allowed-packages', 'auto'); an external manifest
-        // body may not.
-        $validated = isset($scaffold['manifest'])
-            ? $this->schema->validate($this->readExternal($scaffold['manifest'], $packageName, $packagePath))
-            : $this->schema->validate($scaffold, true);
-
-        return $this->expander->expand($validated, $packagePath, $packageName);
+        return $this->manifestFromExtra($extra, $packageName, $packagePath)->mappings;
     }
 
     /**
@@ -74,6 +62,58 @@ final readonly class ManifestLoader
      */
     public function loadFromPath(string $packageName, string $packagePath): array
     {
+        return $this->manifestFromPath($packageName, $packagePath)->mappings;
+    }
+
+    /**
+     * Loads the provider manifest from the `extra` section of a provider package: its file mappings and the
+     * providers it layers on, without Composer's package classes.
+     *
+     * @param array<mixed> $extra `extra` section of the provider package.
+     * @param string $packageName Composer package name of the provider.
+     * @param string $packagePath Absolute path to the provider root.
+     *
+     * @throws RuntimeException when the manifest file is missing or unreadable, the manifest is invalid, or a `copy[]`
+     * path does not exist.
+     * @throws \JsonException when the external manifest file is not valid JSON.
+     *
+     * @return ProviderManifest Loaded manifest; without mappings when `$extra` declares no `scaffold` object.
+     */
+    public function manifestFromExtra(array $extra, string $packageName, string $packagePath): ProviderManifest
+    {
+        $scaffold = $extra['scaffold'] ?? null;
+
+        if (!is_array($scaffold)) {
+            return new ProviderManifest([]);
+        }
+
+        // The inline block may carry consumer-side keys ('manifest', 'allowed-packages', 'auto'); an external manifest
+        // body may not.
+        $validated = isset($scaffold['manifest'])
+            ? $this->schema->validate($this->readExternal($scaffold['manifest'], $packageName, $packagePath))
+            : $this->schema->validate($scaffold, true);
+
+        return new ProviderManifest(
+            $this->expander->expand($validated, $packagePath, $packageName),
+            $validated['extends'],
+        );
+    }
+
+    /**
+     * Loads the provider manifest from the `composer.json` at the provider root, exactly like
+     * {@see self::manifestFromExtra()}.
+     *
+     * @param string $packageName Composer package name of the provider.
+     * @param string $packagePath Absolute path to the provider root.
+     *
+     * @throws RuntimeException when the provider `composer.json` or the manifest file is missing, unreadable or
+     * invalid, or a `copy[]` path does not exist.
+     * @throws \JsonException when the provider `composer.json` or the external manifest file is not valid JSON.
+     *
+     * @return ProviderManifest Loaded manifest; without mappings when the package declares no `extra.scaffold` object.
+     */
+    public function manifestFromPath(string $packageName, string $packagePath): ProviderManifest
+    {
         $composerJson = $this->decodeFile(
             $packagePath . '/composer.json',
             $packageName,
@@ -82,7 +122,7 @@ final readonly class ManifestLoader
 
         $extra = $composerJson['extra'] ?? [];
 
-        return $this->loadFromExtra(is_array($extra) ? $extra : [], $packageName, $packagePath);
+        return $this->manifestFromExtra(is_array($extra) ? $extra : [], $packageName, $packagePath);
     }
 
     /**

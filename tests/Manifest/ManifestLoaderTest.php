@@ -6,7 +6,14 @@ namespace PHPForge\Scaffold\Tests\Manifest;
 
 use Exception;
 use PHPForge\Scaffold\Exception\Message;
-use PHPForge\Scaffold\Manifest\{FileMapping, FileMode, ManifestExpander, ManifestLoader, ManifestSchema};
+use PHPForge\Scaffold\Manifest\{
+    FileMapping,
+    FileMode,
+    ManifestExpander,
+    ManifestLoader,
+    ManifestSchema,
+    ProviderManifest,
+};
 use PHPForge\Scaffold\Tests\Provider\ManifestLoaderProvider;
 use PHPForge\Scaffold\Tests\Support\PhpMessageHelper;
 use PHPForge\Scaffold\Tests\Support\TempDirectoryTrait;
@@ -28,6 +35,7 @@ use function file_put_contents;
  */
 #[Test]
 #[Covers(ManifestLoader::class)]
+#[Covers(ProviderManifest::class)]
 final class ManifestLoaderTest
 {
     use TempDirectoryTrait;
@@ -131,6 +139,42 @@ final class ManifestLoaderTest
     }
 
     /**
+     * Ensures the loaded manifest carries the providers it extends next to its mappings.
+     */
+    public function manifestCarriesTheExtendedProvidersNextToItsMappings(): void
+    {
+        $this->seed('src/Foo.php');
+
+        $manifest = $this->loader()->manifestFromExtra(
+            ['scaffold' => ['copy' => ['src'], 'extends' => ['p/base']]],
+            'pkg/example',
+            $this->tempDir,
+        );
+
+        Assert::equals(
+            [$manifest->mappings, $manifest->extends],
+            [[$this->mapping('src/Foo.php', 'src/Foo.php', FileMode::Replace, 'pkg/example')], ['p/base']],
+            'Mappings and extended providers must both be returned.',
+        );
+    }
+
+    /**
+     * Ensures a provider `composer.json` without a `scaffold` object yields a manifest that ships and extends nothing.
+     */
+    public function manifestWithoutAScaffoldObjectShipsAndExtendsNothing(): void
+    {
+        $this->seed('composer.json', '{}');
+
+        $manifest = $this->loader()->manifestFromPath('p/a', $this->tempDir);
+
+        Assert::same(
+            [$manifest->mappings, $manifest->extends],
+            [[], []],
+            'Manifest must be empty.',
+        );
+    }
+
+    /**
      * Ensures an empty, non-string, absolute or traversing manifest reference is rejected.
      */
     #[DataProvider(ManifestLoaderProvider::class . '::invalidReferences')]
@@ -154,7 +198,7 @@ final class ManifestLoaderTest
         $this->seed('scaffold.json', '{"copy": ["src"], "allowed-packages": ["a/b"]}');
 
         Expect::exception(RuntimeException::class)
-            ->withMessage(Message::MANIFEST_KEY_UNKNOWN->getMessage('allowed-packages', 'copy, exclude, merge, modes'));
+            ->withMessage(Message::MANIFEST_KEY_UNKNOWN->getMessage('allowed-packages', 'copy, exclude, extends, merge, modes'));
 
         $this
             ->loader()

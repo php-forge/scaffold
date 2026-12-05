@@ -109,9 +109,15 @@ final readonly class InspectionProject
      * @param array<string, string> $files Stub contents keyed by destination.
      * @param array<string, string> $modes Manifest `modes` map.
      * @param array<string, string> $merge Manifest `merge` map.
+     * @param list<string> $extends Manifest `extends` list.
      */
-    public function provider(string $name, array $files, array $modes = [], array $merge = []): self
-    {
+    public function provider(
+        string $name,
+        array $files,
+        array $modes = [],
+        array $merge = [],
+        array $extends = [],
+    ): self {
         $copy = [];
 
         foreach ($files as $destination => $content) {
@@ -128,6 +134,10 @@ final readonly class InspectionProject
 
         if ($merge !== []) {
             $scaffold['merge'] = $merge;
+        }
+
+        if ($extends !== []) {
+            $scaffold['extends'] = $extends;
         }
 
         $this->write(

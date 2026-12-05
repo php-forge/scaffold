@@ -6,12 +6,19 @@ namespace PHPForge\Scaffold\Tests\Scaffold;
 
 use PHPForge\Scaffold\Config\{ProjectConfig, ProviderPackage};
 use PHPForge\Scaffold\Console\Message;
+use PHPForge\Scaffold\Exception\{Message as ExceptionMessage, ScaffoldException};
 use PHPForge\Scaffold\Manifest\{ManifestExpander, ManifestLoader, ManifestSchema};
 use PHPForge\Scaffold\Scaffold\{FileApplier, ScaffoldRunner, ScaffoldSummary};
 use PHPForge\Scaffold\Scaffold\Lock\{Hasher, LockFile};
 use PHPForge\Scaffold\Security\PathValidator;
 use PHPForge\Scaffold\Tests\Provider\ScaffoldRunnerProvider;
-use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, FileAssert, InspectionProject, TempDirectoryTrait};
+use PHPForge\Scaffold\Tests\Support\{
+    BufferedOutputWriter,
+    FileAssert,
+    InspectionProject,
+    PhpMessageHelper,
+    TempDirectoryTrait,
+};
 use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Data\DataProvider;
@@ -364,6 +371,91 @@ final class ScaffoldRunnerTest
         );
     }
 
+    /**
+     * Ensures a provider is applied after the provider it extends although the allowed list names it first, and a
+     * provider that is not installed keeps its place.
+     */
+    public function layerListedBeforeItsBaseIsAppliedAfterIt(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/layer', ['a.txt' => "layer\n"], extends: ['p/base'])
+            ->provider('p/base', ['a.txt' => "base\n"]);
+
+        $out = new BufferedOutputWriter();
+
+        $this->runner(['p/layer', 'p/missing', 'p/base'], $out)
+            ->run(
+                new ProjectConfig(['p/layer', 'p/missing', 'p/base']),
+                [
+                    'p/layer' => new ProviderPackage('p/layer', '1.0.0', "{$this->tempDir}/vendor/p/layer"),
+                    'p/base' => new ProviderPackage('p/base', '1.0.0', "{$this->tempDir}/vendor/p/base"),
+                ],
+                $this->tempDir,
+            );
+
+        FileAssert::contentSame(
+            "{$this->tempDir}/a.txt",
+            "layer\n",
+            'The layer must win the shared destination.',
+        );
+        Assert::same(
+            [
+                $project->lock()->read()['files']['a.txt']['provider'] ?? null,
+                $out->stdoutBuffer,
+                $out->stderrBuffer,
+            ],
+            [
+                'p/layer',
+                Message::SCAFFOLD_OVERRIDE->getMessage('a.txt', 'p/layer', 'p/base') . PHP_EOL,
+                Message::SCAFFOLD_PROVIDER_NOT_INSTALLED->getMessage('p/missing') . PHP_EOL,
+            ],
+            'The lock and the override notice must name the layer over its base.',
+        );
+    }
+
+    /**
+     * Ensures the failure of a base manifest is reported, not the layer that extends it.
+     */
+    public function manifestFailureOfABaseIsReportedInsteadOfItsLayer(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->provider('p/layer', ['a.txt' => "layer\n"], extends: ['p/base'])
+            ->provider('p/base', ['a.txt' => "base\n"])
+            ->file('vendor/p/base/composer.json', '{broken');
+
+        $out = new BufferedOutputWriter();
+        $message = null;
+
+        try {
+            $this->runner(['p/layer', 'p/base'], $out)
+                ->run(
+                    new ProjectConfig(['p/layer', 'p/base']),
+                    [
+                        'p/layer' => new ProviderPackage('p/layer', '1.0.0', "{$this->tempDir}/vendor/p/layer"),
+                        'p/base' => new ProviderPackage('p/base', '1.0.0', "{$this->tempDir}/vendor/p/base"),
+                    ],
+                    $this->tempDir,
+                );
+        } catch (ScaffoldException $e) {
+            $message = $e->getMessage();
+        }
+
+        Assert::same(
+            [$message, $out->stderrBuffer],
+            [
+                ExceptionMessage::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
+                    'p/base',
+                    PhpMessageHelper::jsonError('{broken'),
+                ),
+                ExceptionMessage::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
+                    'p/base',
+                    PhpMessageHelper::jsonError('{broken'),
+                ) . PHP_EOL,
+            ],
+            'Only the manifest that failed to load must be reported.',
+        );
+    }
+
     public function metapackageAloneLeavesNoLockFile(): void
     {
         $this->runner(['p/meta'], new BufferedOutputWriter())
@@ -649,6 +741,54 @@ final class ScaffoldRunnerTest
             ],
             [$owner, 'p/b', $conflict, 1],
             'The shared file must follow the outcome and the orphan must keep its entry and be counted.',
+        );
+    }
+
+    /**
+     * Ensures a provider that extends one that is not allowed aborts the run before any file is written.
+     */
+    public function throwScaffoldExceptionWhenAProviderExtendsAnUnavailableOne(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->provider('p/layer', ['a.txt' => "layer\n"], extends: ['p/base'])
+            ->provider('p/base', ['a.txt' => "base\n"]);
+
+        $out = new BufferedOutputWriter();
+        $summary = new ScaffoldSummary();
+
+        $runner = new ScaffoldRunner(
+            new ManifestLoader(new ManifestSchema(), new ManifestExpander()),
+            new FileApplier(new ProjectConfig(['p/layer']), new PathValidator(), $out),
+            new LockFile($this->tempDir),
+            $out,
+            $summary,
+        );
+
+        $expected = ExceptionMessage::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
+            'p/layer',
+            ExceptionMessage::MANIFEST_EXTENDS_UNAVAILABLE->getMessage('p/base'),
+        );
+
+        $message = null;
+
+        try {
+            $runner->run(
+                new ProjectConfig(['p/layer']),
+                ['p/layer' => new ProviderPackage('p/layer', '1.0.0', "{$this->tempDir}/vendor/p/layer")],
+                $this->tempDir,
+            );
+        } catch (ScaffoldException $e) {
+            $message = $e->getMessage();
+        }
+
+        Assert::same(
+            [$message, $out->stderrBuffer, $summary->errors],
+            [$expected, $expected . PHP_EOL, 1],
+            'The run must abort with the reason on stderr and count one error.',
+        );
+        FileAssert::fileDoesNotExist(
+            "{$this->tempDir}/a.txt",
+            'No file may be written.',
         );
     }
 

@@ -14,8 +14,8 @@ revision; if a guide is excluded from the archive, consult the matching reposito
 documentation. Installing this skill does not install dependencies or authorize mutations.
 
 The supported interface is the Composer plugin, the `vendor/bin/scaffold` commands, the root `extra.scaffold` keys, the
-provider manifest keys (`copy`, `exclude`, `modes`, `merge`) and the `scaffold-lock.json` format. Classes under
-`PHPForge\Scaffold` are implementation details and out of scope for this skill.
+provider manifest keys (`copy`, `exclude`, `modes`, `merge`, `extends`) and the `scaffold-lock.json` format. Classes
+under `PHPForge\Scaffold` are implementation details and out of scope for this skill.
 
 ## Package contracts
 
@@ -25,8 +25,10 @@ skipped when one of the others already ran in the same process. `vendor/bin/scaf
 a provider that is not listed is ignored without a message) and `auto` (only an explicit `false` disables the Composer
 hooks). A provider declares its manifest inline in `extra.scaffold` or in the file named by `extra.scaffold.manifest`; a
 `scaffold.json` that nothing references is not read. Inspect those keys, `scaffold-lock.json` and the current files
-before an operation. For one destination the provider listed later in `allowed-packages` wins. The lock records per file
-`hash` (the destination as scaffold last left it) and `stub-hash` (the provider source at that moment).
+before an operation. For one destination the provider listed later in `allowed-packages` wins, except that a provider is
+always applied after the providers its manifest `extends`; `extends` orders and grants nothing, and an extended provider
+that is not allowed and installed fails the run. The lock records per file `hash` (the destination as scaffold last left
+it) and `stub-hash` (the provider source at that moment).
 
 Do not "fix" these intended behaviors:
 

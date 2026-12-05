@@ -29,6 +29,7 @@ use function substr;
  *   exclude: list<string>,
  *   modes: array<array-key, FileMode>,
  *   merge?: array<array-key, MergeStrategyKind>,
+ *   extends?: list<string>,
  * }
  */
 final class ManifestExpander
