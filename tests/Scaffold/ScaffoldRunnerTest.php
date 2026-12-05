@@ -726,6 +726,39 @@ final class ScaffoldRunnerTest
         );
     }
 
+    /**
+     * Ensures a provider whose files are all excluded still takes away the destinations it removes.
+     */
+    public function providerThatShipsNothingStillTakesAwayWhatItRemoves(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->provider('p/base', ['about.txt' => "about\n", 'home.txt' => "home\n"])
+            ->stub('p/layer', 'only.txt', "x\n");
+
+        $out = new BufferedOutputWriter();
+
+        $this->runner(['p/base', 'p/layer'], $out)
+            ->run(
+                new ProjectConfig(['p/base', 'p/layer']),
+                [
+                    'p/base' => new ProviderPackage('p/base', '1.0.0', "{$this->tempDir}/vendor/p/base"),
+                    'p/layer' => new ProviderPackage(
+                        'p/layer',
+                        '1.0.0',
+                        "{$this->tempDir}/vendor/p/layer",
+                        ['scaffold' => ['copy' => ['stubs'], 'exclude' => ['**'], 'remove' => ['about.txt']]],
+                    ),
+                ],
+                $this->tempDir,
+            );
+
+        Assert::same(
+            [is_file("{$this->tempDir}/about.txt"), is_file("{$this->tempDir}/home.txt"), $out->stderrBuffer],
+            [false, true, Message::SCAFFOLD_PROVIDER_MAPPINGS_EMPTY->getMessage('p/layer') . PHP_EOL],
+            'The removed file must not be written although the provider ships nothing.',
+        );
+    }
+
     public function providerWithoutMappingsIsWarnedAndTheNextProviderStillApplies(): void
     {
         (new InspectionProject($this->tempDir))

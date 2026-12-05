@@ -282,4 +282,20 @@ final class ExpectedStateTest
             'Root warning must be collected and the default root must still load the manifest.',
         );
     }
+
+    public function repeatedProviderIsAppliedAgainWithoutExtendsLikeARealRun(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/base', 'p/layer', 'p/base'])
+            ->provider('p/base', ['about.txt' => "about\n"])
+            ->provider('p/layer', ['layer.txt' => "layer\n"], remove: ['about.txt']);
+
+        $state = ExpectedState::build($project->context(), []);
+
+        Assert::same(
+            $state->mapping('about.txt')?->providerName,
+            'p/base',
+            'The repeated provider must ship the destination again after the removal.',
+        );
+    }
 }

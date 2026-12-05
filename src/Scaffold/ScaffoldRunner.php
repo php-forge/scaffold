@@ -157,6 +157,9 @@ final readonly class ScaffoldRunner
                 ),
             ];
 
+            // Removals apply even when every file of the provider is excluded and it ships nothing itself.
+            MappingMerger::remove($merged, $manifest->remove);
+
             if ($mappings === []) {
                 $this->out->writeStderr(
                     ConsoleMessage::SCAFFOLD_PROVIDER_MAPPINGS_EMPTY->getMessage($name),
@@ -166,8 +169,6 @@ final readonly class ScaffoldRunner
 
                 continue;
             }
-
-            MappingMerger::remove($merged, $manifest->remove);
 
             foreach (MappingMerger::merge($merged, $mappings) as [$mapping, $previous]) {
                 $this->out->writeStdout(

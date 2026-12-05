@@ -11,6 +11,7 @@ use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Manifest\{FileMapping, ManifestExpander, ManifestLoader, ManifestSchema, ProviderManifest};
 use Throwable;
 
+use function array_filter;
 use function array_keys;
 use function array_map;
 use function array_slice;
@@ -91,10 +92,12 @@ final readonly class ExpectedState
             }
         }
 
-        $order = ProviderOrder::resolve(
-            array_keys($manifests),
-            array_map(static fn(ProviderManifest $manifest): array => $manifest->extends, $manifests),
-        );
+        $extends = array_map(static fn(ProviderManifest $manifest): array => $manifest->extends, $manifests);
+
+        // Without `extends` the allowed list is applied as it is written, repeated names included, like a real run.
+        $order = array_filter($extends) === []
+            ? ['order' => $context->config->allowedPackages, 'rejected' => []]
+            : ProviderOrder::resolve(array_keys($manifests), $extends);
 
         // A provider whose `extends` cannot be honored contributes nothing, like one whose manifest failed to load.
         foreach ($order['rejected'] as $name => $reason) {
