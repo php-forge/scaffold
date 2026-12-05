@@ -110,6 +110,7 @@ final class MappingMergerTest
             'Mode and strategy must be inherited only without a declared mode, and reported as inherited.',
         );
     }
+
     public function removeTakesAwayEveryDestinationThatMatchesAPattern(): void
     {
         $about = new FileMapping('views/about.php', 's', FileMode::Replace, 'p/base', '/base');
