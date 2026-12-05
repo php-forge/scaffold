@@ -61,5 +61,4 @@ not prove that the intended files were safely synchronized.
 
 Run the relevant existing package checks and independent assertions for the selected operation. Read `composer.json`
 scripts before executing them: fixers, installers and cleanup commands can mutate files. Use isolated synthetic inputs
-for side-effecting behavior. Report the PHP version and missing dependencies. Distinguish native skill discovery,
-activation, generated snippets and executed functional results; none substitutes for the others.
+for side-effecting behavior. Report the PHP version and missing dependencies.

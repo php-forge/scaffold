@@ -8,6 +8,7 @@ use Exception;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Manifest\{FileMapping, FileMode, ManifestExpander, ManifestLoader, ManifestSchema};
 use PHPForge\Scaffold\Tests\Provider\ManifestLoaderProvider;
+use PHPForge\Scaffold\Tests\Support\PhpMessageHelper;
 use PHPForge\Scaffold\Tests\Support\TempDirectoryTrait;
 use RuntimeException;
 use Testo\Assert;
@@ -175,7 +176,7 @@ final class ManifestLoaderTest
             ->withMessage(
                 Message::FILESYSTEM_FAILED->getMessage(
                     Message::MANIFEST_PROVIDER_FILE_UNREADABLE->getMessage('p/a', $label, $path),
-                    "file_get_contents({$path}): Failed to open stream: Permission denied",
+                    PhpMessageHelper::warning('file_get_contents', $path, 'Failed to open stream: Permission denied'),
                 ),
             );
 

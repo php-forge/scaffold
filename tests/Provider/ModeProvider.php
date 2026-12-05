@@ -16,6 +16,7 @@ use PHPForge\Scaffold\Scaffold\Modes\{
     ReplaceMode,
 };
 use PHPForge\Scaffold\Tests\Scaffold\Modes\{ModeContractTest, PrependModeTest, PreserveModeTest, ReplaceModeTest};
+use PHPForge\Scaffold\Tests\Support\PhpMessageHelper;
 
 use function hash;
 
@@ -61,11 +62,11 @@ final class ModeProvider
     {
         $read = Message::FILESYSTEM_FAILED->getMessage(
             Message::MODE_SOURCE_UNREADABLE->getMessage('{source}'),
-            'file_get_contents({source}): Failed to open stream: No such file or directory',
+            PhpMessageHelper::warning('file_get_contents', '{source}', 'Failed to open stream: No such file or directory'),
         );
         $copy = Message::FILESYSTEM_FAILED->getMessage(
             Message::MODE_COPY_FAILED->getMessage('{source}', '{destination}'),
-            'copy({source}): Failed to open stream: No such file or directory',
+            PhpMessageHelper::warning('copy', '{source}', 'Failed to open stream: No such file or directory'),
         );
 
         yield 'append' => [new AppendMode(), FileMode::Append, $read];
@@ -212,11 +213,11 @@ final class ModeProvider
     {
         $write = Message::FILESYSTEM_FAILED->getMessage(
             Message::MODE_WRITE_FAILED->getMessage('{destination}'),
-            'file_put_contents({destination}): Failed to open stream: No such file or directory',
+            PhpMessageHelper::warning('file_put_contents', '{destination}', 'Failed to open stream: No such file or directory'),
         );
         $copy = Message::FILESYSTEM_FAILED->getMessage(
             Message::MODE_COPY_FAILED->getMessage('{source}', '{destination}'),
-            'copy({destination}): Failed to open stream: No such file or directory',
+            PhpMessageHelper::warning('copy', '{destination}', 'Failed to open stream: No such file or directory'),
         );
 
         yield 'append' => [new AppendMode(), FileMode::Append, $write];

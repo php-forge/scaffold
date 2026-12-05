@@ -8,7 +8,7 @@ use PHPForge\Scaffold\Config\ProjectContext;
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Services\PruneService;
-use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, FileAssert, InspectionProject, TempDirectoryTrait};
+use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, FileAssert, InspectionProject, PhpMessageHelper, TempDirectoryTrait};
 use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Core\Exception\SkipTest;
@@ -211,7 +211,7 @@ final class PruneServiceTest
             $out->stderrBuffer,
             Message::FILESYSTEM_FAILED->getMessage(
                 ConsoleMessage::PRUNE_FILE_DELETE_FAILED->getMessage("{$this->tempDir}/gone/deep/old.txt"),
-                "unlink({$this->tempDir}/gone/deep/old.txt): Permission denied",
+                PhpMessageHelper::warning('unlink', "{$this->tempDir}/gone/deep/old.txt", 'Permission denied'),
             ) . PHP_EOL,
             'Failure must be reported with its reason.',
         );
@@ -254,7 +254,7 @@ final class PruneServiceTest
             $out->stderrBuffer,
             Message::FILESYSTEM_FAILED->getMessage(
                 ConsoleMessage::PRUNE_DIRECTORY_REMOVE_FAILED->getMessage("{$this->tempDir}/gone/deep"),
-                "rmdir({$this->tempDir}/gone/deep): Permission denied",
+                PhpMessageHelper::warning('rmdir', "{$this->tempDir}/gone/deep", 'Permission denied'),
             ) . PHP_EOL,
             'The failed directory removal must be reported with its reason.',
         );
@@ -503,7 +503,7 @@ final class PruneServiceTest
         );
         Assert::same(
             $out->stderrBuffer,
-            Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage('p/a', 'Syntax error') . PHP_EOL,
+            Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage('p/a', PhpMessageHelper::jsonError('{broken')) . PHP_EOL,
             'Cause must be the only stderr line.',
         );
         FileAssert::fileExists(

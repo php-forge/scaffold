@@ -8,6 +8,7 @@ use Exception;
 use JsonException;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Tests\Manifest\ManifestLoaderTest;
+use PHPForge\Scaffold\Tests\Support\PhpMessageHelper;
 use RuntimeException;
 
 /**
@@ -23,7 +24,7 @@ final class ManifestLoaderProvider
         yield 'composer.json invalid JSON' => [
             'composer.json', '{broken',
             JsonException::class,
-            'Syntax error',
+            PhpMessageHelper::jsonError('{broken'),
         ];
         yield 'composer.json missing' => [
             'composer.json',
@@ -41,7 +42,7 @@ final class ManifestLoaderProvider
             'manifest file',
             '{ not valid json ',
             JsonException::class,
-            'Syntax error',
+            PhpMessageHelper::jsonError('{ not valid json '),
         ];
         yield 'manifest file missing' => [
             'manifest file',

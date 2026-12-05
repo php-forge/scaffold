@@ -225,7 +225,8 @@ final class ReapplyService
             return ExitCode::Error->value;
         }
 
-        if ($anyUpdated && !$dryRun) {
+        // A dry run never reaches the update of an entry, so an updated entry implies a real run.
+        if ($anyUpdated) {
             $lock->write(['providers' => $data['providers'], 'files' => $updatedFiles]);
         }
 

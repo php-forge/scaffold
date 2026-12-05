@@ -6,6 +6,7 @@ namespace PHPForge\Scaffold\Tests\Config;
 
 use PHPForge\Scaffold\Config\ProjectConfig;
 use PHPForge\Scaffold\Exception\Message;
+use PHPForge\Scaffold\Tests\Support\PhpMessageHelper;
 use PHPForge\Scaffold\Tests\Support\TempDirectoryTrait;
 use RuntimeException;
 use Testo\Assert;
@@ -143,7 +144,7 @@ final class ProjectConfigTest
             ->withMessage(
                 Message::FILESYSTEM_FAILED->getMessage(
                     Message::CONFIG_MANIFEST_UNREADABLE->getMessage($path),
-                    "file_get_contents({$path}): Failed to open stream: Permission denied",
+                    PhpMessageHelper::warning('file_get_contents', $path, 'Failed to open stream: Permission denied'),
                 ),
             );
 
@@ -159,7 +160,7 @@ final class ProjectConfigTest
 
         Expect::exception(RuntimeException::class)
             ->withMessage(
-                Message::CONFIG_MANIFEST_INVALID_JSON->getMessage("{$this->tempDir}/composer.json", 'Syntax error'),
+                Message::CONFIG_MANIFEST_INVALID_JSON->getMessage("{$this->tempDir}/composer.json", PhpMessageHelper::jsonError('{not json')),
             )
             ->withCode(0);
 

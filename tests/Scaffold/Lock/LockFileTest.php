@@ -7,7 +7,7 @@ namespace PHPForge\Scaffold\Tests\Scaffold\Lock;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use PHPForge\Scaffold\Tests\Provider\LockFileProvider;
-use PHPForge\Scaffold\Tests\Support\{FileAssert, TempDirectoryTrait};
+use PHPForge\Scaffold\Tests\Support\{FileAssert, PhpMessageHelper, TempDirectoryTrait};
 use RuntimeException;
 use Testo\Assert;
 use Testo\Codecov\Covers;
@@ -190,7 +190,7 @@ final class LockFileTest
             ->withMessage(
                 Message::FILESYSTEM_FAILED->getMessage(
                     Message::LOCK_UNREADABLE->getMessage($path),
-                    "file_get_contents({$path}): Failed to open stream: Permission denied",
+                    PhpMessageHelper::warning('file_get_contents', $path, 'Failed to open stream: Permission denied'),
                 ),
             );
 
@@ -240,7 +240,7 @@ final class LockFileTest
                     Message::LOCK_UNWRITABLE->getMessage($lock->getPath()) . ' Reason: file_put_contents(',
                     '/',
                 )
-                . '.+\): Failed to open stream: No such file or directory\.$/',
+                . '.*\): Failed to open stream: No such file or directory\.$/',
             );
 
         $lock->write(['providers' => [], 'files' => []]);

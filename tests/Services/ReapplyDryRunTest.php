@@ -14,6 +14,7 @@ use PHPForge\Scaffold\Tests\Support\{
     ExpectedSummary,
     FileAssert,
     InspectionProject,
+    PhpMessageHelper,
     TempDirectoryTrait,
 };
 use Testo\Assert;
@@ -227,7 +228,7 @@ final class ReapplyDryRunTest
                 'a.txt',
                 Message::FILESYSTEM_FAILED->getMessage(
                     Message::SERVICE_CURRENT_FILE_UNREADABLE->getMessage("{$this->tempDir}/a.txt"),
-                    "file_get_contents({$this->tempDir}/a.txt): Failed to open stream: Permission denied",
+                    PhpMessageHelper::warning('file_get_contents', "{$this->tempDir}/a.txt", 'Failed to open stream: Permission denied'),
                 ),
             ) . PHP_EOL,
             'Unreadable destination must be reported with its reason.',

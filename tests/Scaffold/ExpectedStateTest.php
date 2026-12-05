@@ -7,7 +7,7 @@ namespace PHPForge\Scaffold\Tests\Scaffold;
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Scaffold\ExpectedState;
-use PHPForge\Scaffold\Tests\Support\{InspectionProject, TempDirectoryTrait};
+use PHPForge\Scaffold\Tests\Support\{InspectionProject, PhpMessageHelper, TempDirectoryTrait};
 use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Test;
@@ -38,7 +38,7 @@ final class ExpectedStateTest
 
         Assert::same(
             [$state->hasFailed('p/a'), $state->mapping('a.txt'), $state->warnings],
-            [true, null, [Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage('p/a', 'Syntax error')]],
+            [true, null, [Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage('p/a', PhpMessageHelper::jsonError('{broken'))]],
             'Failed provider must be marked, contribute no mapping and be reported.',
         );
     }
