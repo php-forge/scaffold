@@ -78,6 +78,8 @@ A list of destination paths or glob patterns the project takes from no provider:
   `vendor/bin/scaffold prune --force` deletes it when you did not edit it.
 - Use `eject` instead to keep a file that a provider wrote and stop its updates; `ignore` is for files the project does
   not want at all.
+- `reapply` skips an ignored file as orphaned, also with `--force` and when the manifest of its provider cannot be
+  loaded.
 - Entries that are not non-empty strings are dropped.
 
 ## Full example

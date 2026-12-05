@@ -585,6 +585,36 @@ final class ReapplyServiceTest
     }
 
     /**
+     * Ensures a file the project ignores is not reapplied although its provider failed to load, which otherwise keeps
+     * the files recorded for it.
+     */
+    public function ignoredFileOfAProviderThatFailedToLoadIsNotReapplied(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['a.txt' => "v1\n"])
+            ->file('a.txt', "v1\n")
+            ->track('a.txt', 'p/a')
+            ->stub('p/a', 'a.txt', "v2\n")
+            ->composer(['p/a'], ['a.txt'])
+            ->file('vendor/p/a/composer.json', '{broken');
+
+        $out = new BufferedOutputWriter();
+
+        $this->reapply($project, $out, 'a.txt', force: true);
+
+        FileAssert::contentSame(
+            "{$this->tempDir}/a.txt",
+            "v1\n",
+            'The ignored file must not be written.',
+        );
+        Assert::same(
+            $out->stderrBuffer,
+            ConsoleMessage::REAPPLY_ORPHANED->getMessage('a.txt') . PHP_EOL,
+            'The file must be reported as orphaned.',
+        );
+    }
+
+    /**
      * Ensures a merged file that is already up to date still records the provider that owns it now.
      */
     #[DataSet(['append'], 'append')]
