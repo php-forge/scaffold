@@ -6,6 +6,7 @@ namespace PHPForge\Scaffold\Tests\Scaffold\Lock;
 
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Scaffold\Lock\Hasher;
+use PHPForge\Scaffold\Tests\Support\PhpMessageHelper;
 use PHPForge\Scaffold\Tests\Support\TempDirectoryTrait;
 use RuntimeException;
 use Testo\Assert;
@@ -49,7 +50,7 @@ final class HasherTest
             ->withMessage(
                 Message::FILESYSTEM_FAILED->getMessage(
                     Message::LOCK_HASH_FAILED->getMessage($file),
-                    "hash_file({$file}): Failed to open stream: No such file or directory",
+                    PhpMessageHelper::warning('hash_file', $file, 'Failed to open stream: No such file or directory'),
                 ),
             );
 
@@ -71,7 +72,7 @@ final class HasherTest
             ->withMessage(
                 Message::FILESYSTEM_FAILED->getMessage(
                     Message::LOCK_HASH_FAILED->getMessage($file),
-                    "hash_file({$file}): Failed to open stream: Permission denied",
+                    PhpMessageHelper::warning('hash_file', $file, 'Failed to open stream: Permission denied'),
                 ),
             );
 

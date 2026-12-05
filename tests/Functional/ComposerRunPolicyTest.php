@@ -14,6 +14,7 @@ use PHPForge\Scaffold\Tests\Support\{
     ExpectedSummary,
     FakeProjectBuilder,
     FileAssert,
+    PhpMessageHelper,
     TempDirectoryTrait,
 };
 use RuntimeException;
@@ -240,7 +241,7 @@ final class ComposerRunPolicyTest
         $expected = Message::SCAFFOLD_ABORTED->getMessage(
             Message::LOCK_INVALID_JSON->getMessage(
                 (new LockFile((string) realpath($builder->getProjectRoot())))->getPath(),
-                'Syntax error',
+                PhpMessageHelper::jsonError('{ not valid json'),
             ),
         );
 

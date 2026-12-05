@@ -11,7 +11,7 @@ use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use PHPForge\Scaffold\Scaffold\PathResolver;
 use PHPForge\Scaffold\Services\{ApplyPreview, ApplyPreviewer};
 use PHPForge\Scaffold\Tests\Provider\ApplyPreviewerProvider;
-use PHPForge\Scaffold\Tests\Support\{InspectionProject, TempDirectoryTrait};
+use PHPForge\Scaffold\Tests\Support\{InspectionProject, PhpMessageHelper, TempDirectoryTrait};
 use RuntimeException;
 use Testo\Assert;
 use Testo\Codecov\Covers;
@@ -132,7 +132,7 @@ final class ApplyPreviewerTest
             ->withMessage(
                 Message::FILESYSTEM_FAILED->getMessage(
                     Message::SERVICE_STUB_UNREADABLE->getMessage($stub),
-                    "file_get_contents({$stub}): Failed to open stream: Permission denied",
+                    PhpMessageHelper::warning('file_get_contents', $stub, 'Failed to open stream: Permission denied'),
                 ),
             );
 

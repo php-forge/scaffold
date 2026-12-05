@@ -6,7 +6,7 @@ namespace PHPForge\Scaffold\Tests;
 
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Filesystem;
-use PHPForge\Scaffold\Tests\Support\{FileAssert, TempDirectoryTrait};
+use PHPForge\Scaffold\Tests\Support\{FileAssert, PhpMessageHelper, TempDirectoryTrait};
 use RuntimeException;
 use Testo\Assert;
 use Testo\Codecov\Covers;
@@ -280,7 +280,7 @@ final class FilesystemTest
             ->withMessage(
                 Message::FILESYSTEM_FAILED->getMessage(
                     self::FAILURE,
-                    "copy({$source}): Failed to open stream: No such file or directory",
+                    PhpMessageHelper::warning('copy', $source, 'Failed to open stream: No such file or directory'),
                 ),
             );
 
@@ -295,7 +295,7 @@ final class FilesystemTest
             ->withMessage(
                 Message::FILESYSTEM_FAILED->getMessage(
                     self::FAILURE,
-                    "hash_file({$path}): Failed to open stream: No such file or directory",
+                    PhpMessageHelper::warning('hash_file', $path, 'Failed to open stream: No such file or directory'),
                 ),
             );
 
@@ -310,7 +310,7 @@ final class FilesystemTest
 
         Expect::exception(RuntimeException::class)
             ->withMessageMatchingRegex(
-                self::failurePattern("scandir({$path}): "),
+                self::failurePattern(PhpMessageHelper::warningPrefix('scandir', $path)),
             );
 
         Filesystem::isEmptyDirectory($path, self::FAILURE);
@@ -336,7 +336,7 @@ final class FilesystemTest
             ->withMessage(
                 Message::FILESYSTEM_FAILED->getMessage(
                     self::FAILURE,
-                    "file_get_contents({$path}): Failed to open stream: No such file or directory",
+                    PhpMessageHelper::warning('file_get_contents', $path, 'Failed to open stream: No such file or directory'),
                 ),
             );
 
@@ -373,7 +373,7 @@ final class FilesystemTest
             ->withMessage(
                 Message::FILESYSTEM_FAILED->getMessage(
                     self::FAILURE,
-                    "rmdir({$this->tempDir}/full): Directory not empty",
+                    PhpMessageHelper::warning('rmdir', "{$this->tempDir}/full", 'Directory not empty'),
                 ),
             );
 
@@ -386,7 +386,7 @@ final class FilesystemTest
 
         Expect::exception(RuntimeException::class)
             ->withMessageMatchingRegex(
-                self::failurePattern("unlink({$this->tempDir}/dir): "),
+                self::failurePattern(PhpMessageHelper::warningPrefix('unlink', "{$this->tempDir}/dir")),
             );
 
         Filesystem::remove("{$this->tempDir}/dir", self::FAILURE);
@@ -398,7 +398,7 @@ final class FilesystemTest
 
         Expect::exception(RuntimeException::class)
             ->withMessageMatchingRegex(
-                self::failurePattern("file_put_contents({$this->tempDir}/dir): Failed to open stream: "),
+                self::failurePattern(PhpMessageHelper::warning('file_put_contents', "{$this->tempDir}/dir", 'Failed to open stream: ')),
             );
 
         Filesystem::write("{$this->tempDir}/dir", 'x', self::FAILURE);

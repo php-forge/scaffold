@@ -47,7 +47,7 @@ composer rector
 Preview the refactoring without modifying files.
 
 ```bash
-composer rector -- --dry-run
+composer rector-check
 ```
 
 ## Coding standards (ECS)
@@ -55,7 +55,7 @@ composer rector -- --dry-run
 Check coding standards without modifying files.
 
 ```bash
-vendor/bin/ecs check
+composer ecs-check
 ```
 
 Apply coding standard fixes. Review the changes before keeping them.
@@ -74,32 +74,33 @@ composer check-dependencies
 
 ## Mutation testing (Infection)
 
-Run mutation testing with PHPStan static analysis enabled. Infection runs the `Unit` suite through
-`testo/bridge-infection`. This is the command CI runs.
-
-```bash
-composer mutation-static
-```
-
-Run mutation testing without static analysis.
+Run mutation testing. Infection runs the `Unit` suite through `testo/bridge-infection`.
 
 ```bash
 composer mutation
 ```
 
-Both runs reach the required score without ignored mutants. Thresholds, thread count and memory options live in
-`infection.json5`; the package requires a 100 % mutation score indicator (MSI) and covered MSI. The `Composer` suite is
-left out because its subprocesses install a snapshot of the working tree instead of running the mutated code.
+Run mutation testing with PHPStan static analysis enabled. This is the command CI runs.
 
-## Repository quality and security checks
+```bash
+composer mutation-static
+```
 
-The `quality` workflow runs Actionlint and uses the repository configurations for Codespell, EditorConfig Checker,
-Markdownlint-cli2, Prettier and Yamllint. The `security` workflow runs Zizmor with its pedantic persona and Gitleaks
-with the repository configuration. These checks are not exposed as Composer scripts in this package; run the individual
-tools directly with the checked-in configuration when reproducing a hosted check locally.
+Thresholds, thread count and memory options live in `infection.json5`. CI enforces the same thresholds: a 100 % mutation
+score indicator (MSI) and covered MSI, without ignored mutants. The `Composer` suite is left out because its
+subprocesses install a snapshot of the working tree instead of running the mutated code.
 
-Report hosted workflow execution separately from local commands. Keep generated reports in ignored `internal/` or
-`runtime/` paths.
+## Repository quality checks
+
+CI runs actionlint, codespell, EditorConfig Checker, markdownlint-cli2, Prettier and yamllint through the shared
+[php-forge/actions](https://github.com/php-forge/actions) quality workflow. The repository's formatting rules stay in
+`.editorconfig`. The workflow uses its own defaults for the other tools.
+
+Make actionlint and ShellCheck available on `PATH` to lint workflows locally.
+
+```bash
+composer actionlint
+```
 
 ## Static analysis (PHPStan)
 
@@ -124,7 +125,7 @@ Run only the `Unit` suite.
 composer tests-unit
 ```
 
-CI runs the suites on PHP 8.3, 8.4 and 8.5, on Ubuntu and Windows, and uploads the coverage to Codecov.
+CI runs the suites on PHP 8.3, 8.4, 8.5 and 8.6, on Ubuntu and Windows, and uploads the coverage to Codecov.
 
 ### Real Composer tests
 
@@ -162,6 +163,26 @@ Collect coverage with PCOV or Xdebug enabled and write a Clover XML report.
 composer tests-unit -- --coverage-clover=runtime/clover.xml
 ```
 
+## Workflow security checks
+
+CI runs zizmor and Gitleaks through the shared security workflow. Gitleaks uses its default rules. The Gitleaks scan
+requires `GITLEAKS_LICENSE` in the workflow.
+
+Make zizmor available on `PATH` to audit the workflows locally with the same pedantic persona.
+
+```bash
+composer zizmor
+```
+
+Zizmor needs GitHub API access for its online audits. Use the offline flag to run without API access.
+
+```bash
+composer zizmor -- --offline
+```
+
+Report hosted CI execution and its PHP/OS matrix separately from these local commands. Keep generated reports in ignored
+`internal/` or `runtime/` paths.
+
 ## Passing extra arguments
 
 Composer scripts forward additional arguments after `--`.
@@ -171,6 +192,11 @@ Run PHPStan with debug output.
 ```bash
 composer static -- --debug
 ```
+
+## Documentation checks
+
+Check edited guides and skill files with the shared Prettier, EditorConfig Checker and Markdownlint settings described
+under [Repository quality checks](#repository-quality-checks).
 
 ## Next steps
 

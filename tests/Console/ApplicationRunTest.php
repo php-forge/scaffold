@@ -9,7 +9,7 @@ use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use PHPForge\Scaffold\Tests\Provider\ApplicationRunProvider;
-use PHPForge\Scaffold\Tests\Support\{FileAssert, InspectionProject, TempDirectoryTrait};
+use PHPForge\Scaffold\Tests\Support\{FileAssert, InspectionProject, PhpMessageHelper, TempDirectoryTrait};
 use Symfony\Component\Console\Tester\ApplicationTester;
 use Testo\Assert;
 use Testo\Data\{DataProvider, DataSet};
@@ -90,7 +90,7 @@ final class ApplicationRunTest
         Assert::same(
             $tester->getErrorOutput(),
             ConsoleMessage::SCAFFOLD_PREFIXED->getMessage(
-                Message::LOCK_INVALID_JSON->getMessage((new LockFile($this->tempDir))->getPath(), 'Syntax error'),
+                Message::LOCK_INVALID_JSON->getMessage((new LockFile($this->tempDir))->getPath(), PhpMessageHelper::jsonError('{not json')),
             )
             . PHP_EOL,
             'Error output must hold only the lock error.',

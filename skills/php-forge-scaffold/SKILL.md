@@ -1,0 +1,67 @@
+---
+name: php-forge-scaffold
+description: "Use when reviewing and applying PHP Forge scaffold providers while preserving consumer files: provider manifests, the replace, preserve, append and prepend modes, scaffold-lock.json, extra.scaffold.allowed-packages and the vendor/bin/scaffold commands. Not for the content of a provider's template files, diff rendering (php-forge/diff), generic Composer or Symfony Console questions, or changes to the plugin's own source."
+license: BSD-3-Clause
+---
+
+# Use php-forge/scaffold
+
+## Resolve the package
+
+Inspect the installed package path, actual source and Composer metadata before choosing APIs. The current PHP constraint
+is `>=8.3`. A lockfile or branch alias alone does not prove the installed files match it. Use local guides at that
+revision; if a guide is excluded from the archive, consult the matching repository revision, not unverified current
+documentation. Installing this skill does not install dependencies or authorize mutations.
+
+The supported interface is the Composer plugin, the `vendor/bin/scaffold` commands, the root `extra.scaffold` keys, the
+provider manifest keys (`copy`, `exclude`, `modes`, `merge`) and the `scaffold-lock.json` format. Classes under
+`PHPForge\Scaffold` are implementation details and out of scope for this skill.
+
+## Package contracts
+
+The plugin writes consumer files on `post-install-cmd`, `post-update-cmd` and `post-create-project-cmd`; the last is
+skipped when one of the others already ran in the same process. `vendor/bin/scaffold` `sync`, `reapply`, `eject` and
+`prune` also write, outside Composer. Only the root `extra.scaffold` configures a project: `allowed-packages` (ordered;
+a provider that is not listed is ignored without a message) and `auto` (only an explicit `false` disables the Composer
+hooks). A provider declares its manifest inline in `extra.scaffold` or in the file named by `extra.scaffold.manifest`; a
+`scaffold.json` that nothing references is not read. Inspect those keys, `scaffold-lock.json` and the current files
+before an operation. For one destination the provider listed later in `allowed-packages` wins. The lock records per file
+`hash` (the destination as scaffold last left it) and `stub-hash` (the provider source at that moment).
+
+Do not "fix" these intended behaviors:
+
+- A tracked `replace` file edited by the consumer is skipped with a warning and exit 0, and becomes a `conflict` only
+  when the provider stub also changed. An existing untracked `replace` file is overwritten on first adoption, with a
+  warning when the content differs. Only `reapply --force` or `sync --force` overwrites an edited one.
+- `preserve` seeds a missing file once and never updates it. A changed stub is reported as `outdated` once, then the
+  lock takes the new `stub-hash`; `diff <file>` keeps showing the difference. Only `reapply <file> --force` rewrites it.
+- `append` never removes, reorders or overrides consumer lines. The `text` strategy compares whole lines, so a provider
+  `APP_ENV=dev` lands under a consumer `APP_ENV=prod`; `ini` keeps the consumer value; a `list` entry can land after,
+  and override, a consumer negation; JSON and YAML are not understood. `prepend` writes the block once and counts it as
+  present wherever it already appears in the file. `reapply --force` bypasses both merges: it rewrites the file from its
+  stub and consumer additions are lost, for every tracked file unless a file or `--provider` narrows the run.
+- Warnings never fail a run: conflicts, skipped user-modified files and orphans exit 0. Errors (invalid manifest or
+  lock, unsafe path, failed write) exit 1; `status --exit-code` is the drift gate, and `pending` counts as drift.
+- Manifests are strict: an unknown key (`mode` for `modes`), unknown mode or merge strategy, absolute path, `..` segment
+  or empty `copy` fails the run before any file is written. Do not relax these checks.
+- Orphans are listed, never deleted by Composer or `sync`. `prune` only previews; `--force` deletes the unmodified ones,
+  keeps modified, merged and adopted files on disk but drops their lock entries, and `--delete-modified` needs
+  `--force`.
+- `eject <file>` only previews without `--yes`; an ejected file stays on disk and in the lock, and no run writes it,
+  even with `sync --force`, until `reapply <file> --force`.
+- `auto: false`, `composer --no-plugins` and a fresh `--no-dev` install (plugin in `require-dev`) write nothing.
+  `vendor/bin/scaffold sync` still applies the providers where the plugin is installed; that `--no-dev` install has no
+  `vendor/bin/scaffold` to run. `--no-scripts` still scaffolds.
+
+Use `status` and `diff` (read-only) or `--dry-run` on `sync` and `reapply` before authorized writes. Inspect current
+console help for exact flags. Input a command rejects itself (`diff` without a file or `--all`, an unknown
+`status --format`) exits `2`; an unknown option or a missing argument exits `1`, like any other error. Do not enable
+plugin permissions or add providers to `allowed-packages` silently. Preserve the path checks (absolute paths, `..`,
+symlink escapes and the reserved `scaffold-lock.json` destination are rejected). Test idempotence and edited files; a
+successful Composer install does not prove that the intended files were safely synchronized.
+
+## Verify the task
+
+Run the relevant existing package checks and independent assertions for the selected operation. Read `composer.json`
+scripts before executing them: fixers, installers and cleanup commands can mutate files. Use isolated synthetic inputs
+for side-effecting behavior. Report the PHP version and missing dependencies.

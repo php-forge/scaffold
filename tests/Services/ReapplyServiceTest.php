@@ -15,6 +15,7 @@ use PHPForge\Scaffold\Tests\Support\{
     ExpectedSummary,
     FileAssert,
     InspectionProject,
+    PhpMessageHelper,
     TempDirectoryTrait,
 };
 use RuntimeException;
@@ -440,7 +441,7 @@ final class ReapplyServiceTest
                 'first.txt',
                 Message::FILESYSTEM_FAILED->getMessage(
                     Message::LOCK_HASH_FAILED->getMessage($first),
-                    "hash_file({$first}): Failed to open stream: Permission denied",
+                    PhpMessageHelper::warning('hash_file', $first, 'Failed to open stream: Permission denied'),
                 ),
             ) . PHP_EOL,
             "Hash failure of 'first.txt' must be reported with its reason.",
@@ -787,7 +788,7 @@ final class ReapplyServiceTest
                         $stub,
                         PathResolver::destination($this->tempDir, 'first.txt'),
                     ),
-                    "copy({$stub}): Failed to open stream: Permission denied",
+                    PhpMessageHelper::warning('copy', $stub, 'Failed to open stream: Permission denied'),
                 ),
             ) . PHP_EOL,
             'Stub read failure must be reported with its reason.',
@@ -804,13 +805,15 @@ final class ReapplyServiceTest
     {
         $project = (new InspectionProject($this->tempDir))->composer(['p/a']);
 
-        file_put_contents(
-            "{$this->tempDir}/scaffold-lock.json",
-            "{\n<<<<<<< HEAD\n    \"files\": {}\n=======\n    \"files\": {\"a\": {}}\n>>>>>>> main\n}\n",
-        );
+        $content = "{\n<<<<<<< HEAD\n    \"files\": {}\n=======\n    \"files\": {\"a\": {}}\n>>>>>>> main\n}\n";
+
+        file_put_contents("{$this->tempDir}/scaffold-lock.json", $content);
 
         Expect::exception(RuntimeException::class)->withMessage(
-            Message::LOCK_CONFLICT_MARKERS->getMessage((new LockFile($this->tempDir))->getPath(), 'Syntax error'),
+            Message::LOCK_CONFLICT_MARKERS->getMessage(
+                (new LockFile($this->tempDir))->getPath(),
+                PhpMessageHelper::jsonError($content),
+            ),
         );
 
         $this->reapply($project, new BufferedOutputWriter(), force: true);
