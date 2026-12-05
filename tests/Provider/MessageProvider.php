@@ -129,10 +129,26 @@ final class MessageProvider
                 [],
                 'Manifest "exclude" must be an array when present.',
             ],
+            'MANIFEST_EXTENDS_CYCLE' => [
+                Message::MANIFEST_EXTENDS_CYCLE,
+                ['p/layer'],
+                'Manifest "extends" forms a cycle through "p/layer".',
+            ],
+            'MANIFEST_EXTENDS_NOT_LIST' => [
+                Message::MANIFEST_EXTENDS_NOT_LIST,
+                [],
+                'Manifest "extends" must be a list of provider names when present.',
+            ],
+            'MANIFEST_EXTENDS_UNAVAILABLE' => [
+                Message::MANIFEST_EXTENDS_UNAVAILABLE,
+                ['p/base'],
+                'Manifest "extends" names "p/base", which has no usable manifest: it must be allowed, installed and load '
+                . 'without errors.',
+            ],
             'MANIFEST_KEY_UNKNOWN' => [
                 Message::MANIFEST_KEY_UNKNOWN,
-                ['mode', 'copy, exclude, merge, modes'],
-                'Manifest contains unknown key "mode". Allowed keys: copy, exclude, merge, modes.',
+                ['mode', 'copy, exclude, extends, merge, modes'],
+                'Manifest contains unknown key "mode". Allowed keys: copy, exclude, extends, merge, modes.',
             ],
             'MANIFEST_MAP_NOT_OBJECT' => [
                 Message::MANIFEST_MAP_NOT_OBJECT,

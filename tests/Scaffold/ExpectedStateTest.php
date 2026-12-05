@@ -64,6 +64,27 @@ final class ExpectedStateTest
         );
     }
 
+    public function layerListedBeforeItsBaseWinsTheSharedDestination(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/layer', 'p/base'])
+            ->provider('p/layer', ['shared.txt' => "layer\n"], extends: ['p/base'])
+            ->provider('p/base', ['shared.txt' => "base\n", 'base.txt' => "base\n"]);
+
+        $state = ExpectedState::build($project->context(), []);
+
+        Assert::same(
+            [
+                $state->mapping('shared.txt')?->providerName,
+                $state->mapping('base.txt')?->providerName,
+                $state->failedProviders(),
+                $state->warnings,
+            ],
+            ['p/layer', 'p/base', [], []],
+            'The base must be applied first whatever the allowed order, without failures or warnings.',
+        );
+    }
+
     public function notAllowedAndNotInstalledProvidersAreIgnored(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -185,6 +206,46 @@ final class ExpectedStateTest
             ],
             [['gone.txt', 123, 'old.txt'], ['p/broken'], ['a.txt']],
             'Only unshipped, non-ejected entries of loadable providers must be orphans.',
+        );
+    }
+
+    public function providerExtendingAnUnavailableOneFailsLikeABrokenManifest(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/layer', 'p/broken', 'p/a'])
+            ->provider('p/layer', ['layer.txt' => "layer\n"], extends: ['p/base'])
+            ->provider('p/broken', ['broken.txt' => "broken\n"])
+            ->provider('p/a', ['a.txt' => "a\n"])
+            ->provider('p/base', ['base.txt' => "base\n"])
+            ->file('vendor/p/broken/composer.json', '{broken');
+
+        $state = ExpectedState::build($project->context(), []);
+
+        Assert::same(
+            [
+                $state->failedProviders(),
+                $state->hasFailed('p/layer'),
+                $state->mapping('layer.txt'),
+                $state->mapping('a.txt')?->providerName,
+                $state->warnings,
+            ],
+            [
+                ['p/layer', 'p/broken'],
+                true,
+                null,
+                'p/a',
+                [
+                    Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
+                        'p/broken',
+                        PhpMessageHelper::jsonError('{broken'),
+                    ),
+                    Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
+                        'p/layer',
+                        Message::MANIFEST_EXTENDS_UNAVAILABLE->getMessage('p/base'),
+                    ),
+                ],
+            ],
+            'The layer must be failed in allowed order, contribute nothing and be reported after the load failures.',
         );
     }
 

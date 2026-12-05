@@ -19,8 +19,8 @@ final class ManifestSchemaProvider
      */
     public static function invalidManifests(): iterable
     {
-        $external = 'copy, exclude, merge, modes';
-        $inline = 'allowed-packages, auto, copy, exclude, manifest, merge, modes';
+        $external = 'copy, exclude, extends, merge, modes';
+        $inline = 'allowed-packages, auto, copy, exclude, extends, manifest, merge, modes';
 
         yield 'consumer key in manifest body' => [
             ['copy' => ['src'], 'auto' => false],
@@ -111,6 +111,26 @@ final class ManifestSchemaProvider
             ['copy' => ['src'], 'exclude' => ['../bad']],
             false,
             Message::MANIFEST_ENTRY_TRAVERSAL->getMessage('exclude', '../bad'),
+        ];
+        yield 'extends empty entry' => [
+            ['copy' => ['src'], 'extends' => ['p/base', '']],
+            false,
+            Message::MANIFEST_ENTRY_EMPTY->getMessage('extends'),
+        ];
+        yield 'extends entry that is not a string' => [
+            ['copy' => ['src'], 'extends' => [['p/base']]],
+            false,
+            Message::MANIFEST_ENTRY_EMPTY->getMessage('extends'),
+        ];
+        yield 'extends not a list' => [
+            ['copy' => ['src'], 'extends' => ['base' => 'p/base']],
+            false,
+            Message::MANIFEST_EXTENDS_NOT_LIST->getMessage(),
+        ];
+        yield 'extends not an array' => [
+            ['copy' => ['src'], 'extends' => 'p/base'],
+            false,
+            Message::MANIFEST_EXTENDS_NOT_LIST->getMessage(),
         ];
         yield 'merge list' => [
             ['copy' => ['src'], 'merge' => ['ini']],
@@ -206,10 +226,20 @@ final class ManifestSchemaProvider
             false,
             self::validated([['from' => 'src', 'to' => 'src']]),
         ];
+        yield 'empty extends list' => [
+            ['copy' => ['src'], 'extends' => []],
+            false,
+            self::validated([['from' => 'src', 'to' => 'src']]),
+        ];
         yield 'every exclude entry' => [
             ['copy' => ['src'], 'exclude' => ['first.php', 'second.php', 'third.php']],
             false,
             self::validated([['from' => 'src', 'to' => 'src']], ['first.php', 'second.php', 'third.php']),
+        ];
+        yield 'every extended provider once' => [
+            ['copy' => ['src'], 'extends' => ['p/base', 'p/other', 'p/base']],
+            false,
+            self::validated([['from' => 'src', 'to' => 'src']], extends: ['p/base', 'p/other']),
         ];
         yield 'every mode' => [
             [
@@ -278,11 +308,23 @@ final class ManifestSchemaProvider
      * @param list<string> $exclude `exclude` patterns.
      * @param array<array-key, FileMode> $modes Resolved `modes` map.
      * @param array<array-key, MergeStrategyKind> $merge Resolved `merge` map.
+     * @param list<string> $extends Provider names the manifest extends.
      *
      * @return array<string, mixed> Validated manifest.
      */
-    private static function validated(array $copy, array $exclude = [], array $modes = [], array $merge = []): array
-    {
-        return ['copy' => $copy, 'exclude' => $exclude, 'modes' => $modes, 'merge' => $merge];
+    private static function validated(
+        array $copy,
+        array $exclude = [],
+        array $modes = [],
+        array $merge = [],
+        array $extends = [],
+    ): array {
+        return [
+            'copy' => $copy,
+            'exclude' => $exclude,
+            'modes' => $modes,
+            'merge' => $merge,
+            'extends' => $extends,
+        ];
     }
 }

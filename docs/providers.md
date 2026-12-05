@@ -12,11 +12,12 @@ and `php-forge/coding-standard` are plain `library` packages.
 | `exclude` | No       | List of glob patterns matched against provider-relative source paths found while walking a `copy` directory.                                                                                |
 | `modes`   | No       | Object of destination path or glob pattern to [file mode](modes.md): `replace` (default), `preserve`, `append` or `prepend`.                                                                |
 | `merge`   | No       | Object of destination path or glob pattern to [append strategy](modes.md#append): `ini`, `list` or `text`.                                                                                  |
+| `extends` | No       | List of provider package names this provider layers on. See [Layering on another provider](#layering-on-another-provider).                                                                  |
 
 Rules:
 
 - Any other key is rejected, so a typo such as `mode` fails the Composer run instead of silently changing a mode:
-  `Manifest contains unknown key "mode". Allowed keys: copy, exclude, merge, modes.`
+  `Manifest contains unknown key "mode". Allowed keys: copy, exclude, extends, merge, modes.`
 - Every path and pattern must be relative and must not contain `..` segments; absolute paths, `\` prefixes and Windows
   drive letters are rejected. A path listed in `copy` must exist in the provider.
 - In `modes` and `merge`, an exact destination wins over patterns; patterns are tried in declaration order and the first
@@ -26,6 +27,28 @@ Rules:
   `from` and `to` differ.
 - Within one provider, a later `copy` entry that produces the same destination replaces the earlier one. Across
   providers, the provider listed later in the consumer's `allowed-packages` wins.
+
+## Layering on another provider
+
+A provider that ships only what differs from another one names it in `extends`:
+
+```json
+{
+    "copy": ["resources", "public"],
+    "extends": ["acme/base"]
+}
+```
+
+- The provider is applied after every provider it extends, wherever the project lists it in `allowed-packages`, so its
+  files win the destinations both ship. Only a provider that declares `extends` moves; the other providers keep the
+  order of `allowed-packages` among themselves.
+- `extends` orders; it grants nothing. The project still has to require and list each extended provider. When one is not
+  allowed, is not installed or fails to load, the run stops before writing any file:
+  `[scaffold] Failed to load manifest for "acme/layer": Manifest "extends" names "acme/base", which has no usable manifest: it must be allowed, installed and load without errors.`
+- Providers that extend each other are rejected the same way: `Manifest "extends" forms a cycle through "acme/layer".`
+- `status`, `diff`, `reapply` and `prune` report such a provider like one whose manifest cannot be loaded.
+- When any provider declares `extends`, a provider named more than once in `allowed-packages` is applied once, at its
+  first position.
 
 ## External manifest
 

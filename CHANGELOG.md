@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## 0.3.1 Under development
 
 - fix: reapply a file from the provider that ships it now when its lock entry names a provider that is no longer allowed.
+- feat: add the `extends` manifest key so a provider is applied after the providers it layers on, whatever the `allowed-packages` order.
 
 ## 0.3.0 December 05, 2026
 

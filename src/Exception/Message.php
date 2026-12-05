@@ -126,6 +126,23 @@ enum Message: string
     case MANIFEST_EXCLUDE_NOT_ARRAY = 'Manifest "exclude" must be an array when present.';
 
     /**
+     * Error when the providers form a cycle through their manifest `extends` lists.
+     */
+    case MANIFEST_EXTENDS_CYCLE = 'Manifest "extends" forms a cycle through "%s".';
+
+    /**
+     * Error when the manifest `extends` value is not a list.
+     */
+    case MANIFEST_EXTENDS_NOT_LIST = 'Manifest "extends" must be a list of provider names when present.';
+
+    /**
+     * Error when the manifest `extends` names a provider without a usable manifest: it is not allowed, not installed,
+     * failed to load, or was rejected itself.
+     */
+    case MANIFEST_EXTENDS_UNAVAILABLE = 'Manifest "extends" names "%s", which has no usable manifest: it must be '
+        . 'allowed, installed and load without errors.';
+
+    /**
      * Error when the manifest declares an unknown key.
      */
     case MANIFEST_KEY_UNKNOWN = 'Manifest contains unknown key "%s". Allowed keys: %s.';
