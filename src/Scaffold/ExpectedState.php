@@ -21,6 +21,7 @@ use Throwable;
 use function array_filter;
 use function array_keys;
 use function array_map;
+use function array_reverse;
 use function array_slice;
 use function count;
 use function in_array;
@@ -44,12 +45,15 @@ final readonly class ExpectedState
      * @param list<string> $failedProviders Allowed and installed providers whose manifest could not be loaded.
      * @param list<string> $warnings Messages about provider roots and manifests, prefixed with `[scaffold]`.
      * @param list<string> $ignore Destination paths or glob patterns the project takes from no provider.
+     * @param array<string, list<string>> $removed Destination paths or glob patterns that the providers listed after
+     * a failed provider take away with `remove`, keyed by the failed provider.
      */
     public function __construct(
         private array $mappings,
         private array $failedProviders = [],
         public array $warnings = [],
         private array $ignore = [],
+        private array $removed = [],
     ) {}
 
     /**
@@ -134,7 +138,19 @@ final readonly class ExpectedState
             }
         }
 
-        return new self($merged, $failed, $warnings, $context->config->ignore);
+        $removed = [];
+        $later = [];
+
+        // Walked backwards, so each failed provider collects the removals of the providers listed after it.
+        foreach (array_reverse($context->config->allowedPackages) as $name) {
+            if (in_array($name, $failed, true)) {
+                $removed[$name] ??= $later;
+            } elseif (in_array($name, $order['order'], true)) {
+                $later = [...$later, ...($manifests[$name] ?? new ProviderManifest([]))->remove];
+            }
+        }
+
+        return new self($merged, $failed, $warnings, $context->config->ignore, $removed);
     }
 
     /**
@@ -157,18 +173,6 @@ final readonly class ExpectedState
     public function hasFailed(string $provider): bool
     {
         return in_array($provider, $this->failedProviders, true);
-    }
-
-    /**
-     * Returns whether the project ignores `$destination`, so no provider is expected to ship it.
-     *
-     * @param string $destination Project-relative destination path with forward slashes.
-     *
-     * @return bool `true` when an `ignore` pattern of the project matches the destination, `false` otherwise.
-     */
-    public function isIgnored(string $destination): bool
-    {
-        return Glob::matchesAny($this->ignore, $destination);
     }
 
     /**
@@ -226,8 +230,8 @@ final readonly class ExpectedState
 
     /**
      * Returns the lock entries that no allowed and installed provider ships anymore; ejected entries are never
-     * orphans, and neither are the entries of a provider whose manifest could not be loaded unless the project
-     * ignores their destination.
+     * orphans, and neither are the entries of a provider whose manifest could not be loaded unless their destination
+     * is taken away from it.
      *
      * @template TEntry of array<array-key, mixed>
      *
@@ -248,8 +252,8 @@ final readonly class ExpectedState
 
             $provider = $entry['provider'] ?? null;
 
-            // A failed provider may still ship its files, except the ones the project takes from no provider.
-            if (is_string($provider) && $this->hasFailed($provider) && !$this->isIgnored((string) $destination)) {
+            // A failed provider may still ship its files, except the ones taken away from it.
+            if (is_string($provider) && $this->shipsUnknown((string) $destination, $provider)) {
                 continue;
             }
 
@@ -257,5 +261,22 @@ final readonly class ExpectedState
         }
 
         return $orphans;
+    }
+
+    /**
+     * Returns whether it is unknown that `$provider` still ships `$destination`: its manifest could not be loaded,
+     * and neither the project's `ignore` nor the `remove` of a provider listed after it takes the destination away.
+     *
+     * @param string $destination Project-relative destination path with forward slashes, without an expected mapping.
+     * @param string $provider Provider recorded for the destination.
+     *
+     * @return bool `true` when the provider failed to load and may still ship the destination, `false` when the
+     * provider loaded or the destination is taken away from it.
+     */
+    public function shipsUnknown(string $destination, string $provider): bool
+    {
+        return $this->hasFailed($provider)
+            && !Glob::matchesAny($this->ignore, $destination)
+            && !Glob::matchesAny($this->removed[$provider] ?? [], $destination);
     }
 }

@@ -27,31 +27,38 @@ final class ExpectedStateTest
 {
     use TempDirectoryTrait;
 
-    public function failedManifestIsRecordedWithWarning(): void
+    /**
+     * Ensures a failed provider listed again after the provider that removes a destination keeps that destination: its
+     * last place in `allowed-packages` decides.
+     */
+    public function entryOfAFailedProviderListedAfterTheRemovalIsNotAnOrphan(): void
     {
         $project = (new InspectionProject($this->tempDir))
-            ->composer(['p/a'])
-            ->provider('p/a', ['a.txt' => "a\n"])
-            ->file('vendor/p/a/composer.json', '{broken');
-
-        $state = ExpectedState::build($project->context(), []);
+            ->composer(['p/broken', 'p/late', 'p/broken'])
+            ->provider('p/broken', ['b.txt' => "b\n"])
+            ->provider('p/late', ['l.txt' => "l\n"], remove: ['x.txt'])
+            ->file('vendor/p/broken/composer.json', '{broken');
 
         Assert::same(
-            [$state->hasFailed('p/a'), $state->mapping('a.txt'), $state->warnings],
-            [true, null, [Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage('p/a', PhpMessageHelper::jsonError('{broken'))]],
-            'Failed provider must be marked, contribute no mapping and be reported.',
+            ExpectedState::build($project->context(), [])->shipsUnknown('x.txt', 'p/broken'),
+            true,
+            'The failed provider is applied after the removal, so it may still ship the destination.',
         );
     }
 
     /**
-     * Ensures an ignored destination recorded for a provider that failed to load is an orphan, while the other files
-     * of that provider are not.
+     * Ensures a destination recorded for a provider that failed to load is an orphan only when it is taken away from
+     * it: by the project's `ignore` or by the `remove` of a provider that is listed after it and was applied.
      */
-    public function ignoredEntryOfAFailedProviderIsAnOrphan(): void
+    public function entryTakenAwayFromAFailedProviderIsAnOrphan(): void
     {
         $project = (new InspectionProject($this->tempDir))
-            ->composer(['p/broken'], ['docs/*.md'])
+            ->composer(['p/early', 'p/broken', 'p/late', 'p/rejected', 'p/last'], ['docs/*.md'])
+            ->provider('p/early', ['e.txt' => "e\n"], remove: ['early.txt'])
             ->provider('p/broken', ['b.txt' => "b\n"])
+            ->provider('p/late', ['l.txt' => "l\n"], remove: ['late/*.txt'])
+            ->provider('p/rejected', ['r.txt' => "r\n"], extends: ['p/missing'], remove: ['rejected.txt'])
+            ->provider('p/last', ['z.txt' => "z\n"], remove: ['last.txt'])
             ->file('vendor/p/broken/composer.json', '{broken');
 
         $state = ExpectedState::build($project->context(), []);
@@ -65,12 +72,42 @@ final class ExpectedStateTest
 
         Assert::same(
             [
-                array_keys($state->orphans(['b.txt' => $entry, 'docs/b.md' => $entry, 123 => $entry])),
-                $state->isIgnored('docs/b.md'),
-                $state->isIgnored('b.txt'),
+                array_keys(
+                    $state->orphans(
+                        [
+                            'b.txt' => $entry,
+                            'docs/b.md' => $entry,
+                            'early.txt' => $entry,
+                            'late/x.txt' => $entry,
+                            'rejected.txt' => $entry,
+                            'last.txt' => $entry,
+                            123 => $entry,
+                        ],
+                    ),
+                ),
+                $state->shipsUnknown('b.txt', 'p/broken'),
+                $state->shipsUnknown('late/x.txt', 'p/broken'),
+                $state->shipsUnknown('late/x.txt', 'p/rejected'),
+                $state->shipsUnknown('gone.txt', 'p/late'),
             ],
-            [['docs/b.md'], true, false],
-            'Only the ignored destination must be an orphan while its provider cannot be loaded.',
+            [['docs/b.md', 'late/x.txt', 'last.txt'], true, false, true, false],
+            'Only the destinations ignored or removed after the failed provider must be orphans.',
+        );
+    }
+
+    public function failedManifestIsRecordedWithWarning(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/a'])
+            ->provider('p/a', ['a.txt' => "a\n"])
+            ->file('vendor/p/a/composer.json', '{broken');
+
+        $state = ExpectedState::build($project->context(), []);
+
+        Assert::same(
+            [$state->hasFailed('p/a'), $state->mapping('a.txt'), $state->warnings],
+            [true, null, [Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage('p/a', PhpMessageHelper::jsonError('{broken'))]],
+            'Failed provider must be marked, contribute no mapping and be reported.',
         );
     }
 

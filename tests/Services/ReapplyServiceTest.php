@@ -914,6 +914,37 @@ final class ReapplyServiceTest
         );
     }
 
+    /**
+     * Ensures a file that a later provider takes away with `remove` is not reapplied although the provider recorded
+     * for it failed to load.
+     */
+    public function removedFileOfAProviderThatFailedToLoadIsNotReapplied(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['a.txt' => "v1\n"])
+            ->provider('p/b', ['b.txt' => "b\n"], remove: ['a.txt'])
+            ->file('a.txt', "v1\n")
+            ->track('a.txt', 'p/a')
+            ->stub('p/a', 'a.txt', "v2\n")
+            ->composer(['p/a', 'p/b'])
+            ->file('vendor/p/a/composer.json', '{broken');
+
+        $out = new BufferedOutputWriter();
+
+        $this->reapply($project, $out, 'a.txt', force: true);
+
+        FileAssert::contentSame(
+            "{$this->tempDir}/a.txt",
+            "v1\n",
+            'The removed file must not be written.',
+        );
+        Assert::same(
+            $out->stderrBuffer,
+            ConsoleMessage::REAPPLY_ORPHANED->getMessage('a.txt') . PHP_EOL,
+            'The file must be reported as orphaned.',
+        );
+    }
+
     #[DataSet(['append'], 'append')]
     #[DataSet(['prepend'], 'prepend')]
     public function satisfiedMergeFileIsUpToDate(string $mode): void

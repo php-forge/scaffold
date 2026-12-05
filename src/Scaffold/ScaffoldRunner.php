@@ -98,6 +98,7 @@ final readonly class ScaffoldRunner
         bool $force = false,
     ): ScaffoldSummary {
         $merged = [];
+        $overrides = [];
         $providerEntries = [];
 
         $loaded = $this->loadManifests($config, $providers);
@@ -170,19 +171,13 @@ final readonly class ScaffoldRunner
                 continue;
             }
 
-            foreach (MappingMerger::merge($merged, $mappings) as [$mapping, $previous]) {
-                $this->out->writeStdout(
-                    ConsoleMessage::SCAFFOLD_OVERRIDE->getMessage(
-                        $mapping->destination,
-                        $mapping->providerName,
-                        $previous->providerName,
-                    ),
-                );
-            }
+            $overrides = [...$overrides, ...MappingMerger::merge($merged, $mappings)];
         }
 
         // The project has the last word: a destination it ignores is taken from no provider.
         MappingMerger::remove($merged, $config->ignore);
+
+        $this->reportOverrides($overrides, $merged);
 
         if ($merged === []) {
             if ($this->lockFile->exists()) {
@@ -523,6 +518,43 @@ final readonly class ScaffoldRunner
             $this->out->writeStderr(
                 $line,
             );
+        }
+    }
+
+    /**
+     * Writes one notice per pair of providers with the number of files the winner takes from the other, counting only
+     * the overrides that still decide who writes the file.
+     *
+     * @param list<array{FileMapping, FileMapping}> $overrides Pairs of a mapping and the mapping it replaced.
+     * @param array<array-key, FileMapping> $merged Final mappings keyed by destination.
+     */
+    private function reportOverrides(array $overrides, array $merged): void
+    {
+        $counts = [];
+
+        foreach ($overrides as [$mapping, $previous]) {
+            // An override that a later provider, a `remove` or the project's `ignore` undid is not reported.
+            if (($merged[$mapping->destination] ?? null) === $mapping) {
+                $counts[$mapping->providerName][$previous->providerName] ??= 0;
+                $counts[$mapping->providerName][$previous->providerName]++;
+            }
+        }
+
+        foreach ($counts as $winner => $losers) {
+            foreach ($losers as $loser => $count) {
+                $this->out->writeStdout(
+                    ConsoleMessage::SCAFFOLD_OVERRIDE->getMessage(
+                        $winner,
+                        $count,
+                        ConsoleMessage::plural(
+                            $count,
+                            ConsoleMessage::FRAGMENT_FILE,
+                            ConsoleMessage::FRAGMENT_FILES,
+                        ),
+                        $loser,
+                    ),
+                );
+            }
         }
     }
 

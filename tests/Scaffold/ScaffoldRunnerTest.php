@@ -448,7 +448,7 @@ final class ScaffoldRunnerTest
             ],
             [
                 'p/layer',
-                Message::SCAFFOLD_OVERRIDE->getMessage('a.txt', 'p/layer', 'p/base') . PHP_EOL,
+                Message::SCAFFOLD_OVERRIDE->getMessage('p/layer', 1, 'file', 'p/base') . PHP_EOL,
                 Message::SCAFFOLD_PROVIDER_NOT_INSTALLED->getMessage('p/missing') . PHP_EOL,
             ],
             'The lock and the override notice must name the layer over its base.',
@@ -725,6 +725,41 @@ final class ScaffoldRunnerTest
                 1,
             ],
             'Orphan must be reported and counted without mappings.',
+        );
+    }
+
+    /**
+     * Ensures overrides are reported once per pair of providers with the number of files, counting only the ones
+     * that still decide who writes the file after later providers, `remove` and `ignore`.
+     */
+    public function overridesAreReportedOncePerProviderPair(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->provider(
+                'p/base',
+                ['a.txt' => "a\n", 'b.txt' => "b\n", 'c.txt' => "c\n", 'd.txt' => "d\n", 'e.txt' => "e\n"],
+            )
+            ->provider('p/layer', ['a.txt' => "a\n", 'b.txt' => "b\n", 'c.txt' => "c\n", 'd.txt' => "d\n"])
+            ->provider('p/top', ['c.txt' => "c\n", 'e.txt' => "e\n", 'f.txt' => "f\n"], remove: ['d.txt']);
+
+        $out = new BufferedOutputWriter();
+
+        $this->runner(['p/base', 'p/layer', 'p/top'], $out)
+            ->run(
+                new ProjectConfig(['p/base', 'p/layer', 'p/top'], ignore: ['e.txt']),
+                [
+                    'p/base' => new ProviderPackage('p/base', '1.0.0', "{$this->tempDir}/vendor/p/base"),
+                    'p/layer' => new ProviderPackage('p/layer', '1.0.0', "{$this->tempDir}/vendor/p/layer"),
+                    'p/top' => new ProviderPackage('p/top', '1.0.0', "{$this->tempDir}/vendor/p/top"),
+                ],
+                $this->tempDir,
+            );
+
+        Assert::same(
+            $out->stdoutBuffer,
+            Message::SCAFFOLD_OVERRIDE->getMessage('p/layer', 2, 'files', 'p/base') . PHP_EOL
+            . Message::SCAFFOLD_OVERRIDE->getMessage('p/top', 1, 'file', 'p/layer') . PHP_EOL,
+            'Each pair must be reported once, without the overrides that were undone.',
         );
     }
 
