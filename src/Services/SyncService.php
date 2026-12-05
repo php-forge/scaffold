@@ -7,7 +7,7 @@ namespace PHPForge\Scaffold\Services;
 use PHPForge\Scaffold\Config\ProjectContext;
 use PHPForge\Scaffold\Console\{ExitCode, Message, OutputWriter};
 use PHPForge\Scaffold\Exception\ScaffoldException;
-use PHPForge\Scaffold\Manifest\{ManifestExpander, ManifestLoader, ManifestSchema};
+use PHPForge\Scaffold\Manifest\{FileMapping, ManifestExpander, ManifestLoader, ManifestSchema};
 use PHPForge\Scaffold\Scaffold\{ExpectedState, FileApplier, ScaffoldRunner, ScaffoldSummary};
 use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use PHPForge\Scaffold\Security\PathValidator;
@@ -140,48 +140,22 @@ final class SyncService
         $changes = 0;
         $unchanged = 0;
 
-        $validator = new PathValidator();
-        $previewer = new ApplyPreviewer();
-        $renderer = new DiffService();
+        foreach ($expected->all() as $destination => $mapping) {
+            $outcome = $this->previewEntry(
+                $mapping,
+                $data['files'][$destination] ?? null,
+                $context->projectRoot,
+                $out,
+                $force,
+                $decorated,
+            );
 
-        foreach ($expected->all() as $key => $mapping) {
-            // PHP turns integer-like destinations ("123") into integer array keys.
-            $destination = (string) $key;
-
-            $entry = $data['files'][$destination] ?? null;
-
-            if (($entry['ejected'] ?? false) === true) {
-                continue;
-            }
-
-            try {
-                $validator->validateDestination($destination, $context->projectRoot);
-                $validator->validateSource($mapping->source, $mapping->providerPath);
-
-                $preview = $previewer->preview($mapping, $context->projectRoot, $entry);
-            } catch (RuntimeException $e) {
-                $out->writeStderr(
-                    Message::COMMAND_FILE_ERROR->getMessage($destination, $e->getMessage()),
-                );
-
-                $errors++;
-
-                continue;
-            }
-
-            if ($force && $preview->userModified) {
-                $preview = new ApplyPreview($mapping, $preview->exists, $preview->current, $preview->proposed);
-            }
-
-            $renderer->renderPreview($preview, $out, $decorated);
-
-            $writes = $preview->changes() && !$preview->informational && !$preview->userModified;
-
-            if ($writes || $entry === null) {
-                $changes++;
-            } else {
-                $unchanged++;
-            }
+            match ($outcome) {
+                EntryOutcome::Changed => $changes++,
+                EntryOutcome::Failed => $errors++,
+                EntryOutcome::Skipped => null,
+                EntryOutcome::Unchanged => $unchanged++,
+            };
         }
 
         $orphans = $expected->orphanReport($data['files']);
@@ -206,5 +180,56 @@ final class SyncService
         }
 
         return $exitCode && $changes > 0 ? ExitCode::Error->value : ExitCode::Ok->value;
+    }
+
+    /**
+     * Prints the change applying one expected mapping would make; an ejected file is left out.
+     *
+     * @param FileMapping $mapping Expected mapping of the destination.
+     * @param LockEntry|null $entry Lock entry of the destination, or `null` when it is not tracked yet.
+     * @param string $projectRoot Absolute path to the project root.
+     * @param OutputWriter $out Output sink.
+     * @param bool $force Whether to preview a user-modified or adopted `replace` file as overwritten.
+     * @param bool $decorated Whether to color the diff.
+     *
+     * @return EntryOutcome `Changed` when applying would write the file or record a new entry, `Unchanged` when it
+     * would not, `Skipped` for an ejected file, or `Failed` when a path is unsafe or a file cannot be read.
+     */
+    private function previewEntry(
+        FileMapping $mapping,
+        array|null $entry,
+        string $projectRoot,
+        OutputWriter $out,
+        bool $force,
+        bool $decorated,
+    ): EntryOutcome {
+        if (($entry['ejected'] ?? false) === true) {
+            return EntryOutcome::Skipped;
+        }
+
+        $validator = new PathValidator();
+
+        try {
+            $validator->validateDestination($mapping->destination, $projectRoot);
+            $validator->validateSource($mapping->source, $mapping->providerPath);
+
+            $preview = (new ApplyPreviewer())->preview($mapping, $projectRoot, $entry);
+        } catch (RuntimeException $e) {
+            $out->writeStderr(
+                Message::COMMAND_FILE_ERROR->getMessage($mapping->destination, $e->getMessage()),
+            );
+
+            return EntryOutcome::Failed;
+        }
+
+        if ($force && $preview->userModified) {
+            $preview = new ApplyPreview($mapping, $preview->exists, $preview->current, $preview->proposed);
+        }
+
+        (new DiffService())->renderPreview($preview, $out, $decorated);
+
+        $writes = $preview->changes() && !$preview->informational && !$preview->userModified;
+
+        return $writes || $entry === null ? EntryOutcome::Changed : EntryOutcome::Unchanged;
     }
 }

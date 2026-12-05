@@ -172,6 +172,26 @@ final class SyncServiceTest
         );
     }
 
+    public function dryRunKeepsPreviewingFilesAfterAnEjectedOne(): void
+    {
+        $project = $this->seedProject()
+            ->file('a.txt', "mine\n")
+            ->track('a.txt', 'p/a', extra: ['ejected' => true]);
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            (new SyncService())->run($project->context(), $out, dryRun: true, exitCode: true),
+            1,
+            "Exit code must be '1': the file after the ejected one is still pending.",
+        );
+        Assert::string($out->stdoutBuffer)->contains(
+            ConsoleMessage::DIFF_PREVIEW_HEADER->getMessage('.gitignore', 'append', 'p/a', '') . PHP_EOL
+            . "--- a/.gitignore\n+++ b/.gitignore\n@@ -0,0 +1 @@\n+/vendor" . PHP_EOL,
+            'The file after the ejected one must still be previewed.',
+        );
+    }
+
     public function dryRunLeavesEjectedFilesOutOfThePreview(): void
     {
         $project = $this->seedProject()
