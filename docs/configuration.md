@@ -20,7 +20,11 @@ read, even when they ship a manifest.
 ```
 
 - **Order matters.** When two providers ship the same destination, the provider listed later wins, and the run prints
-  `[scaffold] "<file>" from "<later>" overrides "<earlier>" (last provider in allowed-packages wins).`
+  one line per pair of providers:
+  `[scaffold] "<later>" overrides 2 files of "<earlier>" (last provider in allowed-packages wins).` A file counts once,
+  for the provider that ends up shipping it and the one it took it from; an override that a later provider, a `remove`
+  or `ignore` undoes is not counted. The `Provider` column of `vendor/bin/scaffold status` names the provider of each
+  file.
 - A listed package that is not installed produces a warning that names the fix:
   `[scaffold] Provider "<name>" is allowed but not installed; check extra.scaffold.allowed-packages or require it.`
 - Entries that are not strings are ignored with `[scaffold] Non-string entry in allowed-packages ignored.`

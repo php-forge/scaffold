@@ -27,6 +27,23 @@ To keep the 0.3 behavior, name the mode in the manifest of the overriding provid
 }
 ```
 
+### Overrides are reported once per pair of providers
+
+In 0.3 every run printed one line for each file that a later provider took from an earlier one:
+
+```text
+[scaffold] "config/web.php" from "acme/layer" overrides "acme/base" (last provider in allowed-packages wins).
+```
+
+From 0.4 the run prints one line per pair of providers, with the number of files:
+
+```text
+[scaffold] "acme/layer" overrides 12 files of "acme/base" (last provider in allowed-packages wins).
+```
+
+A script that reads the old line has to change. To see which provider writes each file, run
+`vendor/bin/scaffold status`.
+
 ## Upgrading from yii2-extensions/scaffold 0.2.x to php-forge/scaffold 0.3.x
 
 ### Rename the package

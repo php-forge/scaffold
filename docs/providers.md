@@ -72,6 +72,8 @@ A layer can also drop files of its base with `remove`:
   applied later can ship the same destination again.
 - In a new project the removed files are never written. In a project that already has them they become orphans: every
   run lists them, and `vendor/bin/scaffold prune --force` deletes the ones you did not edit.
+- They are orphans even while the manifest of the provider that wrote them cannot be loaded, as long as the provider
+  that removes them is listed after it in `allowed-packages`.
 
 ## External manifest
 

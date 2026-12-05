@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat!: a provider that overrides a file without naming a mode inherits the mode and merge strategy of the provider it overrides.
 - feat: add the `remove` manifest key so a provider takes destinations away from the providers applied before it.
 - feat: add `extra.scaffold.ignore` so a project takes the listed destinations from no provider.
+- feat!: report overrides once per pair of providers, and show in `status` the provider that writes a file whose owner changes.
 
 ## 0.3.0 December 05, 2026
 

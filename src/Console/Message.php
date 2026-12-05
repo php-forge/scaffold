@@ -389,7 +389,7 @@ enum Message: string
     /**
      * Notice when a later provider overrides the destination of an earlier one.
      */
-    case SCAFFOLD_OVERRIDE = '[scaffold] "%s" from "%s" overrides "%s" (last provider in allowed-packages wins).';
+    case SCAFFOLD_OVERRIDE = '[scaffold] "%s" overrides %d %s of "%s" (last provider in allowed-packages wins).';
 
     /**
      * Warning when the source permissions cannot be copied onto the destination.
@@ -456,6 +456,11 @@ enum Message: string
      * Notice when the lock file tracks no file.
      */
     case STATUS_NO_FILES = '[scaffold] No files tracked in scaffold-lock.json.';
+
+    /**
+     * Provider cell of the status table for a file that another provider writes on the next run.
+     */
+    case STATUS_OWNER_CHANGE = '%s -> %s';
 
     /**
      * Warning when the locked provider version differs from the installed one.

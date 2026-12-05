@@ -33,6 +33,8 @@ use function json_encode;
  * the provider files not tracked yet as `pending`.
  *
  * @phpstan-import-type LockEntry from LockFile
+ *
+ * @phpstan-type FileReport array{provider: string, mode: string, status: string, next-provider?: string}
  */
 final class StatusService
 {
@@ -153,7 +155,7 @@ final class StatusService
     /**
      * Returns the number of files in each state, keyed by state value in summary order.
      *
-     * @param array<array-key, array{provider: string, mode: string, status: string}> $statuses File statuses.
+     * @param array<array-key, FileReport> $statuses File statuses.
      *
      * @return array<string, int> Counts keyed by state value.
      */
@@ -173,7 +175,7 @@ final class StatusService
     /**
      * Encodes the status report as a pretty-printed JSON document.
      *
-     * @param array<array-key, array{provider: string, mode: string, status: string}> $statuses File statuses.
+     * @param array<array-key, FileReport> $statuses File statuses.
      * @param array<string, array{lock: string|null, installed: string|null}> $providers Provider versions.
      * @param array<string, int> $counts Counts keyed by state value.
      *
@@ -207,7 +209,7 @@ final class StatusService
      * @param ProjectContext $context Project to evaluate.
      *
      * @return array{
-     *   files: array<array-key, array{provider: string, mode: string, status: string}>,
+     *   files: array<array-key, FileReport>,
      *   providers: array<string, array{lock: string|null, installed: string|null}>,
      *   notices: list<string>,
      * } File statuses, provider versions from the lock and the installed packages, and stderr notices.
@@ -252,6 +254,17 @@ final class StatusService
                 'mode' => $entry['mode'],
                 'status' => $status->value,
             ];
+
+            // Another provider ships the file now, so it is the owner once a run writes the file. An ejected file is
+            // never written, and a recorded provider that failed to load keeps its files.
+            $changesOwner = $mapping !== null
+                && $mapping->providerName !== $entry['provider']
+                && $status !== FileStatus::Ejected
+                && !$expected->hasFailed($entry['provider']);
+
+            if ($changesOwner) {
+                $files[$destination]['next-provider'] = $mapping->providerName;
+            }
         }
 
         foreach ($expected->all() as $mapping) {
@@ -315,7 +328,9 @@ final class StatusService
             $validator->validateDestination($destination, $context->projectRoot);
 
             if ($mapping === null) {
-                return $expected->hasFailed($entry['provider']) ? FileStatus::Error : FileStatus::Orphan;
+                return $expected->shipsUnknown($destination, $entry['provider'])
+                    ? FileStatus::Error
+                    : FileStatus::Orphan;
             }
 
             $validator->validateSource($mapping->source, $mapping->providerPath);
@@ -339,7 +354,7 @@ final class StatusService
     /**
      * Writes the status table and the summary line, or the empty-lock message.
      *
-     * @param array<array-key, array{provider: string, mode: string, status: string}> $statuses File statuses.
+     * @param array<array-key, FileReport> $statuses File statuses.
      * @param array<string, int> $counts Counts keyed by state value.
      * @param OutputWriter $out Output sink.
      */
@@ -356,7 +371,11 @@ final class StatusService
         $rows = [];
 
         foreach ($statuses as $destination => $info) {
-            $rows[] = [(string) $destination, $info['provider'], $info['mode'], $info['status']];
+            $provider = isset($info['next-provider'])
+                ? ConsoleMessage::STATUS_OWNER_CHANGE->getMessage($info['provider'], $info['next-provider'])
+                : $info['provider'];
+
+            $rows[] = [(string) $destination, $provider, $info['mode'], $info['status']];
         }
 
         foreach (Table::render(['File', 'Provider', 'Mode', 'Status'], $rows) as $line) {

@@ -22,6 +22,7 @@ use Testo\Test;
 use function array_keys;
 use function array_map;
 use function implode;
+use function is_array;
 use function json_decode;
 use function str_repeat;
 use function symlink;
@@ -115,6 +116,104 @@ final class StatusServiceTest
             . 'new.txt  p/a       replace  pending' . PHP_EOL
             . self::summary(2, ['synced' => 1, 'pending' => 1]) . PHP_EOL,
             'Untracked provider file must be listed as pending and counted.',
+        );
+    }
+
+    /**
+     * Ensures a file recorded for a provider that failed to load names no next provider, although a loaded provider
+     * ships the same destination: the failed provider keeps its files.
+     */
+    public function fileOfAFailedProviderNamesNoNextProvider(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/other', 'p/broken'])
+            ->provider('p/other', ['a.txt' => "a\n"])
+            ->provider('p/broken', ['a.txt' => "a\n"])
+            ->file('a.txt', "a\n")
+            ->track('a.txt', 'p/broken')
+            ->file('vendor/p/broken/composer.json', '{broken');
+
+        $out = new BufferedOutputWriter();
+
+        (new StatusService())->run($project->context(), $out, true);
+
+        Assert::same(
+            self::files($out->stdoutBuffer),
+            ['a.txt' => ['provider' => 'p/broken', 'mode' => 'replace', 'status' => 'synced']],
+            'The file must keep its recorded provider without a next one.',
+        );
+    }
+
+    /**
+     * Ensures a tracked file that another provider ships now names that provider, in the table and in the JSON
+     * document; a file that keeps its owner and an ejected file, which no run writes, do not.
+     */
+    public function fileThatChangesOwnerNamesTheNextProvider(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/base', 'p/layer'])
+            ->provider('p/base', ['a.txt' => "base\n", 'b.txt' => "b\n", 'c.txt' => "c\n"])
+            ->provider('p/layer', ['a.txt' => "layer\n", 'c.txt' => "layer\n"])
+            ->file('a.txt', "base\n")
+            ->file('b.txt', "b\n")
+            ->file('c.txt', "c\n")
+            ->track('a.txt', 'p/base')
+            ->track('b.txt', 'p/base')
+            ->track('c.txt', 'p/base', extra: ['ejected' => true]);
+
+        $table = new BufferedOutputWriter();
+        $json = new BufferedOutputWriter();
+
+        (new StatusService())->run($project->context(), $table);
+        (new StatusService())->run($project->context(), $json, true);
+
+        Assert::same(
+            [$table->stdoutBuffer, self::files($json->stdoutBuffer)],
+            [
+                'File   Provider           Mode     Status' . PHP_EOL
+                . str_repeat('-', 43) . PHP_EOL
+                . 'a.txt  p/base -> p/layer  replace  outdated' . PHP_EOL
+                . 'b.txt  p/base             replace  synced' . PHP_EOL
+                . 'c.txt  p/base             replace  ejected' . PHP_EOL
+                . self::summary(3, ['synced' => 1, 'outdated' => 1, 'ejected' => 1]) . PHP_EOL,
+                [
+                    'a.txt' => [
+                        'provider' => 'p/base',
+                        'mode' => 'replace',
+                        'status' => 'outdated',
+                        'next-provider' => 'p/layer',
+                    ],
+                    'b.txt' => ['provider' => 'p/base', 'mode' => 'replace', 'status' => 'synced'],
+                    'c.txt' => ['provider' => 'p/base', 'mode' => 'replace', 'status' => 'ejected'],
+                ],
+            ],
+            'Only the file another provider writes on the next run must name its next provider.',
+        );
+    }
+
+    /**
+     * Ensures an entry of a provider that failed to load is an orphan when the project ignores its destination, and
+     * an error otherwise.
+     */
+    public function ignoredEntryOfAFailedProviderIsAnOrphan(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/a'], ['a.txt'])
+            ->provider('p/a', ['a.txt' => "a\n", 'b.txt' => "b\n"])
+            ->file('a.txt', "a\n")
+            ->file('b.txt', "b\n")
+            ->track('a.txt', 'p/a')
+            ->track('b.txt', 'p/a')
+            ->file('vendor/p/a/composer.json', '{broken');
+
+        $out = new BufferedOutputWriter();
+
+        (new StatusService())->run($project->context(), $out, true);
+
+        Assert::same(
+            array_column(self::files($out->stdoutBuffer), 'status'),
+            ['orphan', 'error'],
+            'The ignored file must be an orphan and the other one an error.',
         );
     }
 
@@ -457,6 +556,18 @@ final class StatusServiceTest
             . PHP_EOL,
             'Manifest failure must be the only stderr line.',
         );
+    }
+
+    /**
+     * Returns the `files` section of a JSON status report.
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function files(string $json): array
+    {
+        $document = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+
+        return is_array($document) && is_array($document['files'] ?? null) ? $document['files'] : [];
     }
 
     /**

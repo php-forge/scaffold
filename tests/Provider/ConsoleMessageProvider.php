@@ -347,8 +347,8 @@ final class ConsoleMessageProvider
                 '[scaffold]   ... and 3 more',
             ],
             'SCAFFOLD_OVERRIDE' => [
-                ['a.txt', 'p/b', 'p/a'],
-                '[scaffold] "a.txt" from "p/b" overrides "p/a" (last provider in allowed-packages wins).',
+                ['p/b', 2, 'files', 'p/a'],
+                '[scaffold] "p/b" overrides 2 files of "p/a" (last provider in allowed-packages wins).',
             ],
             'SCAFFOLD_PERMISSIONS_COPY_FAILED' => [
                 ['/vendor/p/a/stubs/bin/run', '/project/bin/run'],
@@ -399,6 +399,10 @@ final class ConsoleMessageProvider
             'STATUS_NO_FILES' => [
                 [],
                 '[scaffold] No files tracked in scaffold-lock.json.',
+            ],
+            'STATUS_OWNER_CHANGE' => [
+                ['p/a', 'p/b'],
+                'p/a -> p/b',
             ],
             'STATUS_PROVIDER_DRIFT' => [
                 ['p/a', '1.0.0', '1.1.0'],

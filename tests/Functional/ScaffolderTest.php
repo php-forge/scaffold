@@ -464,7 +464,7 @@ final class ScaffolderTest
         );
         Assert::same(
             $io->getOutput(),
-            ConsoleMessage::SCAFFOLD_OVERRIDE->getMessage('app.php', $winner, $loser) . PHP_EOL,
+            ConsoleMessage::SCAFFOLD_OVERRIDE->getMessage($winner, 1, 'file', $loser) . PHP_EOL,
             'The collision must be reported once, naming both providers.',
         );
     }

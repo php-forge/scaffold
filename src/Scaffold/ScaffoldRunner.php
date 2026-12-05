@@ -22,6 +22,7 @@ use PHPForge\Scaffold\Scaffold\Modes\{
 use Throwable;
 
 use function array_filter;
+use function array_intersect_key;
 use function array_keys;
 use function array_map;
 use function array_shift;
@@ -98,6 +99,7 @@ final readonly class ScaffoldRunner
         bool $force = false,
     ): ScaffoldSummary {
         $merged = [];
+        $overrides = [];
         $providerEntries = [];
 
         $loaded = $this->loadManifests($config, $providers);
@@ -160,6 +162,9 @@ final readonly class ScaffoldRunner
             // Removals apply even when every file of the provider is excluded and it ships nothing itself.
             MappingMerger::remove($merged, $manifest->remove);
 
+            // A removed destination forgets who overrode it: a provider that ships it again starts from nothing.
+            $overrides = array_intersect_key($overrides, $merged);
+
             if ($mappings === []) {
                 $this->out->writeStderr(
                     ConsoleMessage::SCAFFOLD_PROVIDER_MAPPINGS_EMPTY->getMessage($name),
@@ -171,18 +176,14 @@ final readonly class ScaffoldRunner
             }
 
             foreach (MappingMerger::merge($merged, $mappings) as [$mapping, $previous]) {
-                $this->out->writeStdout(
-                    ConsoleMessage::SCAFFOLD_OVERRIDE->getMessage(
-                        $mapping->destination,
-                        $mapping->providerName,
-                        $previous->providerName,
-                    ),
-                );
+                $overrides[$mapping->destination] = [$mapping->providerName, $previous->providerName];
             }
         }
 
         // The project has the last word: a destination it ignores is taken from no provider.
         MappingMerger::remove($merged, $config->ignore);
+
+        $this->reportOverrides(array_intersect_key($overrides, $merged));
 
         if ($merged === []) {
             if ($this->lockFile->exists()) {
@@ -523,6 +524,39 @@ final readonly class ScaffoldRunner
             $this->out->writeStderr(
                 $line,
             );
+        }
+    }
+
+    /**
+     * Writes one notice per pair of providers with the number of files the winner takes from the other.
+     *
+     * @param array<array-key, array{string, string}> $overrides Winner and overridden provider of each destination
+     * that is still shipped, keyed by destination.
+     */
+    private function reportOverrides(array $overrides): void
+    {
+        $counts = [];
+
+        foreach ($overrides as [$winner, $loser]) {
+            $counts[$winner][$loser] ??= 0;
+            $counts[$winner][$loser]++;
+        }
+
+        foreach ($counts as $winner => $losers) {
+            foreach ($losers as $loser => $count) {
+                $this->out->writeStdout(
+                    ConsoleMessage::SCAFFOLD_OVERRIDE->getMessage(
+                        $winner,
+                        $count,
+                        ConsoleMessage::plural(
+                            $count,
+                            ConsoleMessage::FRAGMENT_FILE,
+                            ConsoleMessage::FRAGMENT_FILES,
+                        ),
+                        $loser,
+                    ),
+                );
+            }
         }
     }
 

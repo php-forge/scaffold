@@ -45,6 +45,33 @@ final class MappingMergerTest
     }
 
     /**
+     * Ensures a provider applied again keeps the mode and merge strategy it inherited in its first turn, without a
+     * second override.
+     */
+    public function mappingAppliedAgainKeepsWhatItInherited(): void
+    {
+        $merged = [];
+
+        $layer = new FileMapping('a.txt', 'l', FileMode::Replace, 'p/layer', '/layer', null, false);
+
+        MappingMerger::merge(
+            $merged,
+            [new FileMapping('a.txt', 's', FileMode::Append, 'p/base', '/base', MergeStrategyKind::Ini)],
+        );
+        MappingMerger::merge($merged, [$layer]);
+
+        $overrides = MappingMerger::merge($merged, [$layer]);
+
+        $kept = $merged['a.txt'] ?? null;
+
+        Assert::same(
+            [$overrides, $kept?->mode, $kept?->mergeStrategy, $kept?->providerName],
+            [[], FileMode::Append, MergeStrategyKind::Ini, 'p/layer'],
+            'The second turn must keep the inherited mode and strategy and report no override.',
+        );
+    }
+
+    /**
      * Ensures a later mapping of the same provider keeps its own default mode.
      */
     public function mappingOfTheSameProviderDoesNotInheritItsEarlierMode(): void

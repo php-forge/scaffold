@@ -30,8 +30,10 @@ provider listed later in `allowed-packages` wins, except that a provider is alwa
 manifest `extends`; `extends` orders and grants nothing, and an extended provider that is not allowed and installed
 fails the run. A provider that overrides a destination without naming a mode for it inherits the mode and merge strategy
 of the provider it overrides. `remove` takes destinations away from the providers applied before; files already written
-become orphans. The lock records per file `hash` (the destination as scaffold last left it) and `stub-hash` (the
-provider source at that moment).
+become orphans. A run reports overrides once per pair of providers, counting only the override that decides each file in
+the end; `status` shows `<recorded> -> <next>` for a file that another provider ships now, which becomes its owner when
+a run or `reapply` writes the file. The lock records per file `hash` (the destination as scaffold last left it) and
+`stub-hash` (the provider source at that moment).
 
 Do not "fix" these intended behaviors:
 

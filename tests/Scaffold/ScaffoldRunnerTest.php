@@ -448,7 +448,7 @@ final class ScaffoldRunnerTest
             ],
             [
                 'p/layer',
-                Message::SCAFFOLD_OVERRIDE->getMessage('a.txt', 'p/layer', 'p/base') . PHP_EOL,
+                Message::SCAFFOLD_OVERRIDE->getMessage('p/layer', 1, 'file', 'p/base') . PHP_EOL,
                 Message::SCAFFOLD_PROVIDER_NOT_INSTALLED->getMessage('p/missing') . PHP_EOL,
             ],
             'The lock and the override notice must name the layer over its base.',
@@ -725,6 +725,129 @@ final class ScaffoldRunnerTest
                 1,
             ],
             'Orphan must be reported and counted without mappings.',
+        );
+    }
+
+    /**
+     * Ensures a provider listed twice keeps the override it made in its first turn and the mode it inherited there.
+     */
+    public function overrideAndInheritedModeSurviveAProviderListedTwice(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['x.txt' => "a\n"], ['x.txt' => 'preserve'])
+            ->provider('p/b', ['x.txt' => "b\n"]);
+
+        $out = new BufferedOutputWriter();
+
+        $this->runner(['p/a', 'p/b'], $out)
+            ->run(
+                new ProjectConfig(['p/a', 'p/b', 'p/b']),
+                [
+                    'p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a"),
+                    'p/b' => new ProviderPackage('p/b', '1.0.0', "{$this->tempDir}/vendor/p/b"),
+                ],
+                $this->tempDir,
+            );
+
+        Assert::same(
+            [$out->stdoutBuffer, $project->lock()->read()['files']['x.txt']['mode'] ?? null],
+            [Message::SCAFFOLD_OVERRIDE->getMessage('p/b', 1, 'file', 'p/a') . PHP_EOL, 'preserve'],
+            'The override must be reported once and the file must keep the inherited mode.',
+        );
+    }
+
+    /**
+     * Ensures an override whose destination a later provider removes is forgotten, although the overriding provider is
+     * listed again and ships the destination into the empty place.
+     */
+    public function overrideOfARemovedDestinationIsNotReportedWhenItIsShippedAgain(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['x.txt' => "a\n"], ['x.txt' => 'replace'])
+            ->provider('p/b', ['x.txt' => "b\n"], ['x.txt' => 'replace'])
+            ->provider('p/remove', ['r.txt' => "r\n"], remove: ['x.txt']);
+
+        $out = new BufferedOutputWriter();
+
+        $this->runner(['p/a', 'p/b', 'p/remove'], $out)
+            ->run(
+                new ProjectConfig(['p/a', 'p/b', 'p/remove', 'p/b']),
+                [
+                    'p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a"),
+                    'p/b' => new ProviderPackage('p/b', '1.0.0', "{$this->tempDir}/vendor/p/b"),
+                    'p/remove' => new ProviderPackage('p/remove', '1.0.0', "{$this->tempDir}/vendor/p/remove"),
+                ],
+                $this->tempDir,
+            );
+
+        Assert::same(
+            [$out->stdoutBuffer, file_get_contents("{$this->tempDir}/x.txt")],
+            ['', "b\n"],
+            'The file must be shipped by the repeated provider without an override notice.',
+        );
+    }
+
+    /**
+     * Ensures a destination that providers repeated in `allowed-packages` override in each of their turns is counted
+     * once, for the pair that decides it last.
+     */
+    public function overrideOfRepeatedProvidersCountsEachFileOnce(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->provider('p/a', ['a.txt' => "a\n"], ['a.txt' => 'replace'])
+            ->provider('p/b', ['a.txt' => "b\n"], ['a.txt' => 'replace']);
+
+        $out = new BufferedOutputWriter();
+
+        $this->runner(['p/a', 'p/b'], $out)
+            ->run(
+                new ProjectConfig(['p/a', 'p/b', 'p/a', 'p/b']),
+                [
+                    'p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a"),
+                    'p/b' => new ProviderPackage('p/b', '1.0.0', "{$this->tempDir}/vendor/p/b"),
+                ],
+                $this->tempDir,
+            );
+
+        Assert::same(
+            $out->stdoutBuffer,
+            Message::SCAFFOLD_OVERRIDE->getMessage('p/b', 1, 'file', 'p/a') . PHP_EOL,
+            'The single shared file must be counted once.',
+        );
+    }
+
+    /**
+     * Ensures overrides are reported once per pair of providers with the number of files, counting only the ones
+     * that still decide who writes the file after later providers, `remove` and `ignore`.
+     */
+    public function overridesAreReportedOncePerProviderPair(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->provider(
+                'p/base',
+                ['a.txt' => "a\n", 'b.txt' => "b\n", 'c.txt' => "c\n", 'd.txt' => "d\n", 'e.txt' => "e\n"],
+            )
+            ->provider('p/layer', ['a.txt' => "a\n", 'b.txt' => "b\n", 'c.txt' => "c\n", 'd.txt' => "d\n"])
+            ->provider('p/top', ['c.txt' => "c\n", 'e.txt' => "e\n", 'f.txt' => "f\n"], remove: ['d.txt']);
+
+        $out = new BufferedOutputWriter();
+
+        $this->runner(['p/base', 'p/layer', 'p/top'], $out)
+            ->run(
+                new ProjectConfig(['p/base', 'p/layer', 'p/top'], ignore: ['e.txt']),
+                [
+                    'p/base' => new ProviderPackage('p/base', '1.0.0', "{$this->tempDir}/vendor/p/base"),
+                    'p/layer' => new ProviderPackage('p/layer', '1.0.0', "{$this->tempDir}/vendor/p/layer"),
+                    'p/top' => new ProviderPackage('p/top', '1.0.0', "{$this->tempDir}/vendor/p/top"),
+                ],
+                $this->tempDir,
+            );
+
+        Assert::same(
+            $out->stdoutBuffer,
+            Message::SCAFFOLD_OVERRIDE->getMessage('p/layer', 2, 'files', 'p/base') . PHP_EOL
+            . Message::SCAFFOLD_OVERRIDE->getMessage('p/top', 1, 'file', 'p/layer') . PHP_EOL,
+            'Each pair must be reported once, without the overrides that were undone.',
         );
     }
 
