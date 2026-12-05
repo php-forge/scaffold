@@ -61,6 +61,7 @@ final class MappingMergerTest
             'The later mapping must be kept as it is.',
         );
     }
+
     /**
      * Ensures a mapping without a declared mode takes the mode and merge strategy of the mapping of another provider
      * that it overrides, and keeps what its own manifest declares.
