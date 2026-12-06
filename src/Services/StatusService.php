@@ -18,6 +18,7 @@ use Throwable;
 
 use function array_column;
 use function array_count_values;
+use function array_diff_key;
 use function array_filter;
 use function count;
 use function file_exists;
@@ -96,11 +97,13 @@ final class StatusService
         }
 
         // A `preserve` file is seeded once for the project to edit, so one it edited has not drifted from anything.
-        $unclean = array_filter(
-            $statuses,
-            static fn(array $info): bool => $info['status'] !== FileStatus::Synced->value
-                && $info['status'] !== FileStatus::Ejected->value
-                && ($info['status'] !== FileStatus::Modified->value || $info['mode'] !== FileMode::Preserve->value),
+        $unclean = array_diff_key(
+            array_filter(
+                $statuses,
+                static fn(array $info): bool => $info['status'] !== FileStatus::Synced->value
+                    && $info['status'] !== FileStatus::Ejected->value,
+            ),
+            $report['edited'],
         );
 
         return $exitCode && $unclean !== [] ? ExitCode::Error->value : ExitCode::Ok->value;
@@ -218,7 +221,9 @@ final class StatusService
      *   files: array<array-key, FileReport>,
      *   providers: array<string, array{lock: string|null, installed: string|null}>,
      *   notices: list<string>,
-     * } File statuses, provider versions from the lock and the installed packages, and stderr notices.
+     *   edited: array<array-key, true>,
+     * } File statuses, provider versions from the lock and the installed packages, stderr notices, and the
+     * destinations of the `modified` files whose provider ships them in the `preserve` mode now.
      */
     private function evaluate(ProjectContext $context): array
     {
@@ -239,6 +244,7 @@ final class StatusService
 
         $notices = $expected->warnings;
         $files = [];
+        $edited = [];
         $lackingStubHash = 0;
 
         foreach ($data['files'] as $destination => $entry) {
@@ -260,6 +266,11 @@ final class StatusService
                 'mode' => $entry['mode'],
                 'status' => $status->value,
             ];
+
+            // The mode the provider ships the file in now decides, not the one the lock recorded for it.
+            if ($status === FileStatus::Modified && $mapping?->mode === FileMode::Preserve) {
+                $edited[$destination] = true;
+            }
 
             // Another provider ships the file now, so it is the owner once a run writes the file. An ejected file is
             // never written, and a recorded provider that failed to load keeps its files.
@@ -300,6 +311,7 @@ final class StatusService
             'files' => $files,
             'providers' => $providers,
             'notices' => $notices,
+            'edited' => $edited,
         ];
     }
 
