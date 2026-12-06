@@ -145,10 +145,31 @@ final class MessageProvider
                 'Manifest "extends" names "p/base", which has no usable manifest: it must be allowed, installed and load '
                 . 'without errors.',
             ],
+            'MANIFEST_COMPOSER_NOT_OBJECT' => [
+                Message::MANIFEST_COMPOSER_NOT_OBJECT,
+                [],
+                'Manifest "composer" must be an object of composer.json sections when present.',
+            ],
+            'MANIFEST_COMPOSER_SCAFFOLD_FORBIDDEN' => [
+                Message::MANIFEST_COMPOSER_SCAFFOLD_FORBIDDEN,
+                [],
+                'Manifest "composer" must not contribute "extra.scaffold": only the project decides which providers '
+                . 'are allowed.',
+            ],
+            'MANIFEST_COMPOSER_SECTION_NOT_OBJECT' => [
+                Message::MANIFEST_COMPOSER_SECTION_NOT_OBJECT,
+                ['scripts'],
+                'Manifest "composer" section "scripts" must be an object.',
+            ],
+            'MANIFEST_COMPOSER_SECTION_UNKNOWN' => [
+                Message::MANIFEST_COMPOSER_SECTION_UNKNOWN,
+                ['require', 'autoload, config'],
+                'Manifest "composer" contains unknown section "require". Allowed sections: autoload, config.',
+            ],
             'MANIFEST_KEY_UNKNOWN' => [
                 Message::MANIFEST_KEY_UNKNOWN,
-                ['mode', 'copy, exclude, extends, merge, modes, remove'],
-                'Manifest contains unknown key "mode". Allowed keys: copy, exclude, extends, merge, modes, remove.',
+                ['mode', 'composer, copy, exclude, extends, merge, modes, remove'],
+                'Manifest contains unknown key "mode". Allowed keys: composer, copy, exclude, extends, merge, modes, remove.',
             ],
             'MANIFEST_MAP_NOT_OBJECT' => [
                 Message::MANIFEST_MAP_NOT_OBJECT,
@@ -286,6 +307,11 @@ final class MessageProvider
                 Message::REGEX_FAILED,
                 ['Backtrack limit exhausted'],
                 'Regular expression failed: Backtrack limit exhausted.',
+            ],
+            'ROOT_MANIFEST_UNWRITABLE' => [
+                Message::ROOT_MANIFEST_UNWRITABLE,
+                ['/project/composer.json'],
+                'Could not write project manifest "/project/composer.json".',
             ],
             'SCAFFOLD_ABORTED' => [
                 Message::SCAFFOLD_ABORTED,

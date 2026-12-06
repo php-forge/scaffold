@@ -4,15 +4,17 @@ The plugin ships a standalone [Symfony Console](https://symfony.com/doc/current/
 `vendor/bin/scaffold`. It needs no framework bootstrap and works in any Composer project. Run `vendor/bin/scaffold list`
 for the command list and `vendor/bin/scaffold <command> --help` for the options of one command.
 
-| Command     | Purpose                                                                             |
-| ----------- | ----------------------------------------------------------------------------------- |
-| `status`    | Shows the state of every tracked and pending file; `--exit-code` gates CI.          |
-| `diff`      | Shows what applying the provider would change, as a Git-style unified diff.         |
-| `reapply`   | Applies the stubs of tracked files again; `--force` takes user-modified files back. |
-| `eject`     | Marks a file as owned by the project, so scaffold never writes it again.            |
-| `prune`     | Lists the files no allowed provider ships anymore; `--force` removes them.          |
-| `sync`      | Applies every allowed provider outside Composer, as `composer install` would.       |
-| `providers` | Lists the providers recorded in `scaffold-lock.json` with their file counts.        |
+| Command     | Purpose                                                                                                     |
+| ----------- | ----------------------------------------------------------------------------------------------------------- |
+| `status`    | Shows the state of every tracked and pending file; `--exit-code` gates CI.                                  |
+| `diff`      | Shows what applying the provider would change, as a Git-style unified diff.                                 |
+| `reapply`   | Applies the stubs of tracked files again; `--force` takes user-modified files back.                         |
+| `eject`     | Marks a file as owned by the project, so scaffold never writes it again.                                    |
+| `prune`     | Lists the files no allowed provider ships anymore; `--force` removes them.                                  |
+| `sync`      | Applies every allowed provider outside Composer, as `composer install` would.                               |
+| `providers` | Lists the providers recorded in `scaffold-lock.json` with their file counts.                                |
+| `add`       | Lists an installed provider in `allowed-packages`, merges what it contributes to `composer.json` and syncs. |
+| `remove`    | Takes a provider out of `allowed-packages` and syncs; its files change owner or become orphans.             |
 
 ## Project root and global options
 
@@ -28,10 +30,10 @@ The vendor directory follows `COMPOSER_VENDOR_DIR`, then `config.vendor-dir`, th
 the project's `vendor/composer/installed.php`, so custom installers and symlinked path repositories resolve correctly;
 the path recorded in the lock is the fallback.
 
-Every command except `eject` and `providers` reads only the providers listed in `extra.scaffold.allowed-packages`.
-`status`, `diff` and `reapply` report a lock entry whose provider is no longer allowed on stderr
-(`[scaffold] "<file>": provider "<name>" is not in extra.scaffold.allowed-packages; skipped.`); `diff` and `reapply`
-then exit with `1` without touching the file. `prune` lists such entries as orphans.
+Every command except `eject`, `providers` and `add` reads only the providers listed in
+`extra.scaffold.allowed-packages`. `status`, `diff` and `reapply` report a lock entry whose provider is no longer
+allowed on stderr (`[scaffold] "<file>": provider "<name>" is not in extra.scaffold.allowed-packages; skipped.`); `diff`
+and `reapply` then exit with `1` without touching the file. `prune` lists such entries as orphans.
 
 Tables, diffs and summary lines go to stdout; notices, warnings and errors go to stderr, prefixed with `[scaffold]`. On
 an ANSI-capable terminal, diffs are colorized; pass `--no-ansi` for plain output.
@@ -315,6 +317,81 @@ Provider                   Files
 php-forge/baseline         9
 php-forge/coding-standard  2
 ```
+
+## add
+
+```text
+vendor/bin/scaffold add <package> [--yes]
+```
+
+Adds a provider that Composer already installed. Require it first; `add` never runs Composer:
+
+```bash
+composer require acme/layer
+vendor/bin/scaffold add acme/layer          # shows the plan
+vendor/bin/scaffold add acme/layer --yes    # applies it
+```
+
+`add` changes the root `composer.json` and nothing else until it syncs:
+
+- The provider goes to the end of `extra.scaffold.allowed-packages`; the section is created when the project has none. A
+  provider that declares [`extends`](providers.md#layering-on-another-provider) is applied after its base wherever it is
+  listed, and `add` refuses it while a provider it extends is not allowed.
+- What the provider declares under the manifest key [`composer`](providers.md#contributing-to-composerjson) is merged
+  like the [`json`](modes.md#json) strategy: keys the project lacks are added, lists take the items they lack, and a
+  value the project already has stays. The file keeps its indentation.
+
+Without `--yes` the command prints the plan and writes nothing:
+
+```text
+$ vendor/bin/scaffold add acme/layer
+[scaffold] "acme/layer" asks Composer to allow the plugin "acme/installer" (config.allow-plugins).
+[scaffold] composer.json keeps its own "scripts.build"; the value "acme/layer" contributes is not taken.
+--- a/composer.json
++++ b/composer.json
+@@ -12,7 +12,8 @@
+     "scaffold": {
+       "allowed-packages": [
+-        "acme/base"
++        "acme/base",
++        "acme/layer"
+       ]
+     }
+[scaffold] Nothing was written. Run with --yes to apply this change.
+```
+
+- Each Composer plugin the provider asks to allow is named on its own line before the diff, so a plugin is never allowed
+  without being shown.
+- With `--yes` the command writes `composer.json`, prints
+  `[scaffold] Updated composer.json; run "composer update --lock" so composer.lock matches it.` and then runs `sync`.
+  Contributions to `autoload`, `scripts` or `config` take effect on the next Composer run.
+
+`add` exits with `1` when the package is not installed, declares no scaffold manifest, has an invalid manifest, extends
+a provider that is not allowed, `allowed-packages` is not a list, or the sync fails. A provider that is already listed
+and contributes nothing new prints a notice and exits with `0`.
+
+## remove
+
+```text
+vendor/bin/scaffold remove <package> [--yes]
+```
+
+Takes a provider out of `extra.scaffold.allowed-packages`. Without `--yes` it prints the plan and writes nothing; with
+`--yes` it writes `composer.json` and runs `sync`:
+
+- A file another allowed provider also ships goes back to that provider.
+- A file only the removed provider shipped becomes an orphan: it stays on disk, every run lists it, and
+  `vendor/bin/scaffold prune --force` deletes the ones you did not edit.
+- When the removal leaves no allowed provider, the sync has nothing to apply and lists no orphan; run
+  `vendor/bin/scaffold status` or `vendor/bin/scaffold prune` to see them.
+- What the provider contributed to `composer.json` is never edited. Each contributed value the project still holds is
+  named, for you to review:
+  `[scaffold] composer.json still holds "scripts.test", which "acme/layer" contributes; review it by hand.`
+- The package stays installed; run `composer remove <package>` when you no longer need it.
+
+`remove` exits with `1` when the package is not in `allowed-packages`, another allowed provider extends it (remove that
+one first), `composer.json` holds a number beyond the range PHP can represent (it could not be written back unchanged),
+or the sync fails.
 
 ## Typical workflow
 

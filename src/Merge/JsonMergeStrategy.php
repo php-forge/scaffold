@@ -43,6 +43,89 @@ final class JsonMergeStrategy implements MergeStrategy
     private const int FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION;
 
     /**
+     * Returns the value under a path of object keys in a decoded document.
+     *
+     * @param mixed $document Decoded JSON value, with objects as `stdClass`.
+     * @param string ...$keys Object keys to follow, outermost first.
+     *
+     * @return mixed Value at the path, or `null` when a step is not an object or lacks the key.
+     */
+    public static function at(mixed $document, string ...$keys): mixed
+    {
+        foreach ($keys as $key) {
+            $properties = $document instanceof stdClass ? get_object_vars($document) : [];
+
+            $document = $properties[$key] ?? null;
+        }
+
+        return $document;
+    }
+
+    /**
+     * Decodes a JSON document, keeping objects apart from lists.
+     *
+     * @param string $json JSON document.
+     * @param Message $message Error that names which side is invalid.
+     *
+     * @throws RuntimeException when the document is not valid JSON, or holds a number beyond the native range.
+     *
+     * @return mixed Decoded value, with objects as `stdClass`; it can be encoded again without changing a number.
+     */
+    public static function decode(string $json, Message $message): mixed
+    {
+        try {
+            $value = json_decode($json, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            throw new RuntimeException($message->getMessage($e->getMessage()), 0, $e);
+        }
+
+        $encoded = json_encode($value, self::FLAGS);
+        $exact = json_encode(json_decode($json, flags: JSON_BIGINT_AS_STRING), self::FLAGS);
+
+        // A float beyond the native range decodes as infinite and cannot be encoded; an integer beyond it decodes as
+        // a float. Either would be compared, and written, as another number.
+        if ($encoded === false || $encoded !== $exact) {
+            throw new RuntimeException(
+                Message::MERGE_JSON_NUMBER_UNSUPPORTED->getMessage(),
+            );
+        }
+
+        return $value;
+    }
+
+    /**
+     * Encodes the merged value with the indentation unit, the line endings and the final line ending of the consumer.
+     *
+     * @param mixed $merged Merged value.
+     * @param string $consumer Consumer document the format is taken from.
+     *
+     * @return string Formatted JSON document.
+     */
+    public static function encodeLike(mixed $merged, string $consumer): string
+    {
+        $indent = preg_match('/^([ \t]+)\S/m', $consumer, $match) === 1 ? $match[1] : self::ENCODED_INDENT;
+
+        $lines = [];
+
+        foreach (Lines::split((string) json_encode($merged, self::FLAGS | JSON_PRETTY_PRINT)) as $line) {
+            $text = ltrim($line, ' ');
+
+            // Encoded strings hold no raw line break, so the leading spaces of a line are only its indentation.
+            $lines[] = str_repeat(
+                $indent,
+                intdiv(
+                    strlen($line) - strlen($text),
+                    strlen(self::ENCODED_INDENT)
+                )
+            ) . $text;
+        }
+
+        $eol = Lines::detectEol($consumer);
+
+        return implode($eol, $lines) . (Lines::endsWithEol($consumer) ? $eol : '');
+    }
+
+    /**
      * Adds the provider keys and list items missing from the consumer.
      *
      * @param string $provider Provider JSON document.
@@ -70,7 +153,20 @@ final class JsonMergeStrategy implements MergeStrategy
             return new MergeResult($consumer, false);
         }
 
-        return new MergeResult(self::format($merged, $consumer), true);
+        return new MergeResult(self::encodeLike($merged, $consumer), true);
+    }
+
+    /**
+     * Returns a string that is the same for two values that are equal as JSON: same type and value, objects compared
+     * whatever the order of their keys, lists in their order.
+     *
+     * @param mixed $value Decoded value of a document that {@see self::decode()} accepted, so it can be encoded.
+     *
+     * @return string Encoded value with the keys of every object sorted.
+     */
+    public static function signature(mixed $value): string
+    {
+        return (string) json_encode(self::sorted($value), self::FLAGS);
     }
 
     /**
@@ -108,83 +204,6 @@ final class JsonMergeStrategy implements MergeStrategy
         }
 
         return $ours;
-    }
-
-    /**
-     * Decodes a JSON document, keeping objects apart from lists.
-     *
-     * @param string $json JSON document.
-     * @param Message $message Error that names which side is invalid.
-     *
-     * @throws RuntimeException when the document is not valid JSON, or holds a number beyond the native range.
-     *
-     * @return mixed Decoded value, with objects as `stdClass`; it can be encoded again without changing a number.
-     */
-    private static function decode(string $json, Message $message): mixed
-    {
-        try {
-            $value = json_decode($json, flags: JSON_THROW_ON_ERROR);
-        } catch (JsonException $e) {
-            throw new RuntimeException($message->getMessage($e->getMessage()), 0, $e);
-        }
-
-        $encoded = json_encode($value, self::FLAGS);
-        $exact = json_encode(json_decode($json, flags: JSON_BIGINT_AS_STRING), self::FLAGS);
-
-        // A float beyond the native range decodes as infinite and cannot be encoded; an integer beyond it decodes as
-        // a float. Either would be compared, and written, as another number.
-        if ($encoded === false || $encoded !== $exact) {
-            throw new RuntimeException(
-                Message::MERGE_JSON_NUMBER_UNSUPPORTED->getMessage(),
-            );
-        }
-
-        return $value;
-    }
-
-    /**
-     * Encodes the merged value with the indentation unit, the line endings and the final line ending of the consumer.
-     *
-     * @param mixed $merged Merged value.
-     * @param string $consumer Consumer document the format is taken from.
-     *
-     * @return string Formatted JSON document.
-     */
-    private static function format(mixed $merged, string $consumer): string
-    {
-        $indent = preg_match('/^([ \t]+)\S/m', $consumer, $match) === 1 ? $match[1] : self::ENCODED_INDENT;
-
-        $lines = [];
-
-        foreach (Lines::split((string) json_encode($merged, self::FLAGS | JSON_PRETTY_PRINT)) as $line) {
-            $text = ltrim($line, ' ');
-
-            // Encoded strings hold no raw line break, so the leading spaces of a line are only its indentation.
-            $lines[] = str_repeat(
-                $indent,
-                intdiv(
-                    strlen($line) - strlen($text),
-                    strlen(self::ENCODED_INDENT)
-                )
-            ) . $text;
-        }
-
-        $eol = Lines::detectEol($consumer);
-
-        return implode($eol, $lines) . (Lines::endsWithEol($consumer) ? $eol : '');
-    }
-
-    /**
-     * Returns a string that is the same for two values that are equal as JSON: same type and value, objects compared
-     * whatever the order of their keys, lists in their order.
-     *
-     * @param mixed $value Decoded value of a document that {@see self::decode()} accepted, so it can be encoded.
-     *
-     * @return string Encoded value with the keys of every object sorted.
-     */
-    private static function signature(mixed $value): string
-    {
-        return (string) json_encode(self::sorted($value), self::FLAGS);
     }
 
     /**

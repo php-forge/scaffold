@@ -14,6 +14,43 @@ enum Message: string
     use MessageTemplate;
 
     /**
+     * Error when the list of allowed providers of the project cannot take a new provider.
+     */
+    case ADD_ALLOWED_NOT_LIST = '[scaffold] Cannot list "%s": extra.scaffold.allowed-packages is not a list in '
+        . 'composer.json.';
+
+    /**
+     * Error when the provider to add extends a provider the project does not allow.
+     */
+    case ADD_EXTENDS_NOT_ALLOWED = '[scaffold] "%s" extends "%s", which is not in extra.scaffold.allowed-packages; run '
+        . '"vendor/bin/scaffold add %s" first.';
+
+    /**
+     * Error when the package to add ships no scaffold manifest.
+     */
+    case ADD_NOT_A_PROVIDER = '[scaffold] "%s" declares no scaffold manifest, so there is nothing to add.';
+
+    /**
+     * Error when the package to add is not installed.
+     */
+    case ADD_NOT_INSTALLED = '[scaffold] "%s" is not installed; run "composer require %s" first.';
+
+    /**
+     * Notice when the provider is already listed and the project holds everything it contributes.
+     */
+    case ADD_NOTHING_TO_ADD = '[scaffold] "%s" is already allowed and composer.json holds what it contributes.';
+
+    /**
+     * Notice in the plan for a Composer plugin the provider asks the project to allow.
+     */
+    case ADD_PLUGIN = '[scaffold] "%s" asks Composer to allow the plugin "%s" (config.allow-plugins).';
+
+    /**
+     * Notice in the plan for a contribution the project already holds with another value.
+     */
+    case ADD_VALUE_KEPT = '[scaffold] composer.json keeps its own "%s"; the value "%s" contributes is not taken.';
+
+    /**
      * Error when the current working directory cannot be determined.
      */
     case COMMAND_CWD_UNRESOLVABLE = '[scaffold] Unable to determine current working directory.';
@@ -332,6 +369,32 @@ enum Message: string
      * Warning when a user-modified file is skipped.
      */
     case REAPPLY_USER_MODIFIED = '[scaffold] "%s" is user-modified. Use --force to overwrite.';
+
+    /**
+     * Notice for a value of the root `composer.json` that the removed provider contributes.
+     */
+    case REMOVE_CONTRIBUTION_LEFT = '[scaffold] composer.json still holds "%s", which "%s" contributes; review it by '
+        . 'hand.';
+
+    /**
+     * Error when another allowed provider extends the provider to remove.
+     */
+    case REMOVE_EXTENDED = '[scaffold] "%s" is extended by "%s"; run "vendor/bin/scaffold remove %s" first.';
+
+    /**
+     * Error when the provider to remove is not allowed.
+     */
+    case REMOVE_NOT_ALLOWED = '[scaffold] "%s" is not in extra.scaffold.allowed-packages.';
+
+    /**
+     * Notice after the plan of a change to the root `composer.json` that was not confirmed.
+     */
+    case ROOT_CONFIRMATION_REQUIRED = '[scaffold] Nothing was written. Run with --yes to apply this change.';
+
+    /**
+     * Notice after the root `composer.json` is written.
+     */
+    case ROOT_UPDATED = '[scaffold] Updated %s; run "composer update --lock" so composer.lock matches it.';
 
     /**
      * Warning when an adopted `replace` file is skipped.

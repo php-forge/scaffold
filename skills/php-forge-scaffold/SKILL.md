@@ -56,6 +56,11 @@ Do not "fix" these intended behaviors:
 - Orphans are listed, never deleted by Composer or `sync`. `prune` only previews; `--force` deletes the unmodified ones,
   keeps modified, merged and adopted files on disk but drops their lock entries, and `--delete-modified` needs
   `--force`.
+- `add <package>` and `remove <package>` change the root `composer.json` and then sync, and only preview without
+  `--yes`. `add` needs the package installed (`composer require` first), lists it in `allowed-packages` and merges the
+  manifest key `composer` (sections `autoload`, `autoload-dev`, `config`, `extra`, `scripts`; never `extra.scaffold`)
+  without replacing a project value; it names each Composer plugin it would allow. `remove` unlists the provider and
+  leaves its contributions in `composer.json`, naming them. No Composer run applies `composer` contributions.
 - `eject <file>` only previews without `--yes`; an ejected file stays on disk and in the lock, and no run writes it,
   even with `sync --force`, until `reapply <file> --force`.
 - `auto: false`, `composer --no-plugins` and a fresh `--no-dev` install (plugin in `require-dev`) write nothing.

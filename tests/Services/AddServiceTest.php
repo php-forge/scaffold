@@ -1,0 +1,450 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PHPForge\Scaffold\Tests\Services;
+
+use PHPForge\Scaffold\Console\Message as ConsoleMessage;
+use PHPForge\Scaffold\Exception\Message;
+use PHPForge\Scaffold\Services\{AddService, RootManifest, SyncService};
+use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, ExpectedSummary, InspectionProject, TempDirectoryTrait};
+use Testo\Assert;
+use Testo\Codecov\Covers;
+use Testo\Data\DataSet;
+use Testo\Test;
+
+use function file_get_contents;
+use function is_file;
+use function mkdir;
+use function str_contains;
+use function strstr;
+
+/**
+ * Unit tests for {@see AddService} adding an installed provider to the root `composer.json` and syncing the project.
+ */
+#[Test]
+#[Covers(AddService::class)]
+#[Covers(RootManifest::class)]
+final class AddServiceTest
+{
+    use TempDirectoryTrait;
+
+    /**
+     * Diff between {@see self::ROOT} and {@see self::ROOT_WITH_LAYER}.
+     */
+    private const string DIFF = "--- a/composer.json\n+++ b/composer.json\n@@ -2,17 +2,26 @@\n"
+        . "   \"name\": \"acme/app\",\n   \"config\": {\n     \"allow-plugins\": {\n-      \"y/known\": true\n"
+        . "+      \"y/known\": true,\n+      \"x/plugin\": true,\n+      \"z/off\": false\n     }\n   },\n"
+        . "   \"scripts\": {\n-    \"build\": \"mine\"\n+    \"build\": \"mine\",\n+    \"test\": \"phpunit\"\n   },\n"
+        . "   \"extra\": {\n     \"scaffold\": {\n       \"allowed-packages\": [\n-        \"p/base\"\n"
+        . "+        \"p/base\",\n+        \"p/layer\"\n       ]\n     }\n+  },\n+  \"autoload\": {\n+    \"psr-4\": {\n"
+        . "+      \"app\\\\\": \"src/\"\n+    }\n   }\n }";
+
+    /**
+     * Root `composer.json` that allows `p/base`, already lists one plugin and declares its own `build` script.
+     */
+    private const string ROOT = "{\n  \"name\": \"acme/app\",\n  \"config\": {\n    \"allow-plugins\": {\n"
+        . "      \"y/known\": true\n    }\n  },\n  \"scripts\": {\n    \"build\": \"mine\"\n  },\n  \"extra\": {\n"
+        . "    \"scaffold\": {\n      \"allowed-packages\": [\n        \"p/base\"\n      ]\n    }\n  }\n}\n";
+
+    /**
+     * Root `composer.json` after `p/layer` is added to {@see self::ROOT}.
+     */
+    private const string ROOT_WITH_LAYER = "{\n  \"name\": \"acme/app\",\n  \"config\": {\n    \"allow-plugins\": {\n"
+        . "      \"y/known\": true,\n      \"x/plugin\": true,\n      \"z/off\": false\n    }\n  },\n  \"scripts\": {\n"
+        . "    \"build\": \"mine\",\n    \"test\": \"phpunit\"\n  },\n  \"extra\": {\n    \"scaffold\": {\n"
+        . "      \"allowed-packages\": [\n        \"p/base\",\n        \"p/layer\"\n      ]\n    }\n  },\n"
+        . "  \"autoload\": {\n    \"psr-4\": {\n      \"app\\\\\": \"src/\"\n    }\n  }\n}\n";
+
+    /**
+     * Ensures a project without `extra.scaffold` gets it, that a contributed list is merged into the list the project
+     * has, and that a contribution is not announced as a plugin when the project decides plugins with a single value
+     * or the provider turns the plugin off.
+     */
+    public function addCreatesTheScaffoldSectionAndAnnouncesOnlyPluginsThatWouldBeAllowed(): void
+    {
+        $project = $this->project()
+            ->file(
+                'composer.json',
+                "{\n    \"config\": {\"allow-plugins\": false},\n    \"scripts\": {\"lint\": [\"own\"]},\n"
+                . "    \"extra\": {}\n}\n",
+            )
+            ->provider(
+                'p/solo',
+                ['s.txt' => "s\n"],
+                composer: [
+                    'config' => ['allow-plugins' => ['x/plugin' => true]],
+                    'extra' => ['branch' => ['a' => 1]],
+                    'scripts' => ['lint' => ['ecs']],
+                ],
+            )
+            ->provider('p/off', ['o.txt' => "o\n"], composer: ['config' => ['allow-plugins' => ['x/off' => false]]])
+            ->installed(['p/solo' => '1.0.0', 'p/off' => '1.0.0']);
+
+        $solo = new BufferedOutputWriter();
+        $off = new BufferedOutputWriter();
+
+        (new AddService())->run($project->context(), $solo, 'p/solo', true);
+
+        $project->file('composer.json', "{\n    \"extra\": {}\n}\n");
+
+        (new AddService())->run($project->context(), $off, 'p/off');
+
+        Assert::same(
+            [
+                file_get_contents("{$this->tempDir}/s.txt"),
+                str_contains(
+                    $solo->stdoutBuffer,
+                    ConsoleMessage::ADD_VALUE_KEPT->getMessage('config.allow-plugins', 'p/solo'),
+                ),
+                str_contains(
+                    $solo->stdoutBuffer,
+                    'asks Composer',
+                ),
+                str_contains(
+                    $solo->stdoutBuffer,
+                    'scripts.lint',
+                ),
+                str_contains(
+                    $solo->stdoutBuffer,
+                    '+            "ecs"',
+                ),
+                str_contains(
+                    $solo->stdoutBuffer,
+                    '+        "branch": {',
+                ),
+                str_contains(
+                    $off->stdoutBuffer,
+                    'asks Composer',
+                ),
+                str_contains(
+                    $off->stdoutBuffer,
+                    '+            "x/off": false',
+                ),
+            ],
+            ["s\n", true, false, false, true, true, false, true],
+            'The section must be created, and only a plugin that would be allowed may be announced.',
+        );
+    }
+
+    /**
+     * Ensures a provider cannot be listed when `allowed-packages` is not a list, which the merge leaves alone.
+     */
+    public function allowedPackagesThatIsNotAListIsAnError(): void
+    {
+        $root = '{"extra": {"scaffold": {"allowed-packages": "p/base"}}}';
+
+        $project = $this->project()->file('composer.json', $root);
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            [
+                (new AddService())->run($project->context(), $out, 'p/base', true),
+                $out->stderrBuffer,
+                file_get_contents("{$this->tempDir}/composer.json"),
+            ],
+            [
+                1,
+                ConsoleMessage::ADD_ALLOWED_NOT_LIST->getMessage('p/base') . PHP_EOL,
+                $root,
+            ],
+            'The provider cannot be listed and nothing may be written.',
+        );
+    }
+
+    /**
+     * Ensures a confirmed add writes `composer.json` with the provider listed and its contributions merged, and
+     * scaffolds the project as if both providers had been listed from the start.
+     */
+    public function confirmedAddWritesTheManifestAndSyncsLikeAProjectThatListedBothProviders(): void
+    {
+        $project = $this->project();
+
+        $out = new BufferedOutputWriter();
+
+        $exitCode = (new AddService())->run($project->context(), $out, 'p/layer', true);
+
+        $added = [
+            file_get_contents("{$this->tempDir}/a.txt"),
+            file_get_contents("{$this->tempDir}/b.txt"),
+            $project->lock()->read(),
+        ];
+
+        mkdir("{$this->tempDir}/fresh");
+
+        $fresh = $this
+            ->project("{$this->tempDir}/fresh")
+            ->file('composer.json', self::ROOT_WITH_LAYER);
+
+        (new SyncService())->run($fresh->context(), new BufferedOutputWriter());
+
+        Assert::same(
+            [
+                $exitCode,
+                file_get_contents("{$this->tempDir}/composer.json"),
+                $out->stdoutBuffer,
+                $added[0],
+                [$added[1], $added[2]['files']],
+            ],
+            [
+                0,
+                self::ROOT_WITH_LAYER,
+                ConsoleMessage::ADD_PLUGIN->getMessage('p/layer', 'x/plugin') . PHP_EOL
+                . ConsoleMessage::ADD_VALUE_KEPT->getMessage('scripts.build', 'p/layer') . PHP_EOL
+                . self::DIFF . PHP_EOL
+                . ConsoleMessage::ROOT_UPDATED->getMessage('composer.json') . PHP_EOL
+                . ConsoleMessage::SCAFFOLD_OVERRIDE->getMessage('p/layer', 1, 'file', 'p/base') . PHP_EOL
+                . ExpectedSummary::withCommand('sync', 2, 0) . PHP_EOL,
+                "layer\n",
+                [file_get_contents("{$this->tempDir}/fresh/b.txt"), $fresh->lock()->read()['files']],
+            ],
+            'The manifest must hold the provider and its contributions, and the project must match a fresh one.',
+        );
+    }
+
+    /**
+     * Ensures contributed values reach `composer.json` with their JSON types, and that a contributed `vendor-dir` does
+     * not hide the provider from the sync that follows: Composer has not moved the packages yet.
+     */
+    public function contributionsKeepTheirTypesAndTheSyncUsesTheCurrentInstallation(): void
+    {
+        $project = $this->project()
+            ->provider('p/typed', ['t.txt' => "t\n"])
+            ->file(
+                'vendor/p/typed/composer.json',
+                '{"name": "p/typed", "extra": {"scaffold": {"copy": [{"from": "stubs/t.txt", "to": "t.txt"}], '
+                . '"composer": {"config": {"vendor-dir": "dependencies"}, "extra": {"tool": {"options": {}, '
+                . '"labels": {"0": "first"}}}}}}}',
+            )
+            ->file('composer.json', '{"extra": {"scaffold": {"allowed-packages": []}}}')
+            ->installed(['p/typed' => '1.0.0']);
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            [
+                (new AddService())->run($project->context(), $out, 'p/typed', true),
+                $out->stderrBuffer,
+                file_get_contents("{$this->tempDir}/composer.json"),
+                file_get_contents("{$this->tempDir}/t.txt"),
+            ],
+            [
+                0,
+                '',
+                "{\n    \"extra\": {\n        \"scaffold\": {\n            \"allowed-packages\": [\n"
+                . "                \"p/typed\"\n            ]\n        },\n        \"tool\": {\n"
+                . "            \"options\": {},\n            \"labels\": {\n                \"0\": \"first\"\n"
+                . "            }\n        }\n    },\n    \"config\": {\n        \"vendor-dir\": \"dependencies\"\n"
+                . "    }\n}",
+                "t\n",
+            ],
+            'Objects must stay objects, and the file of the provider must be written from the current vendor directory.',
+        );
+    }
+
+    /**
+     * Ensures a package that cannot be added is reported and nothing is written.
+     */
+    #[DataSet(['p/missing', 'not installed'], 'not installed')]
+    #[DataSet(['p/plain', 'no manifest'], 'no manifest')]
+    #[DataSet(['p/broken', 'invalid manifest'], 'invalid manifest')]
+    #[DataSet(['p/bigint', 'number'], 'contributes a number beyond the native range')]
+    #[DataSet(['p/orphan', 'extends'], 'extends a provider that is not allowed')]
+    public function packageThatCannotBeAddedIsRejected(string $package, string $case): void
+    {
+        $project = $this->project()
+            ->file('vendor/p/plain/composer.json', '{"name": "p/plain"}')
+            ->file('vendor/p/broken/composer.json', '{"extra": {"scaffold": {"copy": "nope"}}}')
+            ->provider('p/orphan', ['o.txt' => "o\n"], extends: ['p/orphan', 'p/absent'])
+            ->provider('p/bigint', ['n.txt' => "n\n"])
+            ->file(
+                'vendor/p/bigint/composer.json',
+                '{"extra": {"scaffold": {"copy": ["stubs"], "composer": {"extra": {"id": 9223372036854775809}}}}}',
+            )
+            ->installed(
+                [
+                    'p/base' => '1.0.0',
+                    'p/plain' => '1.0.0',
+                    'p/broken' => '1.0.0',
+                    'p/orphan' => '1.0.0',
+                    'p/bigint' => '1.0.0',
+                ],
+            );
+
+        $out = new BufferedOutputWriter();
+
+        $expected = match ($case) {
+            'not installed' => ConsoleMessage::ADD_NOT_INSTALLED->getMessage('p/missing', 'p/missing'),
+            'no manifest' => ConsoleMessage::ADD_NOT_A_PROVIDER->getMessage('p/plain'),
+            'invalid manifest' => Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
+                'p/broken',
+                Message::MANIFEST_COPY_MISSING->getMessage(),
+            ),
+            'number' => Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
+                'p/bigint',
+                Message::MERGE_JSON_NUMBER_UNSUPPORTED->getMessage(),
+            ),
+            default => ConsoleMessage::ADD_EXTENDS_NOT_ALLOWED->getMessage('p/orphan', 'p/absent', 'p/absent'),
+        };
+
+        Assert::same(
+            [
+                (new AddService())->run($project->context(), $out, $package, true),
+                $out->stderrBuffer,
+                $out->stdoutBuffer,
+                file_get_contents("{$this->tempDir}/composer.json"),
+            ],
+            [
+                1,
+                $expected . PHP_EOL,
+                '',
+                self::ROOT,
+            ],
+            'The reason must be the only output and the manifest must stay as it is.',
+        );
+    }
+
+    /**
+     * Ensures the diff of the plan is colored only when the output is decorated.
+     */
+    #[DataSet([true], 'decorated')]
+    #[DataSet([false], 'not decorated')]
+    public function planDiffFollowsTheOutputDecoration(bool $decorated): void
+    {
+        $out = new BufferedOutputWriter();
+
+        (new AddService())->run($this->project()->context(), $out, 'p/layer', decorated: $decorated);
+
+        Assert::same(
+            str_contains($out->stdoutBuffer, "\e["),
+            $decorated,
+            'Output must hold ANSI codes only when decorated.',
+        );
+    }
+
+    /**
+     * Ensures the plan names every plugin the provider asks for and every value the project keeps, including a value
+     * of another type than the one contributed.
+     */
+    public function planNamesEveryPluginAndEveryKeptValue(): void
+    {
+        $project = $this->project()
+            ->file(
+                'composer.json',
+                '{"scripts": {"a": "mine", "b": ["mine"], "c": "same", "d": {"e": 1}}, "extra": {"scaffold": '
+                . '{"allowed-packages": []}}}',
+            )
+            ->provider(
+                'p/many',
+                ['m.txt' => "m\n"],
+                composer: [
+                    'config' => ['allow-plugins' => ['x/one' => true, 'x/two' => true]],
+                    'scripts' => ['a' => 'theirs', 'b' => 'theirs', 'c' => 'same', 'd' => ['e' => 2, 'f' => 3]],
+                ],
+            )
+            ->installed(['p/many' => '1.0.0']);
+
+        $out = new BufferedOutputWriter();
+
+        (new AddService())->run($project->context(), $out, 'p/many');
+
+        Assert::same(
+            strstr($out->stdoutBuffer, '--- a/composer.json', true),
+            ConsoleMessage::ADD_PLUGIN->getMessage('p/many', 'x/one') . PHP_EOL
+            . ConsoleMessage::ADD_PLUGIN->getMessage('p/many', 'x/two') . PHP_EOL
+            . ConsoleMessage::ADD_VALUE_KEPT->getMessage('scripts.a', 'p/many') . PHP_EOL
+            . ConsoleMessage::ADD_VALUE_KEPT->getMessage('scripts.b', 'p/many') . PHP_EOL
+            . ConsoleMessage::ADD_VALUE_KEPT->getMessage('scripts.d.e', 'p/many') . PHP_EOL,
+            'Both plugins and the three kept values must be named, in the order the provider declares them.',
+        );
+    }
+
+    /**
+     * Ensures the plan names the plugin the provider asks for and the value the project keeps, shows the diff of
+     * `composer.json`, and writes nothing without confirmation.
+     */
+    public function planShowsTheChangeAndWritesNothing(): void
+    {
+        $project = $this->project();
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            [
+                (new AddService())->run($project->context(), $out, 'p/layer'),
+                $out->stdoutBuffer,
+                $out->stderrBuffer,
+                file_get_contents("{$this->tempDir}/composer.json"),
+                is_file("{$this->tempDir}/a.txt"),
+            ],
+            [
+                0,
+                ConsoleMessage::ADD_PLUGIN->getMessage('p/layer', 'x/plugin') . PHP_EOL
+                . ConsoleMessage::ADD_VALUE_KEPT->getMessage('scripts.build', 'p/layer') . PHP_EOL
+                . self::DIFF . PHP_EOL
+                . ConsoleMessage::ROOT_CONFIRMATION_REQUIRED->getMessage() . PHP_EOL,
+                '',
+                self::ROOT,
+                false,
+            ],
+            'The plan must be complete and nothing may be written.',
+        );
+    }
+
+    /**
+     * Ensures a provider that is already listed and contributes nothing new changes nothing, also when confirmed.
+     */
+    public function providerAlreadyAddedChangesNothing(): void
+    {
+        $project = $this->project()->file('composer.json', self::ROOT_WITH_LAYER);
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            [
+                (new AddService())->run($project->context(), $out, 'p/layer', true),
+                $out->stdoutBuffer,
+                file_get_contents("{$this->tempDir}/composer.json"),
+                $project->lock()->exists(),
+            ],
+            [
+                0,
+                ConsoleMessage::ADD_NOTHING_TO_ADD->getMessage('p/layer') . PHP_EOL,
+                self::ROOT_WITH_LAYER,
+                false,
+            ],
+            'Nothing may be written or synced.',
+        );
+    }
+
+    /**
+     * Returns a project in `$root` that allows `p/base` and has `p/base` and the layer `p/layer` installed.
+     */
+    private function project(string|null $root = null): InspectionProject
+    {
+        return (new InspectionProject($root ?? $this->tempDir))
+            ->file('composer.json', self::ROOT)
+            ->installed(['p/base' => '1.0.0', 'p/layer' => '1.0.0'])
+            ->provider('p/base', ['a.txt' => "base\n", 'b.txt' => "b\n"])
+            ->provider(
+                'p/layer',
+                ['a.txt' => "layer\n"],
+                extends: ['p/base'],
+                composer: [
+                    'config' => [
+                        'allow-plugins' => [
+                            'x/plugin' => true,
+                            'y/known' => true,
+                            'z/off' => false,
+                        ],
+                    ],
+                    'scripts' => [
+                        'build' => 'layer',
+                        'test' => 'phpunit',
+                    ],
+                    'autoload' => ['psr-4' => ['app\\' => 'src/']],
+                ],
+            );
+    }
+}

@@ -6,8 +6,10 @@ namespace PHPForge\Scaffold\Manifest;
 
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Filesystem;
+use PHPForge\Scaffold\Merge\JsonMergeStrategy;
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
+use stdClass;
 
 use function is_array;
 use function is_file;
@@ -27,6 +29,36 @@ final readonly class ManifestLoader
      * @param ManifestExpander $expander Expands the validated manifest into file mappings.
      */
     public function __construct(private ManifestSchema $schema, private ManifestExpander $expander) {}
+
+    /**
+     * Returns what the provider contributes to the root `composer.json`, read again from its files so every value
+     * keeps its JSON type: an object stays an object, also when it is empty or has numeric keys.
+     *
+     * @param ProviderManifest $manifest Manifest loaded from the same provider, whose `composer` sections are valid.
+     * @param string $packagePath Absolute path to the provider root.
+     *
+     * @throws RuntimeException when a provider file cannot be read, is not valid JSON, or holds a number beyond the
+     * native range.
+     *
+     * @return stdClass Contributions keyed by section, only for the sections of `$manifest`.
+     */
+    public function contributions(ProviderManifest $manifest, string $packagePath): stdClass
+    {
+        $scaffold = JsonMergeStrategy::at(self::decodeExact("{$packagePath}/composer.json"), 'extra', 'scaffold');
+        $external = JsonMergeStrategy::at($scaffold, 'manifest');
+
+        if (is_string($external)) {
+            $scaffold = self::decodeExact("{$packagePath}/{$external}");
+        }
+
+        $contributions = new stdClass();
+
+        foreach ($manifest->composer as $section => $_) {
+            $contributions->{$section} = JsonMergeStrategy::at($scaffold, 'composer', $section);
+        }
+
+        return $contributions;
+    }
 
     /**
      * Loads the provider manifest from the `extra` section of a provider package and expands it into file mappings,
@@ -97,6 +129,7 @@ final readonly class ManifestLoader
             $this->expander->expand($validated, $packagePath, $packageName),
             $validated['extends'],
             $validated['remove'],
+            $validated['composer'],
         );
     }
 
@@ -124,6 +157,24 @@ final readonly class ManifestLoader
         $extra = $composerJson['extra'] ?? [];
 
         return $this->manifestFromExtra(is_array($extra) ? $extra : [], $packageName, $packagePath);
+    }
+
+    /**
+     * Reads a provider JSON file and decodes it with objects kept apart from lists.
+     *
+     * @param string $absolutePath Absolute path to the file.
+     *
+     * @throws RuntimeException when the file cannot be read, is not valid JSON, or holds a number beyond the native
+     * range.
+     *
+     * @return mixed Decoded document.
+     */
+    private static function decodeExact(string $absolutePath): mixed
+    {
+        return JsonMergeStrategy::decode(
+            Filesystem::read($absolutePath, Message::CONFIG_MANIFEST_UNREADABLE->getMessage($absolutePath)),
+            Message::MERGE_JSON_PROVIDER_INVALID,
+        );
     }
 
     /**
