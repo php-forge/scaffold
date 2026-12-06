@@ -118,6 +118,7 @@ final readonly class InspectionProject
      * @param array<string, string> $merge Manifest `merge` map.
      * @param list<string> $extends Manifest `extends` list.
      * @param list<string> $remove Manifest `remove` list.
+     * @param array<string, array<array-key, mixed>> $composer Manifest `composer` contributions.
      */
     public function provider(
         string $name,
@@ -126,6 +127,7 @@ final readonly class InspectionProject
         array $merge = [],
         array $extends = [],
         array $remove = [],
+        array $composer = [],
     ): self {
         $copy = [];
 
@@ -151,6 +153,10 @@ final readonly class InspectionProject
 
         if ($remove !== []) {
             $scaffold['remove'] = $remove;
+        }
+
+        if ($composer !== []) {
+            $scaffold['composer'] = $composer;
         }
 
         $this->write(

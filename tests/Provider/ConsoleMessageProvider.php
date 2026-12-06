@@ -47,6 +47,35 @@ final class ConsoleMessageProvider
     private static function literals(): array
     {
         return [
+            'ADD_ALLOWED_NOT_LIST' => [
+                ['p/a'],
+                '[scaffold] Cannot list "p/a": extra.scaffold.allowed-packages is not a list in composer.json.',
+            ],
+            'ADD_EXTENDS_NOT_ALLOWED' => [
+                ['p/layer', 'p/base', 'p/base'],
+                '[scaffold] "p/layer" extends "p/base", which is not in extra.scaffold.allowed-packages; run '
+                . '"vendor/bin/scaffold add p/base" first.',
+            ],
+            'ADD_NOT_A_PROVIDER' => [
+                ['p/a'],
+                '[scaffold] "p/a" declares no scaffold manifest, so there is nothing to add.',
+            ],
+            'ADD_NOT_INSTALLED' => [
+                ['p/a', 'p/a'],
+                '[scaffold] "p/a" is not installed; run "composer require p/a" first.',
+            ],
+            'ADD_NOTHING_TO_ADD' => [
+                ['p/a'],
+                '[scaffold] "p/a" is already allowed and composer.json holds what it contributes.',
+            ],
+            'ADD_PLUGIN' => [
+                ['p/a', 'x/plugin'],
+                '[scaffold] "p/a" asks Composer to allow the plugin "x/plugin" (config.allow-plugins).',
+            ],
+            'ADD_VALUE_KEPT' => [
+                ['scripts.build', 'p/a'],
+                '[scaffold] composer.json keeps its own "scripts.build"; the value "p/a" contributes is not taken.',
+            ],
             'COMMAND_CWD_UNRESOLVABLE' => [
                 [],
                 '[scaffold] Unable to determine current working directory.',
@@ -303,6 +332,26 @@ final class ConsoleMessageProvider
             'REAPPLY_USER_MODIFIED' => [
                 ['a.txt'],
                 '[scaffold] "a.txt" is user-modified. Use --force to overwrite.',
+            ],
+            'REMOVE_CONTRIBUTION_LEFT' => [
+                ['scripts.build', 'p/a'],
+                '[scaffold] composer.json still holds "scripts.build", which "p/a" contributes; review it by hand.',
+            ],
+            'REMOVE_EXTENDED' => [
+                ['p/base', 'p/layer', 'p/layer'],
+                '[scaffold] "p/base" is extended by "p/layer"; run "vendor/bin/scaffold remove p/layer" first.',
+            ],
+            'REMOVE_NOT_ALLOWED' => [
+                ['p/a'],
+                '[scaffold] "p/a" is not in extra.scaffold.allowed-packages.',
+            ],
+            'ROOT_CONFIRMATION_REQUIRED' => [
+                [],
+                '[scaffold] Nothing was written. Run with --yes to apply this change.',
+            ],
+            'ROOT_UPDATED' => [
+                ['composer.json'],
+                '[scaffold] Updated composer.json; run "composer update --lock" so composer.lock matches it.',
             ],
             'SCAFFOLD_ADOPTED_SKIPPED' => [
                 ['a.txt'],

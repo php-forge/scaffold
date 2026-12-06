@@ -31,6 +31,7 @@ use function substr;
  *   merge?: array<array-key, MergeStrategyKind>,
  *   extends?: list<string>,
  *   remove?: list<string>,
+ *   composer?: array<string, array<array-key, mixed>>,
  * }
  */
 final class ManifestExpander

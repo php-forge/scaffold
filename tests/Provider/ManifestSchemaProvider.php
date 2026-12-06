@@ -19,9 +19,47 @@ final class ManifestSchemaProvider
      */
     public static function invalidManifests(): iterable
     {
-        $external = 'copy, exclude, extends, merge, modes, remove';
-        $inline = 'allowed-packages, auto, copy, exclude, extends, ignore, manifest, merge, modes, remove';
+        $external = 'composer, copy, exclude, extends, merge, modes, remove';
+        $inline = 'allowed-packages, auto, composer, copy, exclude, extends, ignore, manifest, merge, modes, remove';
 
+        yield 'composer contributes extra.scaffold' => [
+            ['copy' => ['src'], 'composer' => ['extra' => ['scaffold' => ['allowed-packages' => ['p/x']]]]],
+            false,
+            Message::MANIFEST_COMPOSER_SCAFFOLD_FORBIDDEN->getMessage(),
+        ];
+        yield 'composer list' => [
+            ['copy' => ['src'], 'composer' => ['scripts']],
+            false,
+            Message::MANIFEST_COMPOSER_NOT_OBJECT->getMessage(),
+        ];
+        yield 'composer scalar' => [
+            ['copy' => ['src'], 'composer' => 'scripts'],
+            false,
+            Message::MANIFEST_COMPOSER_NOT_OBJECT->getMessage(),
+        ];
+        yield 'composer section list' => [
+            ['copy' => ['src'], 'composer' => ['scripts' => ['a', 'b']]],
+            false,
+            Message::MANIFEST_COMPOSER_SECTION_NOT_OBJECT->getMessage('scripts'),
+        ];
+        yield 'composer section scalar' => [
+            ['copy' => ['src'], 'composer' => ['config' => true]],
+            false,
+            Message::MANIFEST_COMPOSER_SECTION_NOT_OBJECT->getMessage('config'),
+        ];
+        yield 'composer unknown section' => [
+            ['copy' => ['src'], 'composer' => ['require' => ['a/b' => '*']]],
+            false,
+            Message::MANIFEST_COMPOSER_SECTION_UNKNOWN->getMessage(
+                'require',
+                'autoload, autoload-dev, config, extra, scripts',
+            ),
+        ];
+        yield 'composer integer-like section' => [
+            ['copy' => ['src'], 'composer' => [7 => ['a' => 1]]],
+            false,
+            Message::MANIFEST_COMPOSER_SECTION_UNKNOWN->getMessage('7', 'autoload, autoload-dev, config, extra, scripts'),
+        ];
         yield 'consumer key in manifest body' => [
             ['copy' => ['src'], 'auto' => false],
             false,
@@ -275,6 +313,33 @@ final class ManifestSchemaProvider
                 merge: ['.gitignore' => MergeStrategyKind::ListFile],
             ),
         ];
+        yield 'composer contributions without the empty sections' => [
+            [
+                'copy' => ['src'],
+                'composer' => [
+                    'config' => ['allow-plugins' => ['a/b' => true]],
+                    'scripts' => [],
+                    'extra' => ['other' => ['scaffold' => 1]],
+                    'autoload' => ['psr-4' => ['app\\' => 'src/']],
+                    'autoload-dev' => ['psr-4' => ['tests\\' => 'tests/']],
+                ],
+            ],
+            false,
+            self::validated(
+                [['from' => 'src', 'to' => 'src']],
+                composer: [
+                    'config' => ['allow-plugins' => ['a/b' => true]],
+                    'extra' => ['other' => ['scaffold' => 1]],
+                    'autoload' => ['psr-4' => ['app\\' => 'src/']],
+                    'autoload-dev' => ['psr-4' => ['tests\\' => 'tests/']],
+                ],
+            ),
+        ];
+        yield 'empty composer object' => [
+            ['copy' => ['src'], 'composer' => []],
+            false,
+            self::validated([['from' => 'src', 'to' => 'src']]),
+        ];
         yield 'colon past the drive-letter position' => [
             ['copy' => ['some/module:file.php']],
             false,
@@ -379,6 +444,7 @@ final class ManifestSchemaProvider
      * @param array<array-key, MergeStrategyKind> $merge Resolved `merge` map.
      * @param list<string> $extends Provider names the manifest extends.
      * @param list<string> $remove Destination patterns the manifest removes.
+     * @param array<string, array<array-key, mixed>> $composer Contributions to the root `composer.json`.
      *
      * @return array<string, mixed> Validated manifest.
      */
@@ -389,6 +455,7 @@ final class ManifestSchemaProvider
         array $merge = [],
         array $extends = [],
         array $remove = [],
+        array $composer = [],
     ): array {
         return [
             'copy' => $copy,
@@ -397,6 +464,7 @@ final class ManifestSchemaProvider
             'merge' => $merge,
             'extends' => $extends,
             'remove' => $remove,
+            'composer' => $composer,
         ];
     }
 }

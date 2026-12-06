@@ -15,10 +15,13 @@ and `php-forge/coding-standard` are plain `library` packages.
 | `extends` | No       | List of provider package names this provider layers on. See [Layering on another provider](#layering-on-another-provider).                                                                  |
 | `remove`  | No       | List of destination paths or glob patterns to take away from the providers applied before this one. See [Layering on another provider](#layering-on-another-provider).                      |
 
+| `composer` | No | Object of root `composer.json` sections this provider contributes to when the project adds it. See
+[Contributing to composer.json](#contributing-to-composerjson). |
+
 Rules:
 
 - Any other key is rejected, so a typo such as `mode` fails the Composer run instead of silently changing a mode:
-  `Manifest contains unknown key "mode". Allowed keys: copy, exclude, extends, merge, modes, remove.`
+  `Manifest contains unknown key "mode". Allowed keys: composer, copy, exclude, extends, merge, modes, remove.`
 - Every path and pattern must be relative and must not contain `..` segments; absolute paths, `\` prefixes and Windows
   drive letters are rejected. A path listed in `copy` must exist in the provider.
 - Paths and patterns are read with forward slashes and without empty or `.` segments, so `./a.txt`, `.\a.txt` and
@@ -77,6 +80,33 @@ A layer can also drop files of its base with `remove`:
   run lists them, and `vendor/bin/scaffold prune --force` deletes the ones you did not edit.
 - They are orphans even while the manifest of the provider that wrote them cannot be loaded, as long as the provider
   that removes them is listed after it in `allowed-packages`.
+
+## Contributing to composer.json
+
+A provider can declare what a project needs in its root `composer.json` to use it: a plugin to allow, a script, an
+autoload rule.
+
+```json
+{
+    "copy": ["src", "public"],
+    "extends": ["acme/base"],
+    "composer": {
+        "config": { "allow-plugins": { "acme/installer": true } },
+        "scripts": { "assets": "vite build" },
+        "autoload": { "psr-4": { "app\\": "src/" } }
+    }
+}
+```
+
+- Only [`vendor/bin/scaffold add`](console.md#add) applies it, after showing the change and with `--yes`. A Composer run
+  never writes the root `composer.json`, so listing the provider by hand in `allowed-packages` scaffolds its files and
+  leaves the contributions out.
+- The sections a provider may contribute to are `autoload`, `autoload-dev`, `config`, `extra` and `scripts`; any other
+  section is rejected, and so is `extra.scaffold`: only the project decides which providers are allowed.
+- A contribution never replaces a value of the project. Keys the project lacks are added, lists take the items they
+  lack, and for anything else the project value stays and `add` says so.
+- [`vendor/bin/scaffold remove`](console.md#remove) does not take the contributions back; it names the ones the project
+  still holds.
 
 ## External manifest
 

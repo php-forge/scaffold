@@ -80,6 +80,27 @@ enum Message: string
     case LOCK_UNWRITABLE = 'Could not write lock file "%s".';
 
     /**
+     * Error when the manifest `composer` key is not an object.
+     */
+    case MANIFEST_COMPOSER_NOT_OBJECT = 'Manifest "composer" must be an object of composer.json sections when present.';
+
+    /**
+     * Error when the manifest `composer` key contributes `extra.scaffold`.
+     */
+    case MANIFEST_COMPOSER_SCAFFOLD_FORBIDDEN = 'Manifest "composer" must not contribute "extra.scaffold": only the '
+        . 'project decides which providers are allowed.';
+
+    /**
+     * Error when a section of the manifest `composer` key is not an object.
+     */
+    case MANIFEST_COMPOSER_SECTION_NOT_OBJECT = 'Manifest "composer" section "%s" must be an object.';
+
+    /**
+     * Error when the manifest `composer` key names a section a provider cannot contribute.
+     */
+    case MANIFEST_COMPOSER_SECTION_UNKNOWN = 'Manifest "composer" contains unknown section "%s". Allowed sections: %s.';
+
+    /**
      * Error when the manifest `copy` list is empty.
      */
     case MANIFEST_COPY_EMPTY = 'Manifest "copy" must declare at least one path.';
@@ -284,6 +305,11 @@ enum Message: string
      * Error when a PCRE function fails.
      */
     case REGEX_FAILED = 'Regular expression failed: %s.';
+
+    /**
+     * Error when the root `composer.json` cannot be written.
+     */
+    case ROOT_MANIFEST_UNWRITABLE = 'Could not write project manifest "%s".';
 
     /**
      * Error when the scaffold workflow aborts on an unexpected failure.

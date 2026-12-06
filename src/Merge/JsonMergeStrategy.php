@@ -43,6 +43,38 @@ final class JsonMergeStrategy implements MergeStrategy
     private const int FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION;
 
     /**
+     * Encodes the merged value with the indentation unit, the line endings and the final line ending of the consumer.
+     *
+     * @param mixed $merged Merged value.
+     * @param string $consumer Consumer document the format is taken from.
+     *
+     * @return string Formatted JSON document.
+     */
+    public static function encodeLike(mixed $merged, string $consumer): string
+    {
+        $indent = preg_match('/^([ \t]+)\S/m', $consumer, $match) === 1 ? $match[1] : self::ENCODED_INDENT;
+
+        $lines = [];
+
+        foreach (Lines::split((string) json_encode($merged, self::FLAGS | JSON_PRETTY_PRINT)) as $line) {
+            $text = ltrim($line, ' ');
+
+            // Encoded strings hold no raw line break, so the leading spaces of a line are only its indentation.
+            $lines[] = str_repeat(
+                $indent,
+                intdiv(
+                    strlen($line) - strlen($text),
+                    strlen(self::ENCODED_INDENT)
+                )
+            ) . $text;
+        }
+
+        $eol = Lines::detectEol($consumer);
+
+        return implode($eol, $lines) . (Lines::endsWithEol($consumer) ? $eol : '');
+    }
+
+    /**
      * Adds the provider keys and list items missing from the consumer.
      *
      * @param string $provider Provider JSON document.
@@ -70,7 +102,7 @@ final class JsonMergeStrategy implements MergeStrategy
             return new MergeResult($consumer, false);
         }
 
-        return new MergeResult(self::format($merged, $consumer), true);
+        return new MergeResult(self::encodeLike($merged, $consumer), true);
     }
 
     /**
@@ -140,38 +172,6 @@ final class JsonMergeStrategy implements MergeStrategy
         }
 
         return $value;
-    }
-
-    /**
-     * Encodes the merged value with the indentation unit, the line endings and the final line ending of the consumer.
-     *
-     * @param mixed $merged Merged value.
-     * @param string $consumer Consumer document the format is taken from.
-     *
-     * @return string Formatted JSON document.
-     */
-    private static function format(mixed $merged, string $consumer): string
-    {
-        $indent = preg_match('/^([ \t]+)\S/m', $consumer, $match) === 1 ? $match[1] : self::ENCODED_INDENT;
-
-        $lines = [];
-
-        foreach (Lines::split((string) json_encode($merged, self::FLAGS | JSON_PRETTY_PRINT)) as $line) {
-            $text = ltrim($line, ' ');
-
-            // Encoded strings hold no raw line break, so the leading spaces of a line are only its indentation.
-            $lines[] = str_repeat(
-                $indent,
-                intdiv(
-                    strlen($line) - strlen($text),
-                    strlen(self::ENCODED_INDENT)
-                )
-            ) . $text;
-        }
-
-        $eol = Lines::detectEol($consumer);
-
-        return implode($eol, $lines) . (Lines::endsWithEol($consumer) ? $eol : '');
     }
 
     /**

@@ -36,13 +36,36 @@ use function sort;
 final class ManifestSchema
 {
     /**
+     * Sections of the root `composer.json` that the manifest `composer` key may contribute to.
+     */
+    private const array COMPOSER_SECTIONS = [
+        'autoload',
+        'autoload-dev',
+        'config',
+        'extra',
+        'scripts',
+    ];
+    /**
      * Consumer-side keys that may share the inline `extra.scaffold` block with the manifest body.
      */
-    private const array CONSUMER_KEYS = ['allowed-packages', 'auto', 'ignore', 'manifest'];
+    private const array CONSUMER_KEYS = [
+        'allowed-packages',
+        'auto',
+        'ignore',
+        'manifest',
+    ];
     /**
      * Keys of a manifest body.
      */
-    private const array MANIFEST_KEYS = ['copy', 'exclude', 'extends', 'merge', 'modes', 'remove'];
+    private const array MANIFEST_KEYS = [
+        'composer',
+        'copy',
+        'exclude',
+        'extends',
+        'merge',
+        'modes',
+        'remove',
+    ];
 
     /**
      * Validates a raw decoded manifest array and returns the typed structure.
@@ -60,6 +83,7 @@ final class ManifestSchema
      *   merge: array<array-key, MergeStrategyKind>,
      *   extends: list<non-empty-string>,
      *   remove: list<string>,
+     *   composer: array<string, array<array-key, mixed>>,
      * }
      * Typed manifest with `copy[]` entries normalised to `{from, to}` form, `modes` values resolved to
      * {@see FileMode} cases, `merge` values resolved to {@see MergeStrategyKind} cases and `extends` as the provider
@@ -77,6 +101,7 @@ final class ManifestSchema
             'merge' => $this->validateEnumMap($raw, 'merge', MergeStrategyKind::class, 'strategy', true),
             'extends' => $this->validateExtends($raw),
             'remove' => $this->validateRemove($raw),
+            'composer' => $this->validateComposer($raw),
         ];
     }
 
@@ -109,6 +134,64 @@ final class ManifestSchema
                 Message::MANIFEST_ENTRY_TRAVERSAL->getMessage($key, $path),
             );
         }
+    }
+
+    /**
+     * Validates the optional `composer` key: the sections of the root `composer.json` this provider contributes to
+     * when the project adds it with `scaffold add`.
+     *
+     * @param array<mixed> $raw Raw manifest array.
+     *
+     * @throws RuntimeException when `composer` is not an object, names a section a provider cannot contribute, holds a
+     * section that is not an object, or contributes `extra.scaffold`.
+     *
+     * @return array<string, array<array-key, mixed>> Contributions keyed by section, without the empty sections.
+     */
+    private function validateComposer(array $raw): array
+    {
+        if (!array_key_exists('composer', $raw)) {
+            return [];
+        }
+
+        $composer = $raw['composer'];
+
+        if (!is_array($composer) || ($composer !== [] && array_is_list($composer))) {
+            throw new RuntimeException(
+                Message::MANIFEST_COMPOSER_NOT_OBJECT->getMessage(),
+            );
+        }
+
+        $sections = [];
+
+        foreach ($composer as $section => $values) {
+            if (!in_array($section, self::COMPOSER_SECTIONS, true)) {
+                throw new RuntimeException(
+                    Message::MANIFEST_COMPOSER_SECTION_UNKNOWN->getMessage(
+                        $section,
+                        implode(', ', self::COMPOSER_SECTIONS),
+                    ),
+                );
+            }
+
+            if (!is_array($values) || ($values !== [] && array_is_list($values))) {
+                throw new RuntimeException(
+                    Message::MANIFEST_COMPOSER_SECTION_NOT_OBJECT->getMessage($section),
+                );
+            }
+
+            // Which providers may write is the one thing a provider can never grant, to itself or to another.
+            if ($section === 'extra' && array_key_exists('scaffold', $values)) {
+                throw new RuntimeException(
+                    Message::MANIFEST_COMPOSER_SCAFFOLD_FORBIDDEN->getMessage(),
+                );
+            }
+
+            if ($values !== []) {
+                $sections[$section] = $values;
+            }
+        }
+
+        return $sections;
     }
 
     /**

@@ -97,6 +97,7 @@ final readonly class ManifestLoader
             $this->expander->expand($validated, $packagePath, $packageName),
             $validated['extends'],
             $validated['remove'],
+            $validated['composer'],
         );
     }
 

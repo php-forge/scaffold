@@ -1,0 +1,212 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PHPForge\Scaffold\Services;
+
+use PHPForge\Scaffold\Config\ProjectContext;
+use PHPForge\Scaffold\Console\{ExitCode, Message, OutputWriter};
+use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
+use PHPForge\Scaffold\Manifest\{ManifestExpander, ManifestLoader, ManifestSchema};
+use PHPForge\Scaffold\Merge\JsonMergeStrategy;
+use RuntimeException;
+use stdClass;
+use Throwable;
+
+use function array_key_exists;
+use function get_object_vars;
+use function in_array;
+use function is_array;
+use function json_decode;
+use function json_encode;
+
+/**
+ * Adds an installed provider to a project: lists it in `extra.scaffold.allowed-packages`, merges what its manifest
+ * contributes to the root `composer.json`, and scaffolds its files. The plan is shown first and applied with `--yes`.
+ */
+final class AddService
+{
+    /**
+     * Shows what adding `$package` changes in the root `composer.json`, and with `$confirmed` writes it and syncs the
+     * project.
+     *
+     * @param ProjectContext $context Project the provider is added to.
+     * @param OutputWriter $out Output sink.
+     * @param string $package Composer package name of the provider.
+     * @param bool $confirmed Whether to write `composer.json` and sync; `false` only shows the plan.
+     * @param bool $decorated Whether to wrap the diff lines in ANSI color escape codes.
+     *
+     * @throws RuntimeException when `composer.json` cannot be read, merged or written, or the lock cannot be read.
+     *
+     * @return int `1` when the package is not installed, is not a provider, has an invalid manifest, extends a
+     * provider that is not allowed, cannot be listed, or the sync fails; `0` otherwise, also for a plan.
+     */
+    public function run(
+        ProjectContext $context,
+        OutputWriter $out,
+        string $package,
+        bool $confirmed = false,
+        bool $decorated = false,
+    ): int {
+        if (!$context->isInstalled($package)) {
+            $out->writeStderr(
+                Message::ADD_NOT_INSTALLED->getMessage($package, $package),
+            );
+
+            return ExitCode::Error->value;
+        }
+
+        try {
+            $manifest = (new ManifestLoader(new ManifestSchema(), new ManifestExpander()))
+                ->manifestFromPath($package, $context->providerRoot($package)['root']);
+        } catch (Throwable $e) {
+            $out->writeStderr(
+                ExceptionMessage::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($package, $e->getMessage()),
+            );
+
+            return ExitCode::Error->value;
+        }
+
+        if ($manifest->mappings === [] && $manifest->remove === [] && $manifest->composer === []) {
+            $out->writeStderr(
+                Message::ADD_NOT_A_PROVIDER->getMessage($package),
+            );
+
+            return ExitCode::Error->value;
+        }
+
+        foreach ($manifest->extends as $base) {
+            if ($base !== $package && !$context->config->isAllowed($base)) {
+                $out->writeStderr(
+                    Message::ADD_EXTENDS_NOT_ALLOWED->getMessage($package, $base, $base),
+                );
+
+                return ExitCode::Error->value;
+            }
+        }
+
+        $root = RootManifest::read($context->projectRoot);
+
+        // The package is one more list item, so the same merge that adds the contributions lists the provider.
+        $contribution = $manifest->composer;
+        $contribution['extra'] = [...$contribution['extra'] ?? [], 'scaffold' => ['allowed-packages' => [$package]]];
+
+        $proposed = (new JsonMergeStrategy())->merge((string) json_encode($contribution), $root->content);
+
+        if (!self::lists(json_decode($proposed->content), $package)) {
+            $out->writeStderr(
+                Message::ADD_ALLOWED_NOT_LIST->getMessage($package),
+            );
+
+            return ExitCode::Error->value;
+        }
+
+        if (!$proposed->changed) {
+            $out->writeStdout(
+                Message::ADD_NOTHING_TO_ADD->getMessage($package),
+            );
+
+            return ExitCode::Ok->value;
+        }
+
+        $ours = $root->decode();
+        $theirs = json_decode((string) json_encode($manifest->composer));
+
+        foreach (self::plugins($ours, $theirs) as $plugin) {
+            $out->writeStdout(
+                Message::ADD_PLUGIN->getMessage($package, $plugin),
+            );
+        }
+
+        foreach (self::kept($ours, $theirs, '') as $path) {
+            $out->writeStdout(
+                Message::ADD_VALUE_KEPT->getMessage($path, $package),
+            );
+        }
+
+        if (!$root->propose($proposed->content, $confirmed, $out, $decorated)) {
+            return ExitCode::Ok->value;
+        }
+
+        return (new SyncService())->run(ProjectContext::create($context->projectRoot), $out);
+    }
+
+    /**
+     * Returns the paths where the project already holds a value other than the one the provider contributes, so the
+     * project value stays.
+     *
+     * @param mixed $ours Decoded value of the project.
+     * @param mixed $theirs Decoded value the provider contributes.
+     * @param string $path Dotted path of both values; empty for the document.
+     *
+     * @return list<string> Dotted paths, in the order the provider declares them.
+     */
+    private static function kept(mixed $ours, mixed $theirs, string $path): array
+    {
+        if ($ours instanceof stdClass && $theirs instanceof stdClass) {
+            $own = get_object_vars($ours);
+            $paths = [];
+
+            foreach (get_object_vars($theirs) as $key => $value) {
+                if (array_key_exists($key, $own)) {
+                    $paths = [
+                        ...$paths,
+                        ...self::kept($own[$key], $value, $path === '' ? (string) $key : "{$path}.{$key}"),
+                    ];
+                }
+            }
+
+            return $paths;
+        }
+
+        // Two lists are merged, so nothing of the provider is left out.
+        if (is_array($ours) && is_array($theirs)) {
+            return [];
+        }
+
+        return json_encode($ours) === json_encode($theirs) ? [] : [$path];
+    }
+
+    /**
+     * Returns whether `extra.scaffold.allowed-packages` of the decoded document is a list that holds `$package`.
+     *
+     * @param mixed $document Decoded `composer.json`.
+     * @param string $package Composer package name of the provider.
+     *
+     * @return bool `true` when the provider is listed, `false` otherwise.
+     */
+    private static function lists(mixed $document, string $package): bool
+    {
+        $allowed = RootManifest::at($document, 'extra', 'scaffold', 'allowed-packages');
+
+        return is_array($allowed) && in_array($package, $allowed, true);
+    }
+
+    /**
+     * Returns the Composer plugins the provider asks to allow that the project does not list yet.
+     *
+     * @param mixed $ours Decoded `composer.json` of the project.
+     * @param mixed $theirs Decoded contributions of the provider.
+     *
+     * @return list<string> Plugin package names or patterns, in the order the provider declares them.
+     */
+    private static function plugins(mixed $ours, mixed $theirs): array
+    {
+        $asked = RootManifest::at($theirs, 'config', 'allow-plugins');
+        $listed = RootManifest::at($ours, 'config', 'allow-plugins') ?? new stdClass();
+
+        if (!$asked instanceof stdClass || !$listed instanceof stdClass) {
+            return [];
+        }
+
+        $plugins = [];
+
+        foreach (get_object_vars($asked) as $plugin => $allowed) {
+            if ($allowed === true && !array_key_exists($plugin, get_object_vars($listed))) {
+                $plugins[] = (string) $plugin;
+            }
+        }
+
+        return $plugins;
+    }
+}

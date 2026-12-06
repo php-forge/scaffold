@@ -18,6 +18,13 @@ final readonly class ProviderManifest
      * applied before it.
      * @param list<string> $remove Destination paths or glob patterns this provider takes away from the
      * providers applied before it.
+     * @param array<string, array<array-key, mixed>> $composer Contributions to the root `composer.json`, keyed by
+     * section; only `scaffold add` applies them.
      */
-    public function __construct(public array $mappings, public array $extends = [], public array $remove = []) {}
+    public function __construct(
+        public array $mappings,
+        public array $extends = [],
+        public array $remove = [],
+        public array $composer = [],
+    ) {}
 }

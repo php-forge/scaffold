@@ -11,6 +11,7 @@ use Testo\Test;
 
 use function file_get_contents;
 use function file_put_contents;
+use function is_file;
 
 /**
  * Functional tests for `auto: false`, provider bumps, orphans, `prune` and `sync` with the real Composer binary.
@@ -94,6 +95,70 @@ final class LifecycleTest extends AbstractComposerScenario
             $this->scaffold(['sync', '--dry-run', '--exit-code'])->status(),
             '0',
             "Sync preview must exit with '0'.",
+        );
+    }
+
+    /**
+     * Ensures an installed provider the project does not allow is added by the `add` command only with `--yes`, and
+     * that `remove --yes` takes it out again and leaves its files as orphans.
+     */
+    public function installedProviderIsAddedAndRemovedByTheCli(): void
+    {
+        $this->writeComposerJson(['allowed-packages' => []]);
+
+        Assert::same(
+            $this->composer(['install'])->status(),
+            '0',
+            "Install must exit with '0'.",
+        );
+        FileAssert::fileDoesNotExist(
+            $this->path('scaffold-lock.json'),
+            'A provider that is not allowed may write nothing.',
+        );
+
+        $plan = $this->scaffold(['add', 'fixture/provider']);
+
+        self::assertOutputContains(
+            $plan->stdout,
+            Message::ROOT_CONFIRMATION_REQUIRED->getMessage(),
+            'The plan must ask for the confirmation.',
+        );
+        FileAssert::fileDoesNotExist(
+            $this->path('replace.txt'),
+            'The plan may write nothing.',
+        );
+
+        $add = $this->scaffold(['add', 'fixture/provider', '--yes']);
+
+        Assert::same(
+            $add->status(),
+            '0',
+            "Add must exit with '0'.",
+        );
+
+        self::assertOutputContains(
+            $add->stdout,
+            ExpectedSummary::withCommand('sync', 6, 0),
+            'The files of the provider must be written.',
+        );
+
+        Assert::same(
+            $this->scaffold(['status', '--exit-code'])->status(),
+            '0',
+            "Status must exit with '0' after the add.",
+        );
+
+        $remove = $this->scaffold(['remove', 'fixture/provider', '--yes']);
+
+        Assert::same(
+            $remove->status(),
+            '0',
+            "Remove must exit with '0'.",
+        );
+        Assert::same(
+            [$this->scaffold(['status', '--exit-code'])->status(1), is_file($this->path('replace.txt'))],
+            ['1', true],
+            'The files must stay on disk as orphans.',
         );
     }
 

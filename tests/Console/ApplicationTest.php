@@ -7,11 +7,13 @@ namespace PHPForge\Scaffold\Tests\Console;
 use Composer\InstalledVersions;
 use PHPForge\Scaffold\Console\Application;
 use PHPForge\Scaffold\Console\Command\{
+    AddCommand,
     DiffCommand,
     EjectCommand,
     ProvidersCommand,
     PruneCommand,
     ReapplyCommand,
+    RemoveCommand,
     StatusCommand,
     SyncCommand,
 };
@@ -59,6 +61,7 @@ final class ApplicationTest
             $commands,
             [
                 '_complete' => CompleteCommand::class,
+                'add' => AddCommand::class,
                 'completion' => DumpCompletionCommand::class,
                 'diff' => DiffCommand::class,
                 'eject' => EjectCommand::class,
@@ -67,6 +70,7 @@ final class ApplicationTest
                 'providers' => ProvidersCommand::class,
                 'prune' => PruneCommand::class,
                 'reapply' => ReapplyCommand::class,
+                'remove' => RemoveCommand::class,
                 'status' => StatusCommand::class,
                 'sync' => SyncCommand::class,
             ],

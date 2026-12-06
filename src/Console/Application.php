@@ -8,11 +8,13 @@ use Composer\InstalledVersions;
 use OutOfBoundsException;
 use Override;
 use PHPForge\Scaffold\Console\Command\{
+    AddCommand,
     DiffCommand,
     EjectCommand,
     ProvidersCommand,
     PruneCommand,
     ReapplyCommand,
+    RemoveCommand,
     StatusCommand,
     SyncCommand,
 };
@@ -50,6 +52,8 @@ final class Application extends SymfonyApplication
                 new ReapplyCommand(),
                 new PruneCommand(),
                 new SyncCommand(),
+                new AddCommand(),
+                new RemoveCommand(),
             ],
         );
     }
