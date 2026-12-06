@@ -82,7 +82,7 @@ final class StatusServiceProvider
                 self::preserve($project)->stub('p/a', 'ecs.php', "v2\n")->file('ecs.php', "mine\n");
             },
             ['ecs.php' => 'modified'],
-            1,
+            0,
         ];
         yield 'preserve without stub hash differing from the stub' => [
             static function (InspectionProject $project): void {

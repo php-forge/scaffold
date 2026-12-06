@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.4.1 Under development
 
+- fix: `status --exit-code` no longer fails for a `preserve` file the project edited.
+
 ## 0.4.0 December 06, 2026
 
 - fix: reapply a file from the provider that ships it now when its lock entry names a provider that is no longer allowed.

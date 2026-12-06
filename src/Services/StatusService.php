@@ -18,7 +18,6 @@ use Throwable;
 
 use function array_column;
 use function array_count_values;
-use function array_diff;
 use function array_filter;
 use function count;
 use function file_exists;
@@ -45,12 +44,13 @@ final class StatusService
      * @param ProjectContext $context Project to inspect.
      * @param OutputWriter $out Output sink.
      * @param bool $json Whether to print only the JSON document on stdout.
-     * @param bool $exitCode Whether to return `1` when any file is neither `synced` nor `ejected`, `pending` included.
+     * @param bool $exitCode Whether to return `1` when any file is neither `synced` nor `ejected`, `pending` included;
+     * a `modified` file in the `preserve` mode does not count.
      *
      * @throws RuntimeException when the lock file cannot be read or the JSON document cannot be encoded.
      *
      * @return int `1` when any file is in the `error` state, or with `$exitCode` when any file is neither `synced` nor
-     * `ejected`; `0` otherwise.
+     * `ejected`, except a `preserve` file the project edited; `0` otherwise.
      */
     public function run(ProjectContext $context, OutputWriter $out, bool $json = false, bool $exitCode = false): int
     {
@@ -95,7 +95,13 @@ final class StatusService
             return ExitCode::Error->value;
         }
 
-        $unclean = array_diff($states, [FileStatus::Synced->value, FileStatus::Ejected->value]);
+        // A `preserve` file is seeded once for the project to edit, so one it edited has not drifted from anything.
+        $unclean = array_filter(
+            $statuses,
+            static fn(array $info): bool => $info['status'] !== FileStatus::Synced->value
+                && $info['status'] !== FileStatus::Ejected->value
+                && ($info['status'] !== FileStatus::Modified->value || $info['mode'] !== FileMode::Preserve->value),
+        );
 
         return $exitCode && $unclean !== [] ? ExitCode::Error->value : ExitCode::Ok->value;
     }

@@ -124,7 +124,8 @@ Notices on stderr:
 | `summary`   | `total` and one count per state, always all ten keys, in the order shown.                                                                                            |
 
 `status` exits with `1` when any file is in the `error` state. With `--exit-code`, it also exits with `1` when any file
-is neither `synced` nor `ejected`, `pending` included; this is the CI gate:
+is neither `synced` nor `ejected`, `pending` included. A `modified` file in the `preserve` mode does not count: it is
+seeded once for the project to edit, as a configuration file with a generated key is. This is the CI gate:
 
 ```bash
 vendor/bin/scaffold status --exit-code
