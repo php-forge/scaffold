@@ -82,7 +82,29 @@ final class StatusServiceProvider
                 self::preserve($project)->stub('p/a', 'ecs.php', "v2\n")->file('ecs.php', "mine\n");
             },
             ['ecs.php' => 'modified'],
+            0,
+        ];
+        yield 'edited file recorded as preserve that its provider ships as replace now' => [
+            static function (InspectionProject $project): void {
+                $project
+                    ->provider('p/a', ['ecs.php' => "v1\n"])
+                    ->file('ecs.php', "v1\n")
+                    ->track('ecs.php', 'p/a', 'preserve')
+                    ->file('ecs.php', "mine\n");
+            },
+            ['ecs.php' => 'modified'],
             1,
+        ];
+        yield 'edited file recorded as replace that its provider ships as preserve now' => [
+            static function (InspectionProject $project): void {
+                $project
+                    ->provider('p/a', ['ecs.php' => "v1\n"], ['ecs.php' => 'preserve'])
+                    ->file('ecs.php', "v1\n")
+                    ->track('ecs.php', 'p/a')
+                    ->file('ecs.php', "mine\n");
+            },
+            ['ecs.php' => 'modified'],
+            0,
         ];
         yield 'preserve without stub hash differing from the stub' => [
             static function (InspectionProject $project): void {
