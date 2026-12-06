@@ -96,7 +96,7 @@ A list of destination paths or glob patterns the project takes from no provider:
     "require-dev": {
         "php-forge/baseline": "^0.2",
         "php-forge/coding-standard": "^0.3",
-        "php-forge/scaffold": "^0.3"
+        "php-forge/scaffold": "^0.4"
     },
     "config": {
         "allow-plugins": {
