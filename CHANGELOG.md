@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat!: report overrides once per pair of providers, and show in `status` the provider that writes a file whose owner changes.
 - feat!: merge the stubs of every provider that ships a file in the `append` or `prepend` mode, and add the `json` merge strategy as the default for `*.json` files.
 - feat: add the `add` and `remove` commands and the `composer` manifest key, so a provider is listed in `allowed-packages` and contributes to the root `composer.json` after showing the change.
+- chore: update scaffold version to `^0.4` in documentation and configuration files.
 
 ## 0.3.0 December 05, 2026
 
