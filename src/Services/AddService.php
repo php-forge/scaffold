@@ -8,7 +8,7 @@ use PHPForge\Scaffold\Config\ProjectContext;
 use PHPForge\Scaffold\Console\{ExitCode, Message, OutputWriter};
 use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
 use PHPForge\Scaffold\Manifest\{ManifestExpander, ManifestLoader, ManifestSchema};
-use PHPForge\Scaffold\Merge\JsonMergeStrategy;
+use PHPForge\Scaffold\Merge\{JsonMergeStrategy, MergeResult};
 use RuntimeException;
 use stdClass;
 use Throwable;
@@ -57,8 +57,11 @@ final class AddService
         }
 
         try {
-            $manifest = (new ManifestLoader(new ManifestSchema(), new ManifestExpander()))
-                ->manifestFromPath($package, $context->providerRoot($package)['root']);
+            $loader = new ManifestLoader(new ManifestSchema(), new ManifestExpander());
+
+            $providerRoot = $context->providerRoot($package)['root'];
+            $manifest = $loader->manifestFromPath($package, $providerRoot);
+            $theirs = $loader->contributions($manifest, $providerRoot);
         } catch (Throwable $e) {
             $out->writeStderr(
                 ExceptionMessage::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($package, $e->getMessage()),
@@ -87,11 +90,17 @@ final class AddService
 
         $root = RootManifest::read($context->projectRoot);
 
-        // The package is one more list item, so the same merge that adds the contributions lists the provider.
-        $contribution = $manifest->composer;
-        $contribution['extra'] = [...$contribution['extra'] ?? [], 'scaffold' => ['allowed-packages' => [$package]]];
+        $strategy = new JsonMergeStrategy();
 
-        $proposed = (new JsonMergeStrategy())->merge((string) json_encode($contribution), $root->content);
+        $contributed = $strategy->merge(JsonMergeStrategy::encodeLike($theirs, ''), $root->content);
+
+        // The package is one more list item, so the merge that adds the contributions also lists the provider.
+        $listed = $strategy->merge(
+            (string) json_encode(['extra' => ['scaffold' => ['allowed-packages' => [$package]]]]),
+            $contributed->content,
+        );
+
+        $proposed = new MergeResult($listed->content, $contributed->changed || $listed->changed);
 
         if (!self::lists(json_decode($proposed->content), $package)) {
             $out->writeStderr(
@@ -110,7 +119,6 @@ final class AddService
         }
 
         $ours = $root->decode();
-        $theirs = json_decode((string) json_encode($manifest->composer));
 
         foreach (self::plugins($ours, $theirs) as $plugin) {
             $out->writeStdout(
@@ -128,7 +136,7 @@ final class AddService
             return ExitCode::Ok->value;
         }
 
-        return (new SyncService())->run(ProjectContext::create($context->projectRoot), $out);
+        return (new SyncService())->run($root->contextAfterWrite($context), $out);
     }
 
     /**
@@ -177,7 +185,7 @@ final class AddService
      */
     private static function lists(mixed $document, string $package): bool
     {
-        $allowed = RootManifest::at($document, 'extra', 'scaffold', 'allowed-packages');
+        $allowed = JsonMergeStrategy::at($document, 'extra', 'scaffold', 'allowed-packages');
 
         return is_array($allowed) && in_array($package, $allowed, true);
     }
@@ -192,8 +200,8 @@ final class AddService
      */
     private static function plugins(mixed $ours, mixed $theirs): array
     {
-        $asked = RootManifest::at($theirs, 'config', 'allow-plugins');
-        $listed = RootManifest::at($ours, 'config', 'allow-plugins') ?? new stdClass();
+        $asked = JsonMergeStrategy::at($theirs, 'config', 'allow-plugins');
+        $listed = JsonMergeStrategy::at($ours, 'config', 'allow-plugins') ?? new stdClass();
 
         if (!$asked instanceof stdClass || !$listed instanceof stdClass) {
             return [];

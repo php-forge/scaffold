@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Services;
 
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
+use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Services\{RemoveService, RootManifest, SyncService};
 use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, ExpectedSummary, InspectionProject, TempDirectoryTrait};
+use RuntimeException;
 use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Data\DataSet;
@@ -14,6 +16,7 @@ use Testo\Test;
 
 use function file_get_contents;
 use function str_contains;
+use function strstr;
 
 /**
  * Unit tests for {@see RemoveService} taking a provider out of the root `composer.json` and syncing the project.
@@ -73,6 +76,48 @@ final class RemoveServiceTest
                 "only\n",
             ],
             'Only the list of allowed providers may change, and the shared file must go back to the base.',
+        );
+    }
+
+    /**
+     * Ensures a contributed list item is recognised whatever the order of its keys, and that a provider whose files
+     * cannot be read exactly is removed without a report of contributions.
+     */
+    public function contributedItemsAreComparedAsJsonAndUnreadableContributionsAreSkipped(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->file(
+                'composer.json',
+                '{"extra": {"tools": [{"enabled": true, "name": "lint"}], "scaffold": {"allowed-packages": '
+                . '["p/a", "p/big"]}}}',
+            )
+            ->installed(['p/a' => '1.0.0', 'p/big' => '1.0.0'])
+            ->provider('p/a', ['a.txt' => "a\n"])
+            ->file(
+                'vendor/p/a/composer.json',
+                '{"extra": {"scaffold": {"copy": ["stubs"], "composer": {"extra": {"tools": [{"name": "lint", '
+                . '"enabled": true}]}}}}}',
+            )
+            ->provider('p/big', ['b.txt' => "b\n"])
+            ->file(
+                'vendor/p/big/composer.json',
+                '{"extra": {"id": 9223372036854775809, "scaffold": {"copy": ["stubs"], "composer": {"extra": '
+                . '{"tools": [{"name": "lint", "enabled": true}]}}}}}',
+            );
+
+        $ordered = new BufferedOutputWriter();
+        $unreadable = new BufferedOutputWriter();
+
+        (new RemoveService())->run($project->context(), $ordered, 'p/a');
+        (new RemoveService())->run($project->context(), $unreadable, 'p/big');
+
+        Assert::same(
+            [
+                strstr($ordered->stdoutBuffer, '--- a/composer.json', true),
+                strstr($unreadable->stdoutBuffer, '--- a/composer.json', true),
+            ],
+            [ConsoleMessage::REMOVE_CONTRIBUTION_LEFT->getMessage('extra.tools', 'p/a') . PHP_EOL, ''],
+            'Only the provider whose files can be read exactly may name its contribution.',
         );
     }
 
@@ -197,6 +242,33 @@ final class RemoveServiceTest
     }
 
     /**
+     * Ensures the provider that extends the one to remove is found through the path the lock records for it when the
+     * installed packages are unknown.
+     */
+    public function providerExtendedByAProviderKnownOnlyToTheLockIsNotRemoved(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/base', 'p/layer'])
+            ->provider('p/base', ['a.txt' => "base\n"])
+            ->file(
+                'vendor/custom/layer/composer.json',
+                '{"extra": {"scaffold": {"copy": ["composer.json"], "extends": ["p/base"]}}}',
+            )
+            ->file(
+                'scaffold-lock.json',
+                '{"providers": {"p/layer": {"version": "1.0.0", "path": "vendor/custom/layer"}}, "files": {}}',
+            );
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            [(new RemoveService())->run($project->context(), $out, 'p/base', true), $out->stderrBuffer],
+            [1, ConsoleMessage::REMOVE_EXTENDED->getMessage('p/base', 'p/layer', 'p/layer') . PHP_EOL],
+            'The layer must be found through its recorded path.',
+        );
+    }
+
+    /**
      * Ensures a provider that is not allowed, or that another allowed provider extends, is not removed.
      */
     #[DataSet(['p/other', 'not allowed'], 'not allowed')]
@@ -225,6 +297,35 @@ final class RemoveServiceTest
                 self::ROOT,
             ],
             'The reason must be the only output and the manifest must stay as it is.',
+        );
+    }
+
+    /**
+     * Ensures a root `composer.json` with a number that cannot be read exactly is never rewritten.
+     */
+    #[DataSet(['12345678901234567890'], 'integer beyond the native range')]
+    #[DataSet(['1e400'], 'float beyond the native range')]
+    public function throwRuntimeExceptionWhenTheManifestHoldsANumberThatWouldChange(string $number): void
+    {
+        $root = '{"extra": {"id": ' . $number . ', "scaffold": {"allowed-packages": ["p/a"]}}}';
+
+        $project = (new InspectionProject($this->tempDir))
+            ->file('composer.json', $root)
+            ->installed(['p/a' => '1.0.0'])
+            ->provider('p/a', ['a.txt' => "a\n"]);
+
+        $message = null;
+
+        try {
+            (new RemoveService())->run($project->context(), new BufferedOutputWriter(), 'p/a', true);
+        } catch (RuntimeException $e) {
+            $message = $e->getMessage();
+        }
+
+        Assert::same(
+            [$message, file_get_contents("{$this->tempDir}/composer.json")],
+            [Message::MERGE_JSON_NUMBER_UNSUPPORTED->getMessage(), $root],
+            'The removal must fail and leave the manifest as it is.',
         );
     }
 

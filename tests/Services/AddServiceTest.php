@@ -204,11 +204,52 @@ final class AddServiceTest
     }
 
     /**
+     * Ensures contributed values reach `composer.json` with their JSON types, and that a contributed `vendor-dir` does
+     * not hide the provider from the sync that follows: Composer has not moved the packages yet.
+     */
+    public function contributionsKeepTheirTypesAndTheSyncUsesTheCurrentInstallation(): void
+    {
+        $project = $this->project()
+            ->provider('p/typed', ['t.txt' => "t\n"])
+            ->file(
+                'vendor/p/typed/composer.json',
+                '{"name": "p/typed", "extra": {"scaffold": {"copy": [{"from": "stubs/t.txt", "to": "t.txt"}], '
+                . '"composer": {"config": {"vendor-dir": "dependencies"}, "extra": {"tool": {"options": {}, '
+                . '"labels": {"0": "first"}}}}}}}',
+            )
+            ->file('composer.json', '{"extra": {"scaffold": {"allowed-packages": []}}}')
+            ->installed(['p/typed' => '1.0.0']);
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            [
+                (new AddService())->run($project->context(), $out, 'p/typed', true),
+                $out->stderrBuffer,
+                file_get_contents("{$this->tempDir}/composer.json"),
+                file_get_contents("{$this->tempDir}/t.txt"),
+            ],
+            [
+                0,
+                '',
+                "{\n    \"extra\": {\n        \"scaffold\": {\n            \"allowed-packages\": [\n"
+                . "                \"p/typed\"\n            ]\n        },\n        \"tool\": {\n"
+                . "            \"options\": {},\n            \"labels\": {\n                \"0\": \"first\"\n"
+                . "            }\n        }\n    },\n    \"config\": {\n        \"vendor-dir\": \"dependencies\"\n"
+                . "    }\n}",
+                "t\n",
+            ],
+            'Objects must stay objects, and the file of the provider must be written from the current vendor directory.',
+        );
+    }
+
+    /**
      * Ensures a package that cannot be added is reported and nothing is written.
      */
     #[DataSet(['p/missing', 'not installed'], 'not installed')]
     #[DataSet(['p/plain', 'no manifest'], 'no manifest')]
     #[DataSet(['p/broken', 'invalid manifest'], 'invalid manifest')]
+    #[DataSet(['p/bigint', 'number'], 'contributes a number beyond the native range')]
     #[DataSet(['p/orphan', 'extends'], 'extends a provider that is not allowed')]
     public function packageThatCannotBeAddedIsRejected(string $package, string $case): void
     {
@@ -216,7 +257,20 @@ final class AddServiceTest
             ->file('vendor/p/plain/composer.json', '{"name": "p/plain"}')
             ->file('vendor/p/broken/composer.json', '{"extra": {"scaffold": {"copy": "nope"}}}')
             ->provider('p/orphan', ['o.txt' => "o\n"], extends: ['p/orphan', 'p/absent'])
-            ->installed(['p/base' => '1.0.0', 'p/plain' => '1.0.0', 'p/broken' => '1.0.0', 'p/orphan' => '1.0.0']);
+            ->provider('p/bigint', ['n.txt' => "n\n"])
+            ->file(
+                'vendor/p/bigint/composer.json',
+                '{"extra": {"scaffold": {"copy": ["stubs"], "composer": {"extra": {"id": 9223372036854775809}}}}}',
+            )
+            ->installed(
+                [
+                    'p/base' => '1.0.0',
+                    'p/plain' => '1.0.0',
+                    'p/broken' => '1.0.0',
+                    'p/orphan' => '1.0.0',
+                    'p/bigint' => '1.0.0',
+                ],
+            );
 
         $out = new BufferedOutputWriter();
 
@@ -226,6 +280,10 @@ final class AddServiceTest
             'invalid manifest' => Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
                 'p/broken',
                 Message::MANIFEST_COPY_MISSING->getMessage(),
+            ),
+            'number' => Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
+                'p/bigint',
+                Message::MERGE_JSON_NUMBER_UNSUPPORTED->getMessage(),
             ),
             default => ConsoleMessage::ADD_EXTENDS_NOT_ALLOWED->getMessage('p/orphan', 'p/absent', 'p/absent'),
         };

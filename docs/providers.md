@@ -6,17 +6,15 @@ and `php-forge/coding-standard` are plain `library` packages.
 
 ## Manifest keys
 
-| Key       | Required | Value                                                                                                                                                                                       |
-| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `copy`    | Yes      | Non-empty list of entries. A string copies the path to the same place in the project; `{"from": ..., "to": ...}` maps a provider path to a project path. A directory is walked recursively. |
-| `exclude` | No       | List of glob patterns matched against provider-relative source paths found while walking a `copy` directory.                                                                                |
-| `modes`   | No       | Object of destination path or glob pattern to [file mode](modes.md): `replace` (default), `preserve`, `append` or `prepend`.                                                                |
-| `merge`   | No       | Object of destination path or glob pattern to [append strategy](modes.md#append): `ini`, `json`, `list` or `text`.                                                                          |
-| `extends` | No       | List of provider package names this provider layers on. See [Layering on another provider](#layering-on-another-provider).                                                                  |
-| `remove`  | No       | List of destination paths or glob patterns to take away from the providers applied before this one. See [Layering on another provider](#layering-on-another-provider).                      |
-
-| `composer` | No | Object of root `composer.json` sections this provider contributes to when the project adds it. See
-[Contributing to composer.json](#contributing-to-composerjson). |
+| Key        | Required | Value                                                                                                                                                                                       |
+| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy`     | Yes      | Non-empty list of entries. A string copies the path to the same place in the project; `{"from": ..., "to": ...}` maps a provider path to a project path. A directory is walked recursively. |
+| `exclude`  | No       | List of glob patterns matched against provider-relative source paths found while walking a `copy` directory.                                                                                |
+| `modes`    | No       | Object of destination path or glob pattern to [file mode](modes.md): `replace` (default), `preserve`, `append` or `prepend`.                                                                |
+| `merge`    | No       | Object of destination path or glob pattern to [append strategy](modes.md#append): `ini`, `json`, `list` or `text`.                                                                          |
+| `extends`  | No       | List of provider package names this provider layers on. See [Layering on another provider](#layering-on-another-provider).                                                                  |
+| `remove`   | No       | List of destination paths or glob patterns to take away from the providers applied before this one. See [Layering on another provider](#layering-on-another-provider).                      |
+| `composer` | No       | Object of root `composer.json` sections this provider contributes to when the project adds it. See [Contributing to composer.json](#contributing-to-composerjson).                          |
 
 Rules:
 

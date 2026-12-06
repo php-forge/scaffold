@@ -382,13 +382,16 @@ Takes a provider out of `extra.scaffold.allowed-packages`. Without `--yes` it pr
 - A file another allowed provider also ships goes back to that provider.
 - A file only the removed provider shipped becomes an orphan: it stays on disk, every run lists it, and
   `vendor/bin/scaffold prune --force` deletes the ones you did not edit.
+- When the removal leaves no allowed provider, the sync has nothing to apply and lists no orphan; run
+  `vendor/bin/scaffold status` or `vendor/bin/scaffold prune` to see them.
 - What the provider contributed to `composer.json` is never edited. Each contributed value the project still holds is
   named, for you to review:
   `[scaffold] composer.json still holds "scripts.test", which "acme/layer" contributes; review it by hand.`
 - The package stays installed; run `composer remove <package>` when you no longer need it.
 
 `remove` exits with `1` when the package is not in `allowed-packages`, another allowed provider extends it (remove that
-one first), or the sync fails.
+one first), `composer.json` holds a number beyond the range PHP can represent (it could not be written back unchanged),
+or the sync fails.
 
 ## Typical workflow
 

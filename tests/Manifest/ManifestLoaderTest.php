@@ -26,6 +26,7 @@ use Testo\Test;
 
 use function dirname;
 use function file_put_contents;
+use function json_encode;
 
 /**
  * Unit tests for {@see ManifestLoader} reading the inline or external provider manifest, from the `extra` section or
@@ -39,6 +40,36 @@ use function file_put_contents;
 final class ManifestLoaderTest
 {
     use TempDirectoryTrait;
+
+    /**
+     * Ensures the contributions are read with their JSON types, from the inline block or from the external manifest:
+     * an empty object and an object with numeric keys stay objects, a list stays a list, and only the sections the
+     * manifest validated are returned.
+     */
+    #[DataSet([false], 'inline manifest')]
+    #[DataSet([true], 'external manifest')]
+    public function contributionsKeepTheirJsonTypes(bool $external): void
+    {
+        $body = '"copy": ["src"], "composer": {"extra": {"tool": {"options": {}, "labels": {"0": "first"}, '
+            . '"list": ["a"]}}, "scripts": {}, "config": {"sort-packages": true}}';
+
+        $this->seed('src/Foo.php');
+        $this->seed(
+            'composer.json',
+            $external
+                ? '{"extra": {"scaffold": {"manifest": "scaffold.json", "composer": {"scripts": {"x": "y"}}}}}'
+                : "{\"extra\": {\"scaffold\": {{$body}}}}",
+        );
+        $this->seed('scaffold.json', "{{$body}}");
+
+        $loader = $this->loader();
+
+        Assert::same(
+            json_encode($loader->contributions($loader->manifestFromPath('p/a', $this->tempDir), $this->tempDir)),
+            '{"extra":{"tool":{"options":{},"labels":{"0":"first"},"list":["a"]}},"config":{"sort-packages":true}}',
+            'Objects must stay objects, and the empty section must be left out.',
+        );
+    }
 
     /**
      * Ensures an external manifest named in `composer.json` next to consumer keys is read from the provider root.
@@ -188,6 +219,28 @@ final class ManifestLoaderTest
         $this
             ->loader()
             ->loadFromExtra(['scaffold' => ['manifest' => $reference]], 'pkg/bad', $this->tempDir);
+    }
+
+    /**
+     * Ensures a provider file with a number that cannot be read exactly is rejected instead of contributing another
+     * number.
+     */
+    public function throwRuntimeExceptionWhenAContributionHoldsANumberBeyondTheNativeRange(): void
+    {
+        $this->seed('src/Foo.php');
+        $this->seed(
+            'composer.json',
+            '{"extra": {"scaffold": {"copy": ["src"], "composer": {"extra": {"id": 9223372036854775809}}}}}',
+        );
+
+        $loader = $this->loader();
+
+        $manifest = $loader->manifestFromPath('p/a', $this->tempDir);
+
+        Expect::exception(RuntimeException::class)
+            ->withMessage(Message::MERGE_JSON_NUMBER_UNSUPPORTED->getMessage());
+
+        $loader->contributions($manifest, $this->tempDir);
     }
 
     /**

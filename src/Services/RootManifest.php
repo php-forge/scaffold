@@ -5,16 +5,14 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Services;
 
 use PHPForge\Diff\UnifiedDiffRenderer;
-use PHPForge\Scaffold\Config\VendorDirResolver;
+use PHPForge\Scaffold\Config\{ProjectConfig, ProjectContext, VendorDirResolver};
 use PHPForge\Scaffold\Console\{DiffColorizer, Message, OutputWriter};
 use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
 use PHPForge\Scaffold\Filesystem;
+use PHPForge\Scaffold\Merge\JsonMergeStrategy;
 use RuntimeException;
-use stdClass;
 
 use function basename;
-use function get_object_vars;
-use function json_decode;
 
 /**
  * Represents the root `composer.json` of a project as the `add` and `remove` commands edit it: its content is shown
@@ -31,32 +29,36 @@ final readonly class RootManifest
     private function __construct(public string $path, public string $content) {}
 
     /**
-     * Returns the value under a path of object keys in a decoded document.
+     * Returns the context to sync with after this file was written: the configuration as it is on disk now, with the
+     * vendor directory and the installed packages of `$context`, because Composer has not run since the write.
      *
-     * @param mixed $document Decoded JSON value, with objects as `stdClass`.
-     * @param string ...$keys Object keys to follow, outermost first.
+     * @param ProjectContext $context Context the command started with.
      *
-     * @return mixed Value at the path, or `null` when a step is not an object or lacks the key.
+     * @throws RuntimeException when the file cannot be read or is not a valid project manifest.
+     *
+     * @return ProjectContext Context with the new configuration and the current installation.
      */
-    public static function at(mixed $document, string ...$keys): mixed
+    public function contextAfterWrite(ProjectContext $context): ProjectContext
     {
-        foreach ($keys as $key) {
-            $properties = $document instanceof stdClass ? get_object_vars($document) : [];
-
-            $document = $properties[$key] ?? null;
-        }
-
-        return $document;
+        return new ProjectContext(
+            $context->projectRoot,
+            $context->vendorDir,
+            ProjectConfig::fromComposerJson($this->path),
+            $context->installed,
+        );
     }
 
     /**
      * Returns the decoded content, with objects kept apart from lists.
      *
+     * @throws RuntimeException when the document is not valid JSON, or holds a number beyond the native range, which
+     * could not be written back unchanged.
+     *
      * @return mixed Decoded document; an object for a valid project manifest.
      */
     public function decode(): mixed
     {
-        return json_decode($this->content);
+        return JsonMergeStrategy::decode($this->content, ExceptionMessage::MERGE_JSON_CONSUMER_INVALID);
     }
 
     /**

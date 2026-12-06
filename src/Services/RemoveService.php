@@ -8,6 +8,7 @@ use PHPForge\Scaffold\Config\ProjectContext;
 use PHPForge\Scaffold\Console\{ExitCode, Message, OutputWriter};
 use PHPForge\Scaffold\Manifest\{ManifestExpander, ManifestLoader, ManifestSchema, ProviderManifest};
 use PHPForge\Scaffold\Merge\JsonMergeStrategy;
+use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use RuntimeException;
 use stdClass;
 use Throwable;
@@ -20,7 +21,6 @@ use function array_values;
 use function get_object_vars;
 use function in_array;
 use function is_array;
-use function json_decode;
 use function json_encode;
 
 /**
@@ -60,9 +60,11 @@ final class RemoveService
             return ExitCode::Error->value;
         }
 
-        $manifests = self::manifests($context);
+        $loader = new ManifestLoader(new ManifestSchema(), new ManifestExpander());
 
-        foreach ($manifests as $name => $manifest) {
+        $manifests = self::manifests($context, $loader);
+
+        foreach ($manifests as $name => [$manifest]) {
             if ($name !== $package && in_array($package, $manifest->extends, true)) {
                 $out->writeStderr(
                     Message::REMOVE_EXTENDED->getMessage($package, $name, $name),
@@ -76,8 +78,8 @@ final class RemoveService
 
         $document = $root->decode();
 
-        $scaffold = RootManifest::at($document, 'extra', 'scaffold');
-        $allowed = RootManifest::at($scaffold, 'allowed-packages');
+        $scaffold = JsonMergeStrategy::at($document, 'extra', 'scaffold');
+        $allowed = JsonMergeStrategy::at($scaffold, 'allowed-packages');
 
         // The project configuration read the package from this list, so the object and the list exist.
         if ($scaffold instanceof stdClass && is_array($allowed)) {
@@ -86,9 +88,7 @@ final class RemoveService
             );
         }
 
-        $contributed = json_decode((string) json_encode(($manifests[$package] ?? new ProviderManifest([]))->composer));
-
-        foreach (self::present($document, $contributed, '') as $path) {
+        foreach (self::present($document, self::contributed($loader, $manifests[$package] ?? null), '') as $path) {
             $out->writeStdout(
                 Message::REMOVE_CONTRIBUTION_LEFT->getMessage($path, $package),
             );
@@ -98,25 +98,49 @@ final class RemoveService
             return ExitCode::Ok->value;
         }
 
-        return (new SyncService())->run(ProjectContext::create($context->projectRoot), $out);
+        return (new SyncService())->run($root->contextAfterWrite($context), $out);
     }
 
     /**
-     * Returns the manifest of every allowed and installed provider that loads; one that does not load is left out.
+     * Returns what the provider contributes to the root `composer.json`, or nothing when its files cannot be read.
+     *
+     * @param ManifestLoader $loader Loader of the provider files.
+     * @param array{ProviderManifest, string}|null $provider Manifest and root of the provider, or `null` when its
+     * manifest did not load.
+     *
+     * @return stdClass Contributions keyed by section; empty when the manifest did not load or cannot be read again.
+     */
+    private static function contributed(ManifestLoader $loader, array|null $provider): stdClass
+    {
+        try {
+            return $provider === null ? new stdClass() : $loader->contributions(...$provider);
+        } catch (Throwable) {
+            // A provider file with a number that cannot be read exactly contributes nothing that can be compared.
+            return new stdClass();
+        }
+    }
+
+    /**
+     * Returns the manifest and the root of every allowed and installed provider that loads; one that does not load is
+     * left out.
      *
      * @param ProjectContext $context Project whose providers are loaded.
+     * @param ManifestLoader $loader Loader of the provider manifests.
      *
-     * @return array<string, ProviderManifest> Manifests keyed by provider name.
+     * @return array<string, array{ProviderManifest, string}> Manifest and root of each provider, keyed by its name.
      */
-    private static function manifests(ProjectContext $context): array
+    private static function manifests(ProjectContext $context, ManifestLoader $loader): array
     {
-        $loader = new ManifestLoader(new ManifestSchema(), new ManifestExpander());
+        // The paths recorded in the lock find a provider when the installed packages are unknown.
+        $recorded = (new LockFile($context->projectRoot))->read()['providers'];
 
         $manifests = [];
 
-        foreach ($context->providers([])['providers'] as $name => $provider) {
+        foreach ($context->providers($recorded)['providers'] as $name => $provider) {
+            $root = (string) $provider->installPath;
+
             try {
-                $manifests[$name] = $loader->manifestFromPath($name, (string) $provider->installPath);
+                $manifests[$name] = [$loader->manifestFromPath($name, $root), $root];
             } catch (Throwable) {
                 // A provider that cannot be read extends nothing that can be checked, and contributes nothing known.
             }
@@ -138,10 +162,10 @@ final class RemoveService
     private static function present(mixed $ours, mixed $theirs, string $path): array
     {
         if (is_array($ours) && is_array($theirs)) {
-            $own = array_map(json_encode(...), $ours);
+            $own = array_map(JsonMergeStrategy::signature(...), $ours);
 
-            // A list is reported when it holds any item the provider contributes.
-            return array_intersect($own, array_map(json_encode(...), $theirs)) === [] ? [] : [$path];
+            // A list is reported when it holds any item the provider contributes, whatever the order of its keys.
+            return array_intersect($own, array_map(JsonMergeStrategy::signature(...), $theirs)) === [] ? [] : [$path];
         }
 
         if (!$ours instanceof stdClass || !$theirs instanceof stdClass) {
