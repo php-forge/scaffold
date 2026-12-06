@@ -100,8 +100,11 @@ final class RemoveCommandTest
             [
                 $exitCode,
                 str_contains(
-                    str_replace('\\/', '/',
-                    (string) file_get_contents("{$this->tempDir}/composer.json")),
+                    str_replace(
+                        '\\/',
+                        '/',
+                        (string) file_get_contents("{$this->tempDir}/composer.json")
+                    ),
                     'p/b',
                 ),
                 str_contains(
