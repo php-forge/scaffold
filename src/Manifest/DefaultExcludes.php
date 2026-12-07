@@ -53,6 +53,7 @@ final class DefaultExcludes
         // Scaffold metadata itself.
         'scaffold.json',
         'scaffold-lock.json',
+        '.scaffold/**',
         // Runtime bucket (providers ship explicit '.gitignore' if they want).
         'runtime/**',
         // Package managers and editor or OS artefacts.

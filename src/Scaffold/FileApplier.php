@@ -8,7 +8,8 @@ use PHPForge\Scaffold\Config\ProjectConfig;
 use PHPForge\Scaffold\Console\{Message, OutputWriter};
 use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
 use PHPForge\Scaffold\Manifest\FileMapping;
-use PHPForge\Scaffold\Scaffold\Modes\{ApplyResult, ModeInterface};
+use PHPForge\Scaffold\Scaffold\Modes\{ApplyOutcome, ApplyResult, ModeInterface};
+use PHPForge\Scaffold\Scaffold\ThreeWay\BaseStore;
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
@@ -95,6 +96,11 @@ final readonly class FileApplier
             $this->out->writeStderr(
                 Message::SCAFFOLD_PREFIXED->getMessage($result->warning),
             );
+        }
+
+        // A file written from its stubs is no longer a merged one, so the base of its last merge has no use.
+        if ($result->outcome === ApplyOutcome::Written) {
+            BaseStore::remove($realRoot, $mapping->destination);
         }
 
         return $result;

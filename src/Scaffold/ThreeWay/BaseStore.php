@@ -10,6 +10,7 @@ use PHPForge\Scaffold\Scaffold\PathResolver;
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
+use function dirname;
 use function hash;
 use function is_file;
 
@@ -49,6 +50,41 @@ final class BaseStore
         $content = Filesystem::read($path, Message::SERVICE_STUB_UNREADABLE->getMessage($path));
 
         return 'sha256:' . hash('sha256', $content) === $hash ? $content : null;
+    }
+
+    /**
+     * Removes the stored copy of a destination, and the directories it leaves empty, up to `.scaffold` itself.
+     *
+     * @param string $projectRoot Absolute path to the project root.
+     * @param string $destination Destination path relative to the project root.
+     *
+     * @throws RuntimeException when the copy or an empty directory cannot be removed, or the path of the copy leaves
+     * the project through a symbolic link.
+     */
+    public static function remove(string $projectRoot, string $destination): void
+    {
+        $relative = self::DIRECTORY . '/' . $destination;
+
+        // most destinations have no copy, and nothing is validated or removed for them.
+        if (!is_file(PathResolver::destination($projectRoot, $relative))) {
+            return;
+        }
+
+        $path = self::path($projectRoot, $destination);
+
+        Filesystem::remove($path, Message::BASE_REMOVE_FAILED->getMessage($path));
+
+        // The relative parents end at `.`, the project root, which is never removed.
+        for ($parent = dirname($relative); $parent !== '.'; $parent = dirname($parent)) {
+            $directory = PathResolver::destination($projectRoot, $parent);
+            $failure = Message::BASE_REMOVE_FAILED->getMessage($directory);
+
+            if (!Filesystem::isEmptyDirectory($directory, $failure)) {
+                return;
+            }
+
+            Filesystem::removeDirectory($directory, $failure);
+        }
     }
 
     /**

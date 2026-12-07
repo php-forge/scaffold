@@ -20,7 +20,7 @@ use function implode;
 /**
  * Applies a file by prepending the source block unless the destination already contains it.
  */
-final class PrependMode implements ModeInterface
+final readonly class PrependMode implements ModeInterface
 {
     /**
      * Creates the mode.

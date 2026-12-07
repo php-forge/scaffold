@@ -17,6 +17,11 @@ final class MessageProvider
     public static function cases(): array
     {
         return [
+            'BASE_REMOVE_FAILED' => [
+                Message::BASE_REMOVE_FAILED,
+                ['/project/.scaffold/base/a.txt'],
+                'Could not remove "/project/.scaffold/base/a.txt".',
+            ],
             'CONFIG_MANIFEST_INVALID_JSON' => [
                 Message::CONFIG_MANIFEST_INVALID_JSON,
                 ['/project/composer.json', 'Syntax error'],

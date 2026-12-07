@@ -255,6 +255,10 @@ The merge needs the stub scaffold last wrote. Scaffold looks for it in this orde
 2. The git history of the file: any committed version, or the staged one, with the hash the lock records. This covers a
    file committed or staged as scaffold wrote it before you edited it.
 
+Scaffold removes the stored copy, and the directories it leaves empty, when the file stops being a merged one: when it
+is written again from its stub (`reapply --force`, `sync --force`), ejected or pruned. A provider never ships its own
+`.scaffold/` directory: it is one of the default excludes.
+
 When neither has it, the file is skipped as today:
 
 ```text

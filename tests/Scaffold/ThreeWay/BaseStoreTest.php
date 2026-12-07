@@ -51,6 +51,47 @@ final class BaseStoreTest
         );
     }
 
+    public function removingACopyRemovesTheDirectoriesItLeavesEmptyAndNothingElse(): void
+    {
+        BaseStore::write($this->tempDir, 'config/web/main.php', "main\n");
+        BaseStore::write($this->tempDir, 'config/console.php', "console\n");
+        BaseStore::write($this->tempDir, 'a.txt', "a\n");
+
+        BaseStore::remove($this->tempDir, 'config/missing.php');
+        BaseStore::remove($this->tempDir, 'config/web/main.php');
+
+        FileAssert::directoryDoesNotExist(
+            "{$this->tempDir}/.scaffold/base/config/web",
+            'Empty directory must go.',
+        );
+        FileAssert::fileExists(
+            "{$this->tempDir}/.scaffold/base/config/console.php",
+            'Sibling copy must stay.',
+        );
+
+        BaseStore::remove($this->tempDir, 'config/console.php');
+
+        FileAssert::directoryDoesNotExist(
+            "{$this->tempDir}/.scaffold/base/config",
+            'Emptied directory must go.',
+        );
+        FileAssert::fileExists(
+            "{$this->tempDir}/.scaffold/base/a.txt",
+            'Copy of another file must stay.',
+        );
+
+        BaseStore::remove($this->tempDir, 'a.txt');
+
+        FileAssert::directoryDoesNotExist(
+            "{$this->tempDir}/.scaffold",
+            'Last copy must take the store with it.',
+        );
+        FileAssert::directoryExists(
+            $this->tempDir,
+            'Project root must stay.',
+        );
+    }
+
     public function throwRuntimeExceptionWhenTheBaseDirectoryLeavesTheProjectThroughALink(): void
     {
         $project = "{$this->tempDir}/project";
@@ -68,13 +109,13 @@ final class BaseStoreTest
 
         try {
             BaseStore::write($project, 'a.txt', "stub\n");
-        } catch (RuntimeException $e) {
+        } catch (RuntimeException) {
             $failures[] = 'write';
         }
 
         try {
             BaseStore::read($project, 'a.txt', 'sha256:' . hash('sha256', "outside\n"));
-        } catch (RuntimeException $e) {
+        } catch (RuntimeException) {
             $failures[] = 'read';
         }
 

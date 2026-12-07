@@ -10,6 +10,7 @@ use PHPForge\Scaffold\Filesystem;
 use PHPForge\Scaffold\Manifest\FileMode;
 use PHPForge\Scaffold\Scaffold\{ExpectedState, PathResolver};
 use PHPForge\Scaffold\Scaffold\Lock\{Hasher, LockFile};
+use PHPForge\Scaffold\Scaffold\ThreeWay\BaseStore;
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
@@ -119,6 +120,7 @@ final class PruneService
 
         $removed = 0;
         $kept = 0;
+        $dropped = [];
 
         foreach ($rows as $key => $row) {
             // PHP turns integer-like destinations ("123") into integer array keys.
@@ -155,11 +157,18 @@ final class PruneService
             }
 
             unset($data['files'][$file]);
+
+            $dropped[] = $file;
         }
 
         $this->dropStaleProviders($data, $context);
 
         $lock->write($data);
+
+        // The entries are gone from the lock, so the bases of their last merges have no use.
+        foreach ($dropped as $file) {
+            BaseStore::remove($context->projectRoot, $file);
+        }
 
         $out->writeStdout(
             Message::PRUNE_SUMMARY->getMessage(

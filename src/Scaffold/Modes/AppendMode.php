@@ -15,7 +15,7 @@ use RuntimeException;
  * Applies a file by merging the provider entries that the destination lacks, or by writing the source when the
  * destination is missing.
  */
-final class AppendMode implements ModeInterface
+final readonly class AppendMode implements ModeInterface
 {
     /**
      * Creates the mode.
