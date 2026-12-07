@@ -260,9 +260,10 @@ After `composer update` installs a new provider release:
 [scaffold] 1 file has provider updates you have not taken (conflict); run "vendor/bin/scaffold diff --all".
 ```
 
-Review the change with `vendor/bin/scaffold diff <file>`, then either take the provider version with
-`vendor/bin/scaffold reapply <file> --force` and re-apply your edits, or keep your version for good with
-`vendor/bin/scaffold eject <file> --yes`.
+Review the change with `vendor/bin/scaffold diff <file>`, then merge the provider update into your version with
+`vendor/bin/scaffold reapply <file> --merge` (see [Merging a provider update](console.md#merging-a-provider-update)),
+take the provider version with `vendor/bin/scaffold reapply <file> --force` and re-apply your edits, or keep your
+version for good with `vendor/bin/scaffold eject <file> --yes`.
 
 ## Next steps
 

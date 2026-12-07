@@ -13,7 +13,7 @@ use Symfony\Component\Console\Input\{InputArgument, InputInterface, InputOption}
 
 /**
  * Reapplies provider stubs to tracked files; `--force` also overwrites ejected, adopted, user-modified, `preserve`,
- * `append` and `prepend` files.
+ * `append` and `prepend` files, and `--merge` merges a provider update into a user-modified `replace` file.
  */
 #[AsCommand(
     name: 'reapply',
@@ -22,7 +22,8 @@ use Symfony\Component\Console\Input\{InputArgument, InputInterface, InputOption}
 final class ReapplyCommand extends AbstractScaffoldCommand
 {
     /**
-     * Declares the optional `file` argument and the `--force`, `--provider`, `--dry-run` and `--exit-code` options.
+     * Declares the optional `file` argument and the `--force`, `--merge`, `--provider`, `--dry-run` and `--exit-code`
+     * options.
      */
     protected function configure(): void
     {
@@ -38,6 +39,12 @@ final class ReapplyCommand extends AbstractScaffoldCommand
                 null,
                 InputOption::VALUE_NONE,
                 'Overwrite user-modified files without prompting.',
+            )
+            ->addOption(
+                'merge',
+                null,
+                InputOption::VALUE_NONE,
+                'Merge the provider update into user-modified files, leaving conflict markers where both changed.',
             )
             ->addOption(
                 'provider',
@@ -63,8 +70,8 @@ final class ReapplyCommand extends AbstractScaffoldCommand
     /**
      * Reapplies the matching tracked files.
      *
-     * @param InputInterface $input Input with the `file` argument and the `--force`, `--provider`, `--dry-run` and
-     * `--exit-code` options.
+     * @param InputInterface $input Input with the `file` argument and the `--force`, `--merge`, `--provider`,
+     * `--dry-run` and `--exit-code` options.
      * @param SymfonyOutputWriter $out Output sink that receives the reapply report and the error messages.
      * @param string $projectRoot Absolute path of the project root.
      *
@@ -86,6 +93,7 @@ final class ReapplyCommand extends AbstractScaffoldCommand
             (bool) $input->getOption('force'),
             (bool) $input->getOption('dry-run'),
             (bool) $input->getOption('exit-code'),
+            (bool) $input->getOption('merge'),
         );
     }
 }

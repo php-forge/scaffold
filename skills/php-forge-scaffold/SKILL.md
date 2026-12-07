@@ -41,6 +41,11 @@ Do not "fix" these intended behaviors:
 - A tracked `replace` file edited by the consumer is skipped with a warning and exit 0, and becomes a `conflict` only
   when the provider stub also changed. An existing untracked `replace` file is overwritten on first adoption, with a
   warning when the content differs. Only `reapply --force` or `sync --force` overwrites an edited one.
+  `reapply <file> --merge` merges the provider update into the edited file with `git merge-file`, leaving conflict
+  markers on overlap; it needs the stub scaffold last wrote, from `.scaffold/base/` (stored after each merge, to be
+  committed) or from the git history, and skips the file when neither has it. Adopted files and binary files are never
+  merged, and `append` and `prepend` files, stacked ones included, keep their own merge. No Composer run merges on its
+  own.
 - `preserve` seeds a missing file once and never updates it. A changed stub is reported as `outdated` once, then the
   lock takes the new `stub-hash`; `diff <file>` keeps showing the difference. Only `reapply <file> --force` rewrites it.
 - `append` never removes, reorders or overrides consumer lines. The `text` strategy compares whole lines, so a provider

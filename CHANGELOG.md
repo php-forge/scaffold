@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.4.2 Under development
 
+- feat: `reapply --merge` merges a provider update into a user-modified file with a three-way merge.
+
 ## 0.4.1 December 06, 2026
 
 - fix: `status --exit-code` no longer fails for a `preserve` file the project edited.
