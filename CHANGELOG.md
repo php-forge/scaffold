@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.4.2 Under development
+## 0.4.2 December 07, 2026
 
 - feat: `reapply --merge` merges a provider update into a user-modified file with a three-way merge.
 - fix: remove the stored merge base when its file is rewritten, ejected or pruned; exclude `.scaffold/` from provider copies.
