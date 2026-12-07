@@ -34,6 +34,12 @@ use const ARRAY_FILTER_USE_BOTH;
 final class ReapplyService
 {
     /**
+     * @var array<array-key, string> Stubs of the files merged in the current run, keyed by destination, that become
+     * their stored bases once the lock is written.
+     */
+    private array $bases = [];
+
+    /**
      * Creates the service.
      *
      * @param Git $git Runs the git commands of a three-way merge.
@@ -55,7 +61,8 @@ final class ReapplyService
      * @param bool $threeWay Whether a user-modified `replace` file whose provider stub changed gets the update merged
      * in, with conflict markers where both changed the same lines, instead of being skipped. `$force` wins over it.
      *
-     * @throws RuntimeException when the lock file cannot be read or written.
+     * @throws RuntimeException when the lock file cannot be read or written, or the base of a merged file cannot be
+     * stored.
      *
      * @return int `1` when a filter matches no tracked file or an entry was skipped for an error (unsafe entry,
      * provider not allowed, missing stub, unknown mode, read, hash or write failure), or with `$dryRun` and `$exitCode`
@@ -72,6 +79,8 @@ final class ReapplyService
         bool $threeWay = false,
     ): int {
         $projectRoot = $context->projectRoot;
+
+        $this->bases = [];
 
         $lock = new LockFile($projectRoot);
 
@@ -132,6 +141,10 @@ final class ReapplyService
         // A dry run never reaches the update of an entry, so an updated entry implies a real run.
         if ($anyUpdated) {
             $lock->write(['providers' => $data['providers'], 'files' => $updatedFiles]);
+
+            foreach ($this->bases as $destination => $stub) {
+                BaseStore::write($projectRoot, (string) $destination, $stub);
+            }
         }
 
         $out->writeStdout(
@@ -534,7 +547,7 @@ final class ReapplyService
      * Merges the provider update into a user-modified file, or with `$dryRun` prints what the merge would change.
      *
      * After a merge the lock records the hash of the stub as the content scaffold wrote, so the file stays
-     * user-modified, and {@see BaseStore} keeps the stub as the base of the next merge.
+     * user-modified, and {@see BaseStore} keeps the stub as the base of the next merge, once the lock is written.
      *
      * @param FileMapping $mapping Mapping of the entry.
      * @param LockEntry $entry Lock entry of the destination.
@@ -596,17 +609,15 @@ final class ReapplyService
             return null;
         }
 
-        if ($merged['conflicts'] > 0) {
-            $out->writeStderr(
-                Message::REAPPLY_MERGED_WITH_CONFLICTS->getMessage(
-                    $destination,
-                    $merged['conflicts'],
-                    Message::plural($merged['conflicts'], Message::FRAGMENT_CONFLICT, Message::FRAGMENT_CONFLICTS),
-                ),
-            );
-        }
+        $conflicts = Message::plural($merged['conflicts'], Message::FRAGMENT_CONFLICT, Message::FRAGMENT_CONFLICTS);
 
         if ($dryRun) {
+            if ($merged['conflicts'] > 0) {
+                $out->writeStderr(
+                    Message::REAPPLY_MERGE_WOULD_CONFLICT->getMessage($destination, $merged['conflicts'], $conflicts),
+                );
+            }
+
             $current = Filesystem::read(
                 $destPath,
                 ExceptionMessage::SERVICE_CURRENT_FILE_UNREADABLE->getMessage($destPath),
@@ -621,20 +632,22 @@ final class ReapplyService
             return null;
         }
 
-        Filesystem::writeAtomic(
-            $destPath,
-            $merged['content'],
-            ExceptionMessage::MODE_WRITE_FAILED->getMessage($destPath),
-        );
-        BaseStore::write(
-            $projectRoot,
-            $destination,
-            Filesystem::read($stubPath, ExceptionMessage::SERVICE_STUB_UNREADABLE->getMessage($stubPath)),
-        );
+        $stub = Filesystem::read($stubPath, ExceptionMessage::SERVICE_STUB_UNREADABLE->getMessage($stubPath));
+
+        // written in place, so the file keeps its permissions: a new file would get the default ones.
+        Filesystem::write($destPath, $merged['content'], ExceptionMessage::MODE_WRITE_FAILED->getMessage($destPath));
+
+        // stored once the lock is written: if that fails, the lock and the stored base still describe each other,
+        // and the next run merges again from the same base.
+        $this->bases[$destination] = $stub;
 
         if ($merged['conflicts'] === 0) {
             $out->writeStdout(
                 Message::REAPPLY_MERGED->getMessage($destination),
+            );
+        } else {
+            $out->writeStderr(
+                Message::REAPPLY_MERGED_WITH_CONFLICTS->getMessage($destination, $merged['conflicts'], $conflicts),
             );
         }
 

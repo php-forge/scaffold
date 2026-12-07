@@ -6,10 +6,11 @@ namespace PHPForge\Scaffold\Scaffold\ThreeWay;
 
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Filesystem;
-use PHPForge\Scaffold\Scaffold\Lock\Hasher;
 use PHPForge\Scaffold\Scaffold\PathResolver;
+use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
+use function hash;
 use function is_file;
 
 /**
@@ -32,7 +33,7 @@ final class BaseStore
      * @param string $destination Destination path relative to the project root.
      * @param string $hash Hash the lock records for the destination, in the format `sha256:<hex>`.
      *
-     * @throws RuntimeException when the copy cannot be read or hashed.
+     * @throws RuntimeException when the copy cannot be read, or its path leaves the project through a symbolic link.
      *
      * @return string|null Content of the copy, or `null` when there is none or it has another hash.
      */
@@ -40,11 +41,14 @@ final class BaseStore
     {
         $path = self::path($projectRoot, $destination);
 
-        if (!is_file($path) || Hasher::hash($path) !== $hash) {
+        if (!is_file($path)) {
             return null;
         }
 
-        return Filesystem::read($path, Message::SERVICE_STUB_UNREADABLE->getMessage($path));
+        // the bytes that are hashed are the bytes that are returned, whatever replaces the copy meanwhile.
+        $content = Filesystem::read($path, Message::SERVICE_STUB_UNREADABLE->getMessage($path));
+
+        return 'sha256:' . hash('sha256', $content) === $hash ? $content : null;
     }
 
     /**
@@ -54,7 +58,8 @@ final class BaseStore
      * @param string $destination Destination path relative to the project root.
      * @param string $content Content of the stub.
      *
-     * @throws RuntimeException when the directory cannot be created or the copy cannot be written.
+     * @throws RuntimeException when the directory cannot be created, the copy cannot be written, or its path leaves
+     * the project through a symbolic link.
      */
     public static function write(string $projectRoot, string $destination, string $content): void
     {
@@ -70,10 +75,16 @@ final class BaseStore
      * @param string $projectRoot Absolute path to the project root.
      * @param string $destination Destination path relative to the project root.
      *
+     * @throws RuntimeException when the path leaves the project through a symbolic link.
+     *
      * @return string Absolute path under {@see self::DIRECTORY}.
      */
     private static function path(string $projectRoot, string $destination): string
     {
-        return PathResolver::destination($projectRoot, self::DIRECTORY . '/' . $destination);
+        $relative = self::DIRECTORY . '/' . $destination;
+
+        (new PathValidator())->validateDestination($relative, $projectRoot);
+
+        return PathResolver::destination($projectRoot, $relative);
     }
 }

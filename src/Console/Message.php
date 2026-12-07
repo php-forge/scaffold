@@ -357,6 +357,11 @@ enum Message: string
         . 'name.';
 
     /**
+     * Warning when the merge a dry run previews would leave conflict markers in the file.
+     */
+    case REAPPLY_MERGE_WOULD_CONFLICT = '[scaffold] Merging the provider update into "%s" would leave %d %s to resolve.';
+
+    /**
      * Notice when a provider update is merged into a file the project edited.
      */
     case REAPPLY_MERGED = '[scaffold] Merged the provider update into "%s".';

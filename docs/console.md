@@ -239,13 +239,19 @@ them as after a `git merge`:
 [scaffold] Merged the provider update into "config/web.php" with 1 conflict; resolve the markers in the file.
 ```
 
+With `--dry-run` nothing is written, and the same case is announced as
+`Merging the provider update into "config/web.php" would leave 1 conflict to resolve.` The merged file keeps its
+permissions.
+
 Scaffold never merges on its own: a Composer run and `sync` keep skipping and reporting the file. After a merge the lock
 records the new stub, so the file is still reported as `modified`, and no longer as a `conflict`.
 
 The merge needs the stub scaffold last wrote. Scaffold looks for it in this order:
 
-1. `.scaffold/base/<file>`, where it stores the stub after each merge. Commit this directory: the next merge of the same
-   file starts from it, and no commit of the project holds that stub alone.
+1. `.scaffold/base/<file>`, where it stores the stub after each merge, once the lock is written. Commit this directory:
+   the next merge of the same file starts from it, and no commit of the project holds that stub alone. Your ignore rules
+   apply there too, so a pattern such as `*.yaml` leaves `.scaffold/base/config.yaml` out of a plain `git add`; check
+   with `git status --ignored .scaffold` and add such a file with `git add --force`.
 2. The git history of the file: any committed version, or the staged one, with the hash the lock records. This covers a
    file committed or staged as scaffold wrote it before you edited it.
 

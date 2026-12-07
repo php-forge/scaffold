@@ -325,6 +325,10 @@ final class ConsoleMessageProvider
                 ['a.txt'],
                 '[scaffold] "a.txt" is user-modified and its provider stub did not change.',
             ],
+            'REAPPLY_MERGE_WOULD_CONFLICT' => [
+                ['a.txt', 2, 'conflicts'],
+                '[scaffold] Merging the provider update into "a.txt" would leave 2 conflicts to resolve.',
+            ],
             'REAPPLY_MERGE_STRATEGY_UNKNOWN' => [
                 ['yaml', '.gitignore'],
                 '[scaffold] Unknown merge strategy "yaml" for ".gitignore"; using the default for its name.',

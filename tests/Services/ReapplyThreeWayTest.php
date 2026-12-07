@@ -15,12 +15,19 @@ use PHPForge\Scaffold\Tests\Support\{
     InspectionProject,
     TempDirectoryTrait,
 };
+use RuntimeException;
 use Testo\Assert;
 use Testo\Codecov\Covers;
+use Testo\Core\Exception\SkipTest;
 use Testo\Test;
 
+use function chmod;
+use function fileperms;
+use function function_exists;
 use function hash;
+use function posix_geteuid;
 
+use const DIRECTORY_SEPARATOR;
 use const PHP_EOL;
 
 /**
@@ -190,6 +197,21 @@ final class ReapplyThreeWayTest
         );
     }
 
+    public function dryRunReportsTheConflictsTheMergeWouldLeave(): void
+    {
+        $project = $this->project(updated: "name: starter\ndebug: off\ncache: file\nmail: smtp\n");
+        $out = new BufferedOutputWriter();
+
+        (new ReapplyService())->run($project->context(), $out, dryRun: true, threeWay: true);
+
+        Assert::same(
+            $out->stderrBuffer,
+            ConsoleMessage::REAPPLY_MERGE_WOULD_CONFLICT->getMessage('config.yml', 1, 'conflict') . PHP_EOL,
+            'Dry run must say what the merge would leave, not that it merged.',
+        );
+        FileAssert::contentSame("{$this->tempDir}/config.yml", self::EDITED, 'File must be kept.');
+    }
+
     public function dryRunShowsTheMergeAndWritesNothing(): void
     {
         $project = $this->project();
@@ -298,6 +320,73 @@ final class ReapplyThreeWayTest
             'A base without git must be reported as an error.',
         );
         FileAssert::contentSame("{$this->tempDir}/config.yml", self::EDITED, 'File must be kept.');
+    }
+
+    public function lockThatCannotBeWrittenKeepsTheStoredBaseOfTheRecordedStub(): void
+    {
+        if (DIRECTORY_SEPARATOR === '\\' || (function_exists('posix_geteuid') && posix_geteuid() === 0)) {
+            throw new SkipTest('Needs a directory the process cannot write to.');
+        }
+
+        $project = $this->project(repository: false);
+
+        BaseStore::write($this->tempDir, 'config.yml', self::BASE);
+        chmod($this->tempDir, 0o555);
+
+        try {
+            $failure = null;
+
+            try {
+                (new ReapplyService())->run($project->context(), new BufferedOutputWriter(), threeWay: true);
+            } catch (RuntimeException $e) {
+                $failure = $e::class;
+            }
+        } finally {
+            chmod($this->tempDir, 0o755);
+        }
+
+        Assert::same(
+            $failure,
+            RuntimeException::class,
+            'Lock write failure must surface.',
+        );
+        FileAssert::contentSame(
+            "{$this->tempDir}/.scaffold/base/config.yml",
+            self::BASE,
+            'Stored base must still be the stub the lock records, so the next run can merge again.',
+        );
+
+        (new ReapplyService())->run($project->context(), new BufferedOutputWriter(), threeWay: true);
+
+        FileAssert::contentSame(
+            "{$this->tempDir}/config.yml",
+            "name: shop\ndebug: off\ncache: file\nmail: smtp\nqueue: sync\n",
+            'Retry must give the same merge, without repeating the provider update.',
+        );
+        FileAssert::contentSame(
+            "{$this->tempDir}/.scaffold/base/config.yml",
+            self::UPDATED,
+            'Retry must store the new base.',
+        );
+    }
+
+    public function mergedFileKeepsItsPermissions(): void
+    {
+        if (DIRECTORY_SEPARATOR === '\\') {
+            throw new SkipTest('POSIX permissions do not apply to NTFS, where Windows always reports 0777.');
+        }
+
+        $project = $this->project();
+
+        chmod("{$this->tempDir}/config.yml", 0o750);
+
+        (new ReapplyService())->run($project->context(), new BufferedOutputWriter(), threeWay: true);
+
+        Assert::same(
+            fileperms("{$this->tempDir}/config.yml") & 0o777,
+            0o750,
+            'Merge must not reset the mode of the file.',
+        );
     }
 
     public function stubThatDidNotChangeLeavesNothingToMerge(): void

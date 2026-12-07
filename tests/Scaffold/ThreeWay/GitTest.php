@@ -12,6 +12,7 @@ use Testo\Test;
 
 use function file_put_contents;
 use function realpath;
+use function scandir;
 use function trim;
 
 /**
@@ -38,6 +39,11 @@ final class GitTest
             (new Git())->run(['rev-list', 'HEAD'], $this->tempDir),
             ['code' => 128, 'output' => ''],
             'Exit code must be kept and standard error dropped.',
+        );
+        Assert::same(
+            scandir($this->tempDir),
+            ['.', '..'],
+            'Diagnostics must go to the null device of the system, not to a file in the directory.',
         );
     }
 
