@@ -19,6 +19,8 @@ use PHPForge\Scaffold\Scaffold\Modes\{
     PreserveMode,
     ReplaceMode,
 };
+use PHPForge\Scaffold\Scaffold\ThreeWay\BaseStore;
+use RuntimeException;
 use Throwable;
 
 use function array_filter;
@@ -196,6 +198,7 @@ final readonly class ScaffoldRunner
         $lockData = $this->lockFile->read();
 
         $dirty = false;
+        $rewritten = [];
         $conflictsBefore = $this->summary->conflict;
 
         foreach ($providerEntries as $providerName => $entry) {
@@ -220,7 +223,7 @@ final readonly class ScaffoldRunner
             }
 
             try {
-                $entry = $this->applyMapping($mapping, $existing, $projectRoot, $force);
+                $entry = $this->applyMapping($mapping, $existing, $projectRoot, $force, $rewritten);
 
                 if ($entry !== null && $entry !== $existing) {
                     $lockData['files'][$destination] = $entry;
@@ -237,6 +240,18 @@ final readonly class ScaffoldRunner
 
         if ($dirty) {
             $this->lockFile->write($lockData);
+        }
+
+        // A file written from its stubs is no longer a merged one. Its stored base goes once the lock is written, and
+        // a base that cannot be removed is only reported: it is housekeeping, and must not fail a Composer run.
+        foreach ($rewritten as $destination) {
+            try {
+                BaseStore::remove($projectRoot, $destination);
+            } catch (RuntimeException $e) {
+                $this->out->writeStderr(
+                    ConsoleMessage::SCAFFOLD_BASE_NOT_REMOVED->getMessage($destination, $e->getMessage()),
+                );
+            }
         }
 
         $conflicts = $this->summary->conflict - $conflictsBefore;
@@ -266,8 +281,10 @@ final readonly class ScaffoldRunner
      * @param LockEntry|null $existing Current lock entry, or `null` when the destination is untracked.
      * @param string $projectRoot Absolute path to the project root.
      * @param bool $force Whether to overwrite a user-modified or adopted `replace` destination.
+     * @param list<string> $rewritten Destinations written from their stubs so far; the destination is added when it is
+     * written.
      *
-     * @throws \RuntimeException when a path fails validation or a file cannot be read, written or hashed.
+     * @throws RuntimeException when a path fails validation or a file cannot be read, written or hashed.
      *
      * @return LockEntry|null Entry to record, or `null` when the current entry must stay unchanged.
      */
@@ -276,6 +293,7 @@ final readonly class ScaffoldRunner
         array|null $existing,
         string $projectRoot,
         bool $force,
+        array &$rewritten,
     ): array|null {
         $destination = $mapping->destination;
         $destPath = PathResolver::destination($projectRoot, $destination);
@@ -305,6 +323,10 @@ final readonly class ScaffoldRunner
         }
 
         $result = $this->applier->apply($mapping, $projectRoot, $this->modes[$mapping->mode->value], $hashAtScaffold);
+
+        if ($result->outcome === ApplyOutcome::Written) {
+            $rewritten[] = $destination;
+        }
 
         $this->count($result, $existed ? $hashAtScaffold : null);
 

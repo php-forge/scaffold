@@ -256,8 +256,12 @@ The merge needs the stub scaffold last wrote. Scaffold looks for it in this orde
    file committed or staged as scaffold wrote it before you edited it.
 
 Scaffold removes the stored copy, and the directories it leaves empty, when the file stops being a merged one: when it
-is written again from its stub (`reapply --force`, `sync --force`), ejected or pruned. A provider never ships its own
-`.scaffold/` directory: it is one of the default excludes.
+is written again from its stub (`reapply --force`, `sync --force`), ejected or pruned. It does so after the lock is
+written; a copy it cannot remove is reported, and `prune` keeps the entry so the next run tries again. Scaffold neither
+reads, writes nor removes a copy whose path passes through a symbolic link.
+
+`.scaffold/**` is a default exclude, so the walk of a `copy` directory skips a provider's own `.scaffold/`; a file under
+it that a provider lists explicitly in `copy` is still shipped.
 
 When neither has it, the file is skipped as today:
 

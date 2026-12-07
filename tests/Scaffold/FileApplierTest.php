@@ -11,7 +11,6 @@ use PHPForge\Scaffold\Manifest\{FileMapping, FileMode};
 use PHPForge\Scaffold\Merge\MergeStrategyKind;
 use PHPForge\Scaffold\Scaffold\FileApplier;
 use PHPForge\Scaffold\Scaffold\Modes\{AppendMode, ApplyOutcome, PreserveMode, ReplaceMode};
-use PHPForge\Scaffold\Scaffold\ThreeWay\BaseStore;
 use PHPForge\Scaffold\Security\PathValidator;
 use PHPForge\Scaffold\Tests\Provider\FileApplierProvider;
 use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, FileAssert, InspectionProject, TempDirectoryTrait};
@@ -126,46 +125,6 @@ final class FileApplierTest
             ->withMessage(ExceptionMessage::PATH_TRAVERSAL->getMessage('source', '../output.txt'));
 
         $applier->apply($stacked($this->tempDir, '../output.txt'), $this->tempDir, new AppendMode(), null);
-    }
-
-    /**
-     * Ensures the stored base of a merged file goes when the file is written from its stub, and stays when the file is
-     * skipped.
-     */
-    public function storedBaseIsRemovedOnlyWhenTheFileIsWritten(): void
-    {
-        (new InspectionProject($this->tempDir))
-            ->stub('p/a', 'kept.txt', 'stub')
-            ->file('kept.txt', 'user-modified content')
-            ->stub('p/a', 'written.txt', 'stub')
-            ->file('written.txt', 'recorded');
-
-        BaseStore::write($this->tempDir, 'kept.txt', 'base');
-        BaseStore::write($this->tempDir, 'written.txt', 'base');
-
-        $applier = $this->applier(new BufferedOutputWriter());
-
-        $applier->apply(
-            $this->mapping('kept.txt', 'stubs/kept.txt', 'p/a'),
-            $this->tempDir,
-            new ReplaceMode(),
-            'sha256:' . hash('sha256', 'recorded'),
-        );
-        $applier->apply(
-            $this->mapping('written.txt', 'stubs/written.txt', 'p/a'),
-            $this->tempDir,
-            new ReplaceMode(),
-            'sha256:' . hash('sha256', 'recorded'),
-        );
-
-        FileAssert::fileExists(
-            "{$this->tempDir}/.scaffold/base/kept.txt",
-            'Base of a skipped file must stay.',
-        );
-        FileAssert::fileDoesNotExist(
-            "{$this->tempDir}/.scaffold/base/written.txt",
-            'Base of a written file must go.',
-        );
     }
 
     /**

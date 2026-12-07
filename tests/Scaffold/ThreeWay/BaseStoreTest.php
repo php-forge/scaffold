@@ -51,6 +51,48 @@ final class BaseStoreTest
         );
     }
 
+    public function linkInsideTheProjectIsNeitherWrittenReadNorRemovedThrough(): void
+    {
+        file_put_contents("{$this->tempDir}/a.txt", "project\n");
+        mkdir("{$this->tempDir}/.scaffold");
+
+        if (@symlink($this->tempDir, "{$this->tempDir}/.scaffold/base") === false) {
+            throw new SkipTest(
+                'Symbolic links are not available.',
+            );
+        }
+
+        $failures = [];
+
+        try {
+            BaseStore::write($this->tempDir, 'a.txt', "stub\n");
+        } catch (RuntimeException $e) {
+            $failures[] = $e->getMessage();
+        }
+
+        try {
+            BaseStore::read($this->tempDir, 'a.txt', 'sha256:' . hash('sha256', "project\n"));
+        } catch (RuntimeException $e) {
+            $failures[] = $e->getMessage();
+        }
+
+        BaseStore::remove($this->tempDir, 'a.txt');
+
+        Assert::same(
+            $failures,
+            [
+                'Stored base ".scaffold/base/a.txt" passes through a symbolic link.',
+                'Stored base ".scaffold/base/a.txt" passes through a symbolic link.',
+            ],
+            'Write and read must both be refused.',
+        );
+        FileAssert::contentSame(
+            "{$this->tempDir}/a.txt",
+            "project\n",
+            'File of the project must be kept.',
+        );
+    }
+
     public function removingACopyRemovesTheDirectoriesItLeavesEmptyAndNothingElse(): void
     {
         BaseStore::write($this->tempDir, 'config/web/main.php', "main\n");

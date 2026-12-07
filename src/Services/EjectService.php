@@ -40,6 +40,11 @@ final class EjectService
         }
 
         if (($data['files'][$file]['ejected'] ?? false) === true) {
+            // A confirmed eject that could not remove the stored base the first time removes it now.
+            if ($confirmed) {
+                BaseStore::remove($projectRoot, $file);
+            }
+
             $out->writeStdout(
                 Message::EJECT_ALREADY_EJECTED->getMessage($file),
             );

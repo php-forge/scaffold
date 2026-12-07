@@ -19,6 +19,11 @@ enum Message: string
     case BASE_REMOVE_FAILED = 'Could not remove "%s".';
 
     /**
+     * Error when the path of a stored base passes through a symbolic link, where it is neither read nor written.
+     */
+    case BASE_THROUGH_LINK = 'Stored base "%s" passes through a symbolic link.';
+
+    /**
      * Error when the project manifest is not valid JSON.
      */
     case CONFIG_MANIFEST_INVALID_JSON = 'Project manifest "%s" is not valid JSON: %s.';

@@ -22,6 +22,11 @@ final class MessageProvider
                 ['/project/.scaffold/base/a.txt'],
                 'Could not remove "/project/.scaffold/base/a.txt".',
             ],
+            'BASE_THROUGH_LINK' => [
+                Message::BASE_THROUGH_LINK,
+                ['.scaffold/base/a.txt'],
+                'Stored base ".scaffold/base/a.txt" passes through a symbolic link.',
+            ],
             'CONFIG_MANIFEST_INVALID_JSON' => [
                 Message::CONFIG_MANIFEST_INVALID_JSON,
                 ['/project/composer.json', 'Syntax error'],
