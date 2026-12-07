@@ -13,6 +13,7 @@ use PHPForge\Scaffold\Merge\MergeStrategyKind;
 use PHPForge\Scaffold\Scaffold\{ExpectedState, FileApplier, PathResolver, Stub};
 use PHPForge\Scaffold\Scaffold\Lock\{Hasher, LockFile};
 use PHPForge\Scaffold\Scaffold\Modes\{AppendMode, ApplyOutcome, PrependMode, ReplaceMode};
+use PHPForge\Scaffold\Scaffold\ThreeWay\{BaseFinder, BaseStore, Git, ThreeWayMerger};
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 use Throwable;
@@ -25,12 +26,20 @@ use const ARRAY_FILTER_USE_BOTH;
 
 /**
  * Rewrites tracked files from their provider stubs; without `force` it merges `append` and `prepend` files and skips
- * ejected, adopted, user-modified and existing `preserve` files; it always skips orphaned files.
+ * ejected, adopted, user-modified and existing `preserve` files; it always skips orphaned files. On request it merges
+ * a provider update into a user-modified `replace` file instead of skipping it.
  *
  * @phpstan-import-type LockEntry from LockFile
  */
 final class ReapplyService
 {
+    /**
+     * Creates the service.
+     *
+     * @param Git $git Runs the git commands of a three-way merge.
+     */
+    public function __construct(private readonly Git $git = new Git()) {}
+
     /**
      * Reapplies the tracked files that match the filters and records their new hashes in `scaffold-lock.json`, or only
      * prints what would change with `$dryRun`, ending with a summary line.
@@ -43,6 +52,8 @@ final class ReapplyService
      * user-modified, `preserve`, `append` and `prepend` files, and to clear the `ejected` and `adopted` flags.
      * @param bool $dryRun Whether to print the diff of every file that would change instead of writing anything.
      * @param bool $exitCode Whether a dry run returns `1` when any file would change.
+     * @param bool $threeWay Whether a user-modified `replace` file whose provider stub changed gets the update merged
+     * in, with conflict markers where both changed the same lines, instead of being skipped. `$force` wins over it.
      *
      * @throws RuntimeException when the lock file cannot be read or written.
      *
@@ -58,6 +69,7 @@ final class ReapplyService
         bool $force = false,
         bool $dryRun = false,
         bool $exitCode = false,
+        bool $threeWay = false,
     ): int {
         $projectRoot = $context->projectRoot;
 
@@ -107,6 +119,7 @@ final class ReapplyService
                 $out,
                 $force,
                 $dryRun,
+                $threeWay,
             );
 
             // A skipped, failed or previewed file returns `null`, so the lock keeps what it recorded.
@@ -317,6 +330,7 @@ final class ReapplyService
      * @param OutputWriter $out Output sink.
      * @param bool $force Whether to overwrite the file with its stub whatever its state.
      * @param bool $dryRun Whether to print the change instead of writing it.
+     * @param bool $threeWay Whether to merge the provider update into a user-modified `replace` file.
      *
      * @return LockEntry|null Entry to record after a write or a merge, also when the file was already up to date, or
      * `null` when the file is skipped, fails or is only previewed.
@@ -332,6 +346,7 @@ final class ReapplyService
         OutputWriter $out,
         bool $force,
         bool $dryRun,
+        bool $threeWay,
     ): array|null {
         $projectRoot = $context->projectRoot;
         $validator = new PathValidator();
@@ -441,6 +456,12 @@ final class ReapplyService
             $mapping = self::mapping($destination, $entry, $providerRoot, $merge, $out, $stack);
 
             if (!$merge && !$force && self::isUserModified($destPath, $entry)) {
+                // An adopted file was never written by scaffold and a stacked one has no single stub: neither has a
+                // base to merge from.
+                if ($threeWay && ($entry['adopted'] ?? false) !== true && $mapping->stack === []) {
+                    return $this->threeWay($mapping, $entry, $projectRoot, $destPath, $stubPath, $summary, $out, $dryRun);
+                }
+
                 $out->writeStderr(
                     Message::REAPPLY_USER_MODIFIED->getMessage($destination),
                 );
@@ -507,6 +528,119 @@ final class ReapplyService
                 default => Stub::prepend($mapping, null),
             },
         );
+    }
+
+    /**
+     * Merges the provider update into a user-modified file, or with `$dryRun` prints what the merge would change.
+     *
+     * After a merge the lock records the hash of the stub as the content scaffold wrote, so the file stays
+     * user-modified, and {@see BaseStore} keeps the stub as the base of the next merge.
+     *
+     * @param FileMapping $mapping Mapping of the entry.
+     * @param LockEntry $entry Lock entry of the destination.
+     * @param string $projectRoot Absolute path to the project root.
+     * @param string $destPath Absolute path to the destination.
+     * @param string $stubPath Absolute path to the provider stub.
+     * @param ReapplySummary $summary Run counters, updated in place.
+     * @param OutputWriter $out Output sink.
+     * @param bool $dryRun Whether to print the change instead of writing it.
+     *
+     * @throws RuntimeException when a file cannot be read, written or hashed, or a directory cannot be created.
+     *
+     * @return LockEntry|null Entry to record after a merge, or `null` when the stub did not change, the base is not
+     * found, git cannot merge the file, or the merge is only previewed.
+     */
+    private function threeWay(
+        FileMapping $mapping,
+        array $entry,
+        string $projectRoot,
+        string $destPath,
+        string $stubPath,
+        ReapplySummary $summary,
+        OutputWriter $out,
+        bool $dryRun,
+    ): array|null {
+        $destination = $mapping->destination;
+        $stubHash = Hasher::hash($stubPath);
+
+        if ($stubHash === ($entry['stub-hash'] ?? $entry['hash'])) {
+            $out->writeStdout(
+                Message::REAPPLY_MERGE_NOTHING->getMessage($destination),
+            );
+
+            $summary->unchanged++;
+
+            return null;
+        }
+
+        $base = (new BaseFinder($this->git))->find($projectRoot, $destination, $entry['hash']);
+
+        if ($base === null) {
+            $out->writeStderr(
+                Message::REAPPLY_MERGE_NO_BASE->getMessage($destination),
+            );
+            $summary->skip('user-modified');
+
+            return null;
+        }
+
+        $merged = (new ThreeWayMerger($this->git))->merge($destination, $destPath, $base, $stubPath);
+
+        if ($merged === null) {
+            $out->writeStderr(
+                Message::REAPPLY_MERGE_FAILED->getMessage($destination),
+            );
+
+            $summary->errors++;
+
+            return null;
+        }
+
+        if ($merged['conflicts'] > 0) {
+            $out->writeStderr(
+                Message::REAPPLY_MERGED_WITH_CONFLICTS->getMessage(
+                    $destination,
+                    $merged['conflicts'],
+                    Message::plural($merged['conflicts'], Message::FRAGMENT_CONFLICT, Message::FRAGMENT_CONFLICTS),
+                ),
+            );
+        }
+
+        if ($dryRun) {
+            $current = Filesystem::read(
+                $destPath,
+                ExceptionMessage::SERVICE_CURRENT_FILE_UNREADABLE->getMessage($destPath),
+            );
+
+            if ((new DiffService())->renderPreview(new ApplyPreview($mapping, true, $current, $merged['content']), $out)) {
+                $summary->written++;
+            } else {
+                $summary->unchanged++;
+            }
+
+            return null;
+        }
+
+        Filesystem::writeAtomic(
+            $destPath,
+            $merged['content'],
+            ExceptionMessage::MODE_WRITE_FAILED->getMessage($destPath),
+        );
+        BaseStore::write(
+            $projectRoot,
+            $destination,
+            Filesystem::read($stubPath, ExceptionMessage::SERVICE_STUB_UNREADABLE->getMessage($stubPath)),
+        );
+
+        if ($merged['conflicts'] === 0) {
+            $out->writeStdout(
+                Message::REAPPLY_MERGED->getMessage($destination),
+            );
+        }
+
+        $summary->written++;
+
+        return self::entry($entry, $stubHash, $stubHash);
     }
 
     /**

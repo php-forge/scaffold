@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Console\Command;
 
 use PHPForge\Scaffold\Console\Command\ReapplyCommand;
+use PHPForge\Scaffold\Scaffold\ThreeWay\BaseStore;
 use PHPForge\Scaffold\Tests\Provider\ReapplyCommandProvider;
 use PHPForge\Scaffold\Tests\Support\{FileAssert, InspectionProject, TempDirectoryTrait};
 use Symfony\Component\Console\Tester\CommandTester;
@@ -19,7 +20,7 @@ use function is_dir;
 
 /**
  * Functional tests for the Symfony Console {@see ReapplyCommand} wiring the `file` argument and the `--force`,
- * `--provider` and `--dry-run` options to the reapply service.
+ * `--merge`, `--provider` and `--dry-run` options to the reapply service.
  *
  * {@see ReapplyCommandProvider} for test case data providers.
  */
@@ -52,6 +53,30 @@ final class ReapplyCommandTest
             "{$this->tempDir}/config/params.php",
             $content,
             "Content of 'config/params.php' must match.",
+        );
+    }
+
+    /**
+     * Ensures `--merge` reaches the service: the provider update is merged into the user-modified file.
+     */
+    public function mergeOptionMergesTheProviderUpdateIntoTheUserModifiedFile(): void
+    {
+        BaseStore::write($this->tempDir, 'config/params.php', "original\n");
+
+        (new InspectionProject($this->tempDir))->stub('pkg/name', 'config/params.php', "updated\n");
+
+        $tester = new CommandTester(new ReapplyCommand());
+
+        Assert::same(
+            $tester->execute(['--merge' => true]),
+            0,
+            "Exit code must be '0'.",
+        );
+
+        FileAssert::contentSame(
+            "{$this->tempDir}/config/params.php",
+            "<<<<<<< config/params.php (project)\nuser-edited\n=======\nupdated\n>>>>>>> config/params.php (provider)\n",
+            'Both versions must be in the file, between conflict markers.',
         );
     }
 

@@ -164,6 +164,11 @@ enum Message: string
     case FRAGMENT_CONFLICT_FILES = 'files have';
 
     /**
+     * Fragment that labels several merge conflicts.
+     */
+    case FRAGMENT_CONFLICTS = 'conflicts';
+
+    /**
      * Fragment that pairs a count with its label.
      */
     case FRAGMENT_COUNT = '%d %s';
@@ -330,10 +335,37 @@ enum Message: string
     case REAPPLY_FAILED = '[scaffold] Could not reapply "%s": %s Skipping.';
 
     /**
+     * Error when git cannot merge the three versions of a file.
+     */
+    case REAPPLY_MERGE_FAILED = '[scaffold] Could not merge "%s": git is not available or refused the file. Skipping.';
+
+    /**
+     * Warning when the version scaffold wrote is not found, so there is nothing to merge from.
+     */
+    case REAPPLY_MERGE_NO_BASE = '[scaffold] "%s" is user-modified and the version scaffold wrote is not in '
+        . '".scaffold/base" or in the git history. Use --force to overwrite.';
+
+    /**
+     * Notice when a user-modified file has no provider update to merge.
+     */
+    case REAPPLY_MERGE_NOTHING = '[scaffold] "%s" is user-modified and its provider stub did not change.';
+
+    /**
      * Warning when a lock entry records an unknown merge strategy.
      */
     case REAPPLY_MERGE_STRATEGY_UNKNOWN = '[scaffold] Unknown merge strategy "%s" for "%s"; using the default for its '
         . 'name.';
+
+    /**
+     * Notice when a provider update is merged into a file the project edited.
+     */
+    case REAPPLY_MERGED = '[scaffold] Merged the provider update into "%s".';
+
+    /**
+     * Warning when a merge leaves conflict markers in the file.
+     */
+    case REAPPLY_MERGED_WITH_CONFLICTS = '[scaffold] Merged the provider update into "%s" with %d %s; resolve the '
+        . 'markers in the file.';
 
     /**
      * Error when no tracked file matches the file or provider filter.

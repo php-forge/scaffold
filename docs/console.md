@@ -173,7 +173,7 @@ file.
 ## reapply
 
 ```text
-vendor/bin/scaffold reapply [<file>] [--provider=<name>] [--force] [--dry-run] [--exit-code]
+vendor/bin/scaffold reapply [<file>] [--provider=<name>] [--force] [--merge] [--dry-run] [--exit-code]
 ```
 
 Applies the stubs of the tracked files again and records the new hashes. `<file>` and `--provider` restrict the run to
@@ -204,6 +204,8 @@ with the skip reasons on stderr:
 - With `--force`: every matching file is rewritten from its stub, user-modified, adopted, `preserve`, `append`,
   `prepend` and ejected files included; the `ejected` and `adopted` flags are cleared. Consumer additions to `append`
   and `prepend` files are lost.
+- With `--merge`: a user-modified `replace` file whose stub changed gets the provider update merged into it instead of
+  being skipped; see [Merging a provider update](#merging-a-provider-update). `--force` wins over `--merge`.
 - Orphans are always skipped, even with `--force`.
 - A file is reapplied from the provider that wins it now, which becomes its owner in the lock, when the lock entry names
   another provider: one removed from `allowed-packages`, or one that a later allowed provider overrides. Skipped files,
@@ -212,8 +214,50 @@ with the skip reasons on stderr:
   dry run exits with `1` when any file would change.
 
 `reapply` exits with `1` when `<file>` or `--provider` matches no tracked file, or when an entry is skipped for an error
-(unsafe entry, provider not allowed, missing stub, unknown mode, read, hash or write failure). Skips for user-modified,
-`preserve`, ejected and orphaned files are not errors.
+(unsafe entry, provider not allowed, missing stub, unknown mode, read, hash or write failure, or a merge git cannot do).
+Skips for user-modified, `preserve`, ejected and orphaned files are not errors, and neither is a merge that leaves
+conflict markers.
+
+### Merging a provider update
+
+```bash
+vendor/bin/scaffold reapply config/web.php --merge --dry-run   # show what the merge would change
+vendor/bin/scaffold reapply config/web.php --merge
+```
+
+`--merge` is a three-way merge done by `git merge-file`: it takes what changed between the stub scaffold last wrote and
+the stub the provider ships now, and applies it to your edited file. Changes in different places are both kept:
+
+```text
+[scaffold] Merged the provider update into "config/web.php".
+```
+
+Where you and the provider changed the same lines, the file gets both versions between conflict markers, and you resolve
+them as after a `git merge`:
+
+```text
+[scaffold] Merged the provider update into "config/web.php" with 1 conflict; resolve the markers in the file.
+```
+
+Scaffold never merges on its own: a Composer run and `sync` keep skipping and reporting the file. After a merge the lock
+records the new stub, so the file is still reported as `modified`, and no longer as a `conflict`.
+
+The merge needs the stub scaffold last wrote. Scaffold looks for it in this order:
+
+1. `.scaffold/base/<file>`, where it stores the stub after each merge. Commit this directory: the next merge of the same
+   file starts from it, and no commit of the project holds that stub alone.
+2. The git history of the file: any committed version, or the staged one, with the hash the lock records. This covers a
+   file committed or staged as scaffold wrote it before you edited it.
+
+When neither has it, the file is skipped as today:
+
+```text
+[scaffold] "config/web.php" is user-modified and the version scaffold wrote is not in ".scaffold/base" or in the git history. Use --force to overwrite.
+```
+
+That happens when the file was edited before it was ever staged, in a shallow clone that lacks the commit, without git,
+or when git stores other bytes than the stub has (line-ending conversion). Adopted files, files several providers stack,
+and binary files are not merged.
 
 ## eject
 

@@ -159,6 +159,10 @@ final class ConsoleMessageProvider
                 [],
                 'conflict',
             ],
+            'FRAGMENT_CONFLICTS' => [
+                [],
+                'conflicts',
+            ],
             'FRAGMENT_CONFLICT_FILE' => [
                 [],
                 'file has',
@@ -299,6 +303,27 @@ final class ConsoleMessageProvider
             'REAPPLY_FAILED' => [
                 ['a.txt', 'Could not write "/project/a.txt".'],
                 '[scaffold] Could not reapply "a.txt": Could not write "/project/a.txt". Skipping.',
+            ],
+            'REAPPLY_MERGED' => [
+                ['a.txt'],
+                '[scaffold] Merged the provider update into "a.txt".',
+            ],
+            'REAPPLY_MERGED_WITH_CONFLICTS' => [
+                ['a.txt', 2, 'conflicts'],
+                '[scaffold] Merged the provider update into "a.txt" with 2 conflicts; resolve the markers in the file.',
+            ],
+            'REAPPLY_MERGE_FAILED' => [
+                ['a.txt'],
+                '[scaffold] Could not merge "a.txt": git is not available or refused the file. Skipping.',
+            ],
+            'REAPPLY_MERGE_NO_BASE' => [
+                ['a.txt'],
+                '[scaffold] "a.txt" is user-modified and the version scaffold wrote is not in ".scaffold/base" or in '
+                . 'the git history. Use --force to overwrite.',
+            ],
+            'REAPPLY_MERGE_NOTHING' => [
+                ['a.txt'],
+                '[scaffold] "a.txt" is user-modified and its provider stub did not change.',
             ],
             'REAPPLY_MERGE_STRATEGY_UNKNOWN' => [
                 ['yaml', '.gitignore'],
