@@ -48,6 +48,7 @@ final class DefaultExcludesProvider
                 'docs/providers.md',
                 'scaffold.json',
                 'scaffold-lock.json',
+                '.scaffold/base/config/web.php',
                 'runtime/cache/foo',
                 'runtime/.gitignore',
                 'node_modules/pkg/index.js',

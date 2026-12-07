@@ -6,6 +6,7 @@ namespace PHPForge\Scaffold\Services;
 
 use PHPForge\Scaffold\Console\{ExitCode, Message, OutputWriter};
 use PHPForge\Scaffold\Scaffold\Lock\LockFile;
+use PHPForge\Scaffold\Scaffold\ThreeWay\BaseStore;
 
 /**
  * Marks a file entry as ejected in `scaffold-lock.json` so scaffold stops writing it; the file stays on disk.
@@ -39,6 +40,11 @@ final class EjectService
         }
 
         if (($data['files'][$file]['ejected'] ?? false) === true) {
+            // A confirmed eject that could not remove the stored base the first time removes it now.
+            if ($confirmed) {
+                BaseStore::remove($projectRoot, $file);
+            }
+
             $out->writeStdout(
                 Message::EJECT_ALREADY_EJECTED->getMessage($file),
             );
@@ -57,6 +63,9 @@ final class EjectService
         $data['files'][$file]['ejected'] = true;
 
         $lock->write($data);
+
+        // Scaffold no longer updates the file, so the base of its last merge has no use.
+        BaseStore::remove($projectRoot, $file);
 
         $out->writeStdout(
             Message::EJECT_EJECTED->getMessage($file),

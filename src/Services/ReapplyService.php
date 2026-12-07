@@ -40,6 +40,11 @@ final class ReapplyService
     private array $bases = [];
 
     /**
+     * @var list<string> Destinations written again from their stubs in the current run.
+     */
+    private array $rewritten = [];
+
+    /**
      * Creates the service.
      *
      * @param Git $git Runs the git commands of a three-way merge.
@@ -81,6 +86,7 @@ final class ReapplyService
         $projectRoot = $context->projectRoot;
 
         $this->bases = [];
+        $this->rewritten = [];
 
         $lock = new LockFile($projectRoot);
 
@@ -144,6 +150,20 @@ final class ReapplyService
 
             foreach ($this->bases as $destination => $stub) {
                 BaseStore::write($projectRoot, (string) $destination, $stub);
+            }
+        }
+
+        // A file written again from its stub is no longer a merged one. Its stored base goes only now: had the lock
+        // write failed, the lock would still record the hash that base has.
+        foreach ($this->rewritten as $destination) {
+            try {
+                BaseStore::remove($projectRoot, $destination);
+            } catch (RuntimeException $e) {
+                $out->writeStderr(
+                    Message::SCAFFOLD_BASE_NOT_REMOVED->getMessage($destination, $e->getMessage()),
+                );
+
+                $summary->errors++;
             }
         }
 
@@ -696,6 +716,7 @@ final class ReapplyService
         );
 
         $summary->written++;
+        $this->rewritten[] = $mapping->destination;
 
         $out->writeStdout(
             Message::REAPPLY_APPLIED->getMessage($mapping->destination),

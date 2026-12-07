@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Services;
 
 use PHPForge\Scaffold\Console\Message;
+use PHPForge\Scaffold\Scaffold\ThreeWay\BaseStore;
 use PHPForge\Scaffold\Services\EjectService;
 use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, FileAssert, InspectionProject, TempDirectoryTrait};
 use Testo\Assert;
@@ -80,6 +81,29 @@ final class EjectServiceTest
             "{$this->tempDir}/config/params.php",
             "return [];\n",
             'Eject must never touch the file on disk.',
+        );
+    }
+
+    public function confirmedEjectRemovesTheStoredBaseAndAPreviewKeepsIt(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->file('config/params.php', "return [];\n")
+            ->track('config/params.php', 'pkg/name');
+
+        BaseStore::write($this->tempDir, 'config/params.php', "base\n");
+
+        (new EjectService())->run($this->tempDir, new BufferedOutputWriter(), 'config/params.php');
+
+        FileAssert::fileExists(
+            "{$this->tempDir}/.scaffold/base/config/params.php",
+            'Preview must keep the base.',
+        );
+
+        (new EjectService())->run($this->tempDir, new BufferedOutputWriter(), 'config/params.php', true);
+
+        FileAssert::directoryDoesNotExist(
+            "{$this->tempDir}/.scaffold",
+            'Eject must drop the base.',
         );
     }
 

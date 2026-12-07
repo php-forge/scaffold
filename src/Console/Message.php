@@ -455,6 +455,11 @@ enum Message: string
         . '"vendor/bin/scaffold" manually.';
 
     /**
+     * Warning when the stored base of a file that is no longer a merged one cannot be removed.
+     */
+    case SCAFFOLD_BASE_NOT_REMOVED = '[scaffold] Could not remove the stored merge base of "%s": %s';
+
+    /**
      * Notice when the root package has no `extra.scaffold` configuration.
      */
     case SCAFFOLD_CONFIG_MISSING = '[scaffold] No extra.scaffold configuration found. Skipping scaffold.';

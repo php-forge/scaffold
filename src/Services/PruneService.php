@@ -10,6 +10,7 @@ use PHPForge\Scaffold\Filesystem;
 use PHPForge\Scaffold\Manifest\FileMode;
 use PHPForge\Scaffold\Scaffold\{ExpectedState, PathResolver};
 use PHPForge\Scaffold\Scaffold\Lock\{Hasher, LockFile};
+use PHPForge\Scaffold\Scaffold\ThreeWay\BaseStore;
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
@@ -123,6 +124,20 @@ final class PruneService
         foreach ($rows as $key => $row) {
             // PHP turns integer-like destinations ("123") into integer array keys.
             $file = (string) $key;
+
+            // The base of the last merge goes before the entry does: an entry whose base could not be removed stays
+            // in the lock, so the next prune finds it again.
+            try {
+                BaseStore::remove($context->projectRoot, $file);
+            } catch (RuntimeException $e) {
+                $out->writeStderr(
+                    Message::SCAFFOLD_BASE_NOT_REMOVED->getMessage($file, $e->getMessage()),
+                );
+
+                $errors++;
+
+                continue;
+            }
 
             if ($row['action'] === 'delete' || $row['action'] === 'delete (modified)') {
                 if (!$this->delete($file, $context->projectRoot, $out)) {

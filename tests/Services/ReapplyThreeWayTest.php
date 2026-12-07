@@ -6,7 +6,7 @@ namespace PHPForge\Scaffold\Tests\Services;
 
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Scaffold\ThreeWay\{BaseStore, Git};
-use PHPForge\Scaffold\Services\ReapplyService;
+use PHPForge\Scaffold\Services\{EjectService, PruneService, ReapplyService};
 use PHPForge\Scaffold\Tests\Support\{
     BufferedOutputWriter,
     ExpectedSummary,
@@ -77,6 +77,54 @@ final class ReapplyThreeWayTest
         FileAssert::directoryDoesNotExist(
             "{$this->tempDir}/.scaffold",
             'Force must not store a base.',
+        );
+    }
+
+    public function baseIsRemovedOnceTheFileIsRewrittenEjectedOrPruned(): void
+    {
+        $merged = function (string $root): InspectionProject {
+            $project = (new InspectionProject($root))
+                ->composer(['p/a'])
+                ->provider('p/a', ['config.yml' => self::BASE])
+                ->file('config.yml', self::BASE)
+                ->track('config.yml', 'p/a')
+                ->file('config.yml', self::EDITED)
+                ->stub('p/a', 'config.yml', self::UPDATED);
+
+            BaseStore::write($root, 'config.yml', self::BASE);
+
+            (new ReapplyService())->run($project->context(), new BufferedOutputWriter(), threeWay: true);
+
+            FileAssert::fileExists(
+                "{$root}/.scaffold/base/config.yml",
+                'Merge must store the base.',
+            );
+
+            return $project;
+        };
+
+        $forced = $merged("{$this->tempDir}/forced");
+        $ejected = $merged("{$this->tempDir}/ejected");
+        $pruned = $merged("{$this->tempDir}/pruned");
+
+        (new ReapplyService())->run($forced->context(), new BufferedOutputWriter(), force: true);
+        (new EjectService())->run($ejected->root, new BufferedOutputWriter(), 'config.yml', true);
+
+        $pruned->composer([]);
+
+        (new PruneService())->run($pruned->context(), new BufferedOutputWriter(), force: true);
+
+        FileAssert::directoryDoesNotExist(
+            "{$this->tempDir}/forced/.scaffold",
+            'Rewrite from the stub must drop the base.',
+        );
+        FileAssert::directoryDoesNotExist(
+            "{$this->tempDir}/ejected/.scaffold",
+            'Eject must drop the base.',
+        );
+        FileAssert::directoryDoesNotExist(
+            "{$this->tempDir}/pruned/.scaffold",
+            'Prune must drop the base.',
         );
     }
 

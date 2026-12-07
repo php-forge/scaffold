@@ -10,8 +10,12 @@ use PHPForge\Scaffold\Scaffold\PathResolver;
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
+use function array_pop;
+use function explode;
 use function hash;
+use function implode;
 use function is_file;
+use function is_link;
 
 /**
  * Keeps, inside the project, the provider stub a merged file was last merged with, so the next merge has its base.
@@ -52,6 +56,41 @@ final class BaseStore
     }
 
     /**
+     * Removes the stored copy of a destination, and the directories it leaves empty, up to `.scaffold` itself.
+     *
+     * Does nothing when the path of the copy passes through a symbolic link: scaffold stores nothing there, and
+     * removing through the link could delete a file of the project.
+     *
+     * @param string $projectRoot Absolute path to the project root.
+     * @param string $destination Destination path relative to the project root.
+     *
+     * @throws RuntimeException when the copy or an empty directory cannot be removed.
+     */
+    public static function remove(string $projectRoot, string $destination): void
+    {
+        $relative = self::DIRECTORY . '/' . $destination;
+        $path = PathResolver::destination($projectRoot, $relative);
+
+        if (self::throughLink($projectRoot, $relative) || !is_file($path)) {
+            return;
+        }
+
+        Filesystem::remove($path, Message::BASE_REMOVE_FAILED->getMessage($path));
+
+        // Every parent of the copy, the deepest first; the project root is not one of them and is never removed.
+        for ($parents = explode('/', $relative, -1); $parents !== []; array_pop($parents)) {
+            $directory = PathResolver::destination($projectRoot, implode('/', $parents));
+            $failure = Message::BASE_REMOVE_FAILED->getMessage($directory);
+
+            if (!Filesystem::isEmptyDirectory($directory, $failure)) {
+                return;
+            }
+
+            Filesystem::removeDirectory($directory, $failure);
+        }
+    }
+
+    /**
      * Stores the stub a destination was merged with, replacing the previous copy.
      *
      * @param string $projectRoot Absolute path to the project root.
@@ -75,7 +114,7 @@ final class BaseStore
      * @param string $projectRoot Absolute path to the project root.
      * @param string $destination Destination path relative to the project root.
      *
-     * @throws RuntimeException when the path leaves the project through a symbolic link.
+     * @throws RuntimeException when the path leaves the project or passes through a symbolic link.
      *
      * @return string Absolute path under {@see self::DIRECTORY}.
      */
@@ -85,6 +124,34 @@ final class BaseStore
 
         (new PathValidator())->validateDestination($relative, $projectRoot);
 
+        if (self::throughLink($projectRoot, $relative)) {
+            throw new RuntimeException(Message::BASE_THROUGH_LINK->getMessage($relative));
+        }
+
         return PathResolver::destination($projectRoot, $relative);
+    }
+
+    /**
+     * Returns whether `.scaffold`, `.scaffold/base` or a directory below it, down to the copy itself, is a symbolic
+     * link.
+     *
+     * @param string $projectRoot Absolute path to the project root.
+     * @param string $relative Path of the copy relative to the project root.
+     *
+     * @return bool `true` when a link is on the path, also one that stays inside the project.
+     */
+    private static function throughLink(string $projectRoot, string $relative): bool
+    {
+        $path = '';
+
+        foreach (explode('/', $relative) as $segment) {
+            $path .= "/{$segment}";
+
+            if (is_link(PathResolver::destination($projectRoot, $path))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -398,6 +398,11 @@ final class ConsoleMessageProvider
                 [],
                 '[scaffold] Auto-scaffold disabled via "extra.scaffold.auto"; run "vendor/bin/scaffold" manually.',
             ],
+            'SCAFFOLD_BASE_NOT_REMOVED' => [
+                ['a.txt', 'Could not remove "/project/.scaffold/base/a.txt".'],
+                '[scaffold] Could not remove the stored merge base of "a.txt": Could not remove '
+                . '"/project/.scaffold/base/a.txt".',
+            ],
             'SCAFFOLD_CONFIG_MISSING' => [
                 [],
                 '[scaffold] No extra.scaffold configuration found. Skipping scaffold.',
