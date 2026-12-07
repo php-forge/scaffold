@@ -207,7 +207,8 @@ final class ReapplyThreeWayTest
         );
         Assert::string($out->stdoutBuffer)
             ->contains(
-                "+queue: sync\n",
+                // the addition is the last line of the diff, which the writer ends with the line break of the system.
+                '+queue: sync' . PHP_EOL,
                 'Diff must show the provider addition.',
             );
         Assert::string($out->stdoutBuffer)
