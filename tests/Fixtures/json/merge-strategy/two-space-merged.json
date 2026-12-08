@@ -1,0 +1,12 @@
+{
+  "name": "mine",
+  "scripts": {
+    "dev": "mine",
+    "build": "vite build"
+  },
+  "files": [
+    "src",
+    "dist"
+  ],
+  "private": true
+}

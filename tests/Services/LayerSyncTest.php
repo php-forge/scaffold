@@ -191,7 +191,16 @@ final class LayerSyncTest
             ->installed(['p/frontend' => '1.0.0'])
             ->file(
                 'composer.json',
-                '{"extra":{"scaffold":{"allowed-packages":[],"layer":{"p/frontend":"bootstrap"}}}}',
+                <<<JSON
+                {
+                    "extra": {
+                        "scaffold": {
+                            "allowed-packages": [],
+                            "layer": {"p/frontend": "bootstrap"}
+                        }
+                    }
+                }
+                JSON,
             );
 
         $out = new BufferedOutputWriter();
@@ -243,8 +252,17 @@ final class LayerSyncTest
             foreach ($selections as $selection) {
                 $project->file(
                     'composer.json',
-                    '{"scripts":{"build":"npm run build"},"extra":{"scaffold":{"allowed-packages":["p/frontend"],'
-                    . '"layer":' . $selection . '}}}',
+                    <<<JSON
+                    {
+                        "scripts": {"build": "npm run build"},
+                        "extra": {
+                            "scaffold": {
+                                "allowed-packages": ["p/frontend"],
+                                "layer": $selection
+                            }
+                        }
+                    }
+                    JSON,
                 );
 
                 $code = (new AddService())

@@ -1,0 +1,9 @@
+{
+  "name": "mine",
+  "scripts": {
+    "dev": "mine"
+  },
+  "files": [
+    "src"
+  ]
+}

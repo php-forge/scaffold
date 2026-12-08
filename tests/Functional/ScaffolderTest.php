@@ -1168,7 +1168,14 @@ final class ScaffolderTest
         $builder->createStubFile('php-forge/good', 'app.php', 'good');
         $builder->createProjectFile(
             'scaffold-lock.json',
-            '{"providers": {"php-forge/bad": {"version": "1.0.0", "path": "../vendor/php-forge/bad"}}, "files": {}}',
+            <<<JSON
+            {
+                "providers": {
+                    "php-forge/bad": {"version": "1.0.0", "path": "../vendor/php-forge/bad"}
+                },
+                "files": {}
+            }
+            JSON,
         );
 
         $exception = self::catchScaffoldException(

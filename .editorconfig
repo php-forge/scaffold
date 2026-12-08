@@ -45,3 +45,8 @@ indent_size = 2
 [LICENSE*]
 indent_style = unset
 indent_size = unset
+
+# JSON documents the tests read byte for byte: their indentation and final line ending are the test data.
+[tests/Fixtures/json/**]
+indent_size = unset
+insert_final_newline = unset

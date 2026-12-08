@@ -15,6 +15,7 @@ use PHPForge\Scaffold\Tests\Provider\ScaffoldRunnerProvider;
 use PHPForge\Scaffold\Tests\Support\{
     BufferedOutputWriter,
     FileAssert,
+    Fixture,
     InspectionProject,
     PhpMessageHelper,
     TempDirectoryTrait,
@@ -207,7 +208,7 @@ final class ScaffoldRunnerTest
                 'p/base',
                 [
                     '.gitignore' => "vendor\n",
-                    'package.json' => "{\n  \"private\": true,\n  \"scripts\": {\"build\": \"base\"}\n}\n",
+                    'package.json' => Fixture::json('scaffold-runner/package-base.json'),
                     'head.txt' => "# base\n",
                 ],
                 ['.gitignore' => 'append', 'package.json' => 'append', 'head.txt' => 'prepend'],
@@ -216,7 +217,7 @@ final class ScaffoldRunnerTest
                 'p/layer',
                 [
                     '.gitignore' => "node_modules\n",
-                    'package.json' => "{\n  \"scripts\": {\"build\": \"layer\", \"dev\": \"vite\"}\n}\n",
+                    'package.json' => Fixture::json('scaffold-runner/package-layer.json'),
                     'head.txt' => "# layer\n",
                 ],
             )
@@ -255,15 +256,14 @@ final class ScaffoldRunnerTest
             ],
             [
                 ".env\n\nvendor\n\nnode_modules\n",
-                "{\n  \"name\": \"mine\",\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"base\",\n"
-                . "    \"dev\": \"vite\"\n  }\n}\n",
+                Fixture::json('scaffold-runner/package-merged.json'),
                 "# layer\n# base\nbody\n",
                 ['p/layer', 'p/layer', 'p/layer'],
                 [
                     $stubHash("vendor\n\nnode_modules\n"),
                     $stubHash("# layer\n# base\n"),
                     $stubHash(
-                        "{\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"base\",\n    \"dev\": \"vite\"\n  }\n}\n",
+                        Fixture::json('scaffold-runner/package-stacked-stub.json'),
                     ),
                 ],
                 '',

@@ -1,0 +1,27 @@
+{
+  "name": "acme/app",
+  "config": {
+    "allow-plugins": {
+      "y/known": true,
+      "x/plugin": true,
+      "z/off": false
+    }
+  },
+  "scripts": {
+    "build": "mine",
+    "test": "phpunit"
+  },
+  "extra": {
+    "scaffold": {
+      "allowed-packages": [
+        "p/base",
+        "p/layer"
+      ]
+    }
+  },
+  "autoload": {
+    "psr-4": {
+      "app\\": "src/"
+    }
+  }
+}

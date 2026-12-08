@@ -73,17 +73,28 @@ final class LockFileTest
     {
         $lock = new LockFile($this->tempDir);
 
-        $entry = static fn(string $provider): string => '{"hash": "sha256:x", "provider": "' . $provider
-            . '", "source": "s", "mode": "replace", "future": "' . $provider . '"}';
+        $entry = static fn(string $provider): string => <<<JSON
+        {"hash": "sha256:x", "provider": "$provider", "source": "s", "mode": "replace", "future": "$provider"}
+        JSON;
 
         file_put_contents(
             $lock->getPath(),
-            '{"providers": {}, "files": {'
-            . '"./a.txt": ' . $entry('p/a') . ', "docs//./b.md": ' . $entry('p/b') . ', "c.txt": ' . $entry('p/c')
-            . ', "./c.txt": ' . $entry('p/d') . ', "./d.txt": ' . $entry('p/e') . ', "d.txt": ' . $entry('p/f')
-            . ', "/etc//x": ' . $entry('p/g') . ', "123": ' . $entry('p/h')
-            . ', "assets/a\\\\b.txt": ' . $entry('p/i')
-            . '}}',
+            <<<JSON
+            {
+                "providers": {},
+                "files": {
+                    "./a.txt": {$entry('p/a')},
+                    "docs//./b.md": {$entry('p/b')},
+                    "c.txt": {$entry('p/c')},
+                    "./c.txt": {$entry('p/d')},
+                    "./d.txt": {$entry('p/e')},
+                    "d.txt": {$entry('p/f')},
+                    "/etc//x": {$entry('p/g')},
+                    "123": {$entry('p/h')},
+                    "assets/a\\\\b.txt": {$entry('p/i')}
+                }
+            }
+            JSON,
         );
 
         $files = $lock->read()['files'];
@@ -312,7 +323,14 @@ final class LockFileTest
 
         file_put_contents(
             $lock->getPath(),
-            '{"providers": {}, "files": {"./a.txt": {"provider": "p/a", "future": 1}}}',
+            <<<JSON
+            {
+                "providers": {},
+                "files": {
+                    "./a.txt": {"provider": "p/a", "future": 1}
+                }
+            }
+            JSON,
         );
 
         $lock->read();
@@ -333,7 +351,13 @@ final class LockFileTest
 
         FileAssert::contentSame(
             $lock->getPath(),
-            "{\n    \"providers\": {},\n    \"files\": {}\n}\n",
+            <<<JSON
+            {
+                "providers": {},
+                "files": {}
+            }
+
+            JSON,
             "Empty maps must be '{}' and the file must end with one newline.",
         );
     }
@@ -346,7 +370,14 @@ final class LockFileTest
 
         FileAssert::contentSame(
             $lock->getPath(),
-            "{\n    \"providers\": \"not-a-map\",\n    \"files\": {},\n    \"version\": 2\n}\n",
+            <<<JSON
+            {
+                "providers": "not-a-map",
+                "files": {},
+                "version": 2
+            }
+
+            JSON,
             'Extra key must follow the maps and a value that is not an array must be written unchanged.',
         );
     }
@@ -357,11 +388,28 @@ final class LockFileTest
 
         file_put_contents(
             $lock->getPath(),
-            '{"providers": {}, "files": {'
-            . '"a.txt": {"hash": "sha256:old", "provider": "p/a", "source": "a.txt", "mode": "replace", "ejected": true,'
-            . ' "future": [1]},'
-            . '"b.txt": {"hash": "sha256:b", "provider": "p/a", "source": "b.txt", "mode": "replace", "other": true}'
-            . '}}',
+            <<<JSON
+            {
+                "providers": {},
+                "files": {
+                    "a.txt": {
+                        "hash": "sha256:old",
+                        "provider": "p/a",
+                        "source": "a.txt",
+                        "mode": "replace",
+                        "ejected": true,
+                        "future": [1]
+                    },
+                    "b.txt": {
+                        "hash": "sha256:b",
+                        "provider": "p/a",
+                        "source": "b.txt",
+                        "mode": "replace",
+                        "other": true
+                    }
+                }
+            }
+            JSON,
         );
 
         $lock->read();
@@ -406,15 +454,31 @@ final class LockFileTest
 
         file_put_contents(
             $lock->getPath(),
-            '{"version": 2, "providers": {}, "files": {}, "ejected": ["a.txt"]}',
+            <<<JSON
+            {
+                "version": 2,
+                "providers": {},
+                "files": {},
+                "ejected": ["a.txt"]
+            }
+            JSON,
         );
 
         $lock->write($readFirst ? $lock->read() : ['providers' => [], 'files' => []]);
 
         FileAssert::contentSame(
             $lock->getPath(),
-            "{\n    \"providers\": {},\n    \"files\": {},\n    \"version\": 2,\n    \"ejected\": [\n"
-            . "        \"a.txt\"\n    ]\n}\n",
+            <<<JSON
+            {
+                "providers": {},
+                "files": {},
+                "version": 2,
+                "ejected": [
+                    "a.txt"
+                ]
+            }
+
+            JSON,
             'Unknown top-level keys must survive a rewrite.',
         );
     }
@@ -440,25 +504,55 @@ final class LockFileTest
             ],
         );
 
-        $expectedEntry = "{\n            \"hash\": \"h\",\n            \"provider\": \"p/b\",\n"
-            . "            \"source\": \"s\",\n            \"mode\": \"replace\"\n        }";
-
         FileAssert::contentSame(
             $lock->getPath(),
-            "{\n    \"providers\": {\n"
-            . "        \"p/a\": {\n            \"version\": \"2.0.0\",\n"
-            . "            \"path\": \"vendor/p/a\"\n        },\n"
-            . "        \"p/b\": {\n            \"version\": \"1.0.0\",\n"
-            . "            \"path\": \"vendor/p/b\"\n        }\n"
-            . "    },\n"
-            . "    \"files\": {\n"
-            . "        \".a\": {$expectedEntry},\n"
-            . "        \"10\": {$expectedEntry},\n"
-            . "        \"9\": {$expectedEntry},\n"
-            . "        \"B.txt\": {$expectedEntry},\n"
-            . "        \"b.txt\": {$expectedEntry}\n"
-            . "    }\n"
-            . "}\n",
+            <<<JSON
+            {
+                "providers": {
+                    "p/a": {
+                        "version": "2.0.0",
+                        "path": "vendor/p/a"
+                    },
+                    "p/b": {
+                        "version": "1.0.0",
+                        "path": "vendor/p/b"
+                    }
+                },
+                "files": {
+                    ".a": {
+                        "hash": "h",
+                        "provider": "p/b",
+                        "source": "s",
+                        "mode": "replace"
+                    },
+                    "10": {
+                        "hash": "h",
+                        "provider": "p/b",
+                        "source": "s",
+                        "mode": "replace"
+                    },
+                    "9": {
+                        "hash": "h",
+                        "provider": "p/b",
+                        "source": "s",
+                        "mode": "replace"
+                    },
+                    "B.txt": {
+                        "hash": "h",
+                        "provider": "p/b",
+                        "source": "s",
+                        "mode": "replace"
+                    },
+                    "b.txt": {
+                        "hash": "h",
+                        "provider": "p/b",
+                        "source": "s",
+                        "mode": "replace"
+                    }
+                }
+            }
+
+            JSON,
             'Keys must be sorted in byte order, independent of insertion order.',
         );
     }

@@ -8,7 +8,13 @@ use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Services\{AddService, RootManifest, SyncService};
 use PHPForge\Scaffold\Tests\Provider\AddServiceProvider;
-use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, ExpectedSummary, InspectionProject, TempDirectoryTrait};
+use PHPForge\Scaffold\Tests\Support\{
+    BufferedOutputWriter,
+    ExpectedSummary,
+    Fixture,
+    InspectionProject,
+    TempDirectoryTrait,
+};
 use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Data\DataProvider;
@@ -47,20 +53,15 @@ final class AddServiceTest
         . "+      \"app\\\\\": \"src/\"\n+    }\n   }\n }";
 
     /**
-     * Root `composer.json` that allows `p/base`, already lists one plugin and declares its own `build` script.
+     * Fixture with the root `composer.json` that allows `p/base`, already lists one plugin and declares its own
+     * `build` script.
      */
-    private const string ROOT = "{\n  \"name\": \"acme/app\",\n  \"config\": {\n    \"allow-plugins\": {\n"
-        . "      \"y/known\": true\n    }\n  },\n  \"scripts\": {\n    \"build\": \"mine\"\n  },\n  \"extra\": {\n"
-        . "    \"scaffold\": {\n      \"allowed-packages\": [\n        \"p/base\"\n      ]\n    }\n  }\n}\n";
+    private const string ROOT = 'add-service/root.json';
 
     /**
-     * Root `composer.json` after `p/layer` is added to {@see self::ROOT}.
+     * Fixture with the root `composer.json` after `p/layer` is added to {@see self::ROOT}.
      */
-    private const string ROOT_WITH_LAYER = "{\n  \"name\": \"acme/app\",\n  \"config\": {\n    \"allow-plugins\": {\n"
-        . "      \"y/known\": true,\n      \"x/plugin\": true,\n      \"z/off\": false\n    }\n  },\n  \"scripts\": {\n"
-        . "    \"build\": \"mine\",\n    \"test\": \"phpunit\"\n  },\n  \"extra\": {\n    \"scaffold\": {\n"
-        . "      \"allowed-packages\": [\n        \"p/base\",\n        \"p/layer\"\n      ]\n    }\n  },\n"
-        . "  \"autoload\": {\n    \"psr-4\": {\n      \"app\\\\\": \"src/\"\n    }\n  }\n}\n";
+    private const string ROOT_WITH_LAYER = 'add-service/root-with-layer.json';
 
     /**
      * Ensures a project without `extra.scaffold` gets it, that a contributed list is merged into the list the project
@@ -72,8 +73,14 @@ final class AddServiceTest
         $project = $this->project()
             ->file(
                 'composer.json',
-                "{\n    \"config\": {\"allow-plugins\": false},\n    \"scripts\": {\"lint\": [\"own\"]},\n"
-                . "    \"extra\": {}\n}\n",
+                <<<JSON
+                {
+                    "config": {"allow-plugins": false},
+                    "scripts": {"lint": ["own"]},
+                    "extra": {}
+                }
+
+                JSON,
             )
             ->provider(
                 'p/solo',
@@ -181,7 +188,7 @@ final class AddServiceTest
 
         $fresh = $this
             ->project("{$this->tempDir}/fresh")
-            ->file('composer.json', self::ROOT_WITH_LAYER);
+            ->file('composer.json', Fixture::json(self::ROOT_WITH_LAYER));
 
         (new SyncService())->run($fresh->context(), new BufferedOutputWriter());
 
@@ -195,7 +202,7 @@ final class AddServiceTest
             ],
             [
                 0,
-                self::ROOT_WITH_LAYER,
+                Fixture::json(self::ROOT_WITH_LAYER),
                 ConsoleMessage::ADD_PLUGIN->getMessage('p/layer', 'x/plugin') . PHP_EOL
                 . ConsoleMessage::ADD_VALUE_KEPT->getMessage('scripts.build', 'p/layer') . PHP_EOL
                 . self::DIFF . PHP_EOL
@@ -219,9 +226,25 @@ final class AddServiceTest
             ->provider('p/typed', ['t.txt' => "t\n"])
             ->file(
                 'vendor/p/typed/composer.json',
-                '{"name": "p/typed", "extra": {"scaffold": {"copy": [{"from": "stubs/t.txt", "to": "t.txt"}], '
-                . '"composer": {"config": {"vendor-dir": "dependencies"}, "extra": {"tool": {"options": {}, '
-                . '"labels": {"0": "first"}}}}}}}',
+                <<<JSON
+                {
+                    "name": "p/typed",
+                    "extra": {
+                        "scaffold": {
+                            "copy": [{"from": "stubs/t.txt", "to": "t.txt"}],
+                            "composer": {
+                                "config": {"vendor-dir": "dependencies"},
+                                "extra": {
+                                    "tool": {
+                                        "options": {},
+                                        "labels": {"0": "first"}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                JSON,
             )
             ->file('composer.json', '{"extra": {"scaffold": {"allowed-packages": []}}}')
             ->installed(['p/typed' => '1.0.0']);
@@ -238,11 +261,26 @@ final class AddServiceTest
             [
                 0,
                 '',
-                "{\n    \"extra\": {\n        \"scaffold\": {\n            \"allowed-packages\": [\n"
-                . "                \"p/typed\"\n            ]\n        },\n        \"tool\": {\n"
-                . "            \"options\": {},\n            \"labels\": {\n                \"0\": \"first\"\n"
-                . "            }\n        }\n    },\n    \"config\": {\n        \"vendor-dir\": \"dependencies\"\n"
-                . "    }\n}",
+                <<<JSON
+                {
+                    "extra": {
+                        "scaffold": {
+                            "allowed-packages": [
+                                "p/typed"
+                            ]
+                        },
+                        "tool": {
+                            "options": {},
+                            "labels": {
+                                "0": "first"
+                            }
+                        }
+                    },
+                    "config": {
+                        "vendor-dir": "dependencies"
+                    }
+                }
+                JSON,
                 "t\n",
             ],
             'Objects must stay objects, and the file of the provider must be written from the current vendor directory.',
@@ -266,7 +304,16 @@ final class AddServiceTest
             ->provider('p/bigint', ['n.txt' => "n\n"])
             ->file(
                 'vendor/p/bigint/composer.json',
-                '{"extra": {"scaffold": {"copy": ["stubs"], "composer": {"extra": {"id": 9223372036854775809}}}}}',
+                <<<JSON
+                {
+                    "extra": {
+                        "scaffold": {
+                            "copy": ["stubs"],
+                            "composer": {"extra": {"id": 9223372036854775809}}
+                        }
+                    }
+                }
+                JSON,
             )
             ->installed(
                 [
@@ -305,7 +352,7 @@ final class AddServiceTest
                 1,
                 $expected . PHP_EOL,
                 '',
-                self::ROOT,
+                Fixture::json(self::ROOT),
             ],
             'The reason must be the only output and the manifest must stay as it is.',
         );
@@ -338,8 +385,21 @@ final class AddServiceTest
         $project = $this->project()
             ->file(
                 'composer.json',
-                '{"scripts": {"a": "mine", "b": ["mine"], "c": "same", "d": {"e": 1}}, "extra": {"scaffold": '
-                . '{"allowed-packages": []}}}',
+                <<<JSON
+                {
+                    "scripts": {
+                        "a": "mine",
+                        "b": ["mine"],
+                        "c": "same",
+                        "d": {"e": 1}
+                    },
+                    "extra": {
+                        "scaffold": {
+                            "allowed-packages": []
+                        }
+                    }
+                }
+                JSON,
             )
             ->provider(
                 'p/many',
@@ -420,7 +480,7 @@ final class AddServiceTest
                 . self::DIFF . PHP_EOL
                 . ConsoleMessage::ROOT_CONFIRMATION_REQUIRED->getMessage() . PHP_EOL,
                 '',
-                self::ROOT,
+                Fixture::json(self::ROOT),
                 false,
             ],
             'The plan must be complete and nothing may be written.',
@@ -432,7 +492,7 @@ final class AddServiceTest
      */
     public function providerAlreadyAddedChangesNothing(): void
     {
-        $project = $this->project()->file('composer.json', self::ROOT_WITH_LAYER);
+        $project = $this->project()->file('composer.json', Fixture::json(self::ROOT_WITH_LAYER));
 
         $out = new BufferedOutputWriter();
 
@@ -446,7 +506,7 @@ final class AddServiceTest
             [
                 0,
                 ConsoleMessage::ADD_NOTHING_TO_ADD->getMessage('p/layer') . PHP_EOL,
-                self::ROOT_WITH_LAYER,
+                Fixture::json(self::ROOT_WITH_LAYER),
                 false,
             ],
             'Nothing may be written or synced.',
@@ -568,7 +628,7 @@ final class AddServiceTest
     private function project(string|null $root = null): InspectionProject
     {
         return (new InspectionProject($root ?? $this->tempDir))
-            ->file('composer.json', self::ROOT)
+            ->file('composer.json', Fixture::json(self::ROOT))
             ->installed(['p/base' => '1.0.0', 'p/layer' => '1.0.0'])
             ->provider('p/base', ['a.txt' => "base\n", 'b.txt' => "b\n"])
             ->provider(

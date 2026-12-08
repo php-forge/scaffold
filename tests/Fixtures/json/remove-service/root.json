@@ -1,0 +1,25 @@
+{
+  "scripts": {
+    "build": "mine",
+    "test": "phpunit",
+    "lint": [
+      "own",
+      "ecs"
+    ],
+    "fix": [
+      "own"
+    ]
+  },
+  "extra": {
+    "scaffold": {
+      "allowed-packages": [
+        "p/layer",
+        "p/base",
+        "p/layer"
+      ],
+      "ignore": [
+        "x.txt"
+      ]
+    }
+  }
+}

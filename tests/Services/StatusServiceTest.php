@@ -274,10 +274,24 @@ final class StatusServiceTest
 
         Assert::same(
             $out->stdoutBuffer,
-            "{\n    \"files\": {},\n    \"providers\": {},\n    \"summary\": {\n        \"total\": 0,\n"
-            . "        \"synced\": 0,\n        \"pending\": 0,\n        \"outdated\": 0,\n        \"modified\": 0,\n"
-            . "        \"conflict\": 0,\n        \"missing\": 0,\n        \"orphan\": 0,\n        \"ejected\": 0,\n"
-            . "        \"error\": 0\n    }\n}" . PHP_EOL,
+            <<<JSON
+            {
+                "files": {},
+                "providers": {},
+                "summary": {
+                    "total": 0,
+                    "synced": 0,
+                    "pending": 0,
+                    "outdated": 0,
+                    "modified": 0,
+                    "conflict": 0,
+                    "missing": 0,
+                    "orphan": 0,
+                    "ejected": 0,
+                    "error": 0
+                }
+            }
+            JSON . PHP_EOL,
             "Empty 'files' and 'providers' must encode as objects.",
         );
     }

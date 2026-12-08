@@ -1,0 +1,8 @@
+{
+  "name": "mine",
+  "private": true,
+  "scripts": {
+    "build": "base",
+    "dev": "vite"
+  }
+}
