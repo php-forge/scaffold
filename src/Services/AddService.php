@@ -15,6 +15,7 @@ use Throwable;
 
 use function array_key_exists;
 use function get_object_vars;
+use function implode;
 use function in_array;
 use function is_array;
 use function json_decode;
@@ -23,9 +24,18 @@ use function json_encode;
 /**
  * Adds an installed provider to a project: lists it in `extra.scaffold.allowed-packages`, merges what its manifest
  * contributes to the root `composer.json`, and scaffolds its files. The plan is shown first and applied with `--yes`.
+ * Packages the provider requires are written to `composer.json` and named; installing them is left to Composer.
  */
 final class AddService
 {
+    /**
+     * Sections of the root `composer.json` that require packages, each with the other one.
+     */
+    private const array REQUIREMENTS = [
+        'require' => 'require-dev',
+        'require-dev' => 'require',
+    ];
+
     /**
      * Shows what adding `$package` changes in the root `composer.json`, and with `$confirmed` writes it and syncs the
      * project.
@@ -109,6 +119,11 @@ final class AddService
 
         $root = RootManifest::read($context->projectRoot);
 
+        $ours = $root->decode();
+
+        // A package is required once: the section the project chose for it stays, and the provider's is left out.
+        $elsewhere = self::elsewhere($ours, $theirs);
+
         $strategy = new JsonMergeStrategy();
 
         $contributed = $strategy->merge(JsonMergeStrategy::encodeLike($theirs, ''), $root->content);
@@ -161,7 +176,11 @@ final class AddService
             return ExitCode::Ok->value;
         }
 
-        $ours = $root->decode();
+        foreach ($elsewhere as [$name, $held, $asked]) {
+            $out->writeStdout(
+                Message::ADD_REQUIREMENT_ELSEWHERE->getMessage($name, $held, $package, $asked),
+            );
+        }
 
         foreach (self::plugins($ours, $theirs) as $plugin) {
             $out->writeStdout(
@@ -179,7 +198,58 @@ final class AddService
             return ExitCode::Ok->value;
         }
 
-        return (new SyncService())->run($root->contextAfterWrite($context), $out);
+        $exitCode = (new SyncService())->run($root->contextAfterWrite($context), $out);
+
+        $required = self::required($ours, $document);
+
+        // `add` never runs Composer, so the packages it has just required are not installed yet.
+        if ($required !== []) {
+            $out->writeStdout(
+                Message::ADD_REQUIREMENTS_ADDED->getMessage(implode(', ', $required)),
+            );
+        }
+
+        return $exitCode;
+    }
+
+    /**
+     * Takes out of the contributions every package the project already requires in the other section, and a section
+     * left empty by that.
+     *
+     * @param mixed $ours Decoded `composer.json` of the project.
+     * @param stdClass $theirs Decoded contributions of the provider; changed in place.
+     *
+     * @return list<array{string, string, string}> Package name, section of the project that holds it and section the
+     * provider asks for, in the order the provider declares them.
+     */
+    private static function elsewhere(mixed $ours, stdClass $theirs): array
+    {
+        $found = [];
+
+        foreach (self::REQUIREMENTS as $section => $other) {
+            $asked = JsonMergeStrategy::at($theirs, $section);
+            $held = JsonMergeStrategy::at($ours, $other);
+
+            if (!$asked instanceof stdClass || !$held instanceof stdClass) {
+                continue;
+            }
+
+            $own = get_object_vars($held);
+
+            foreach (get_object_vars($asked) as $name => $_) {
+                if (array_key_exists($name, $own)) {
+                    $found[] = [(string) $name, $other, $section];
+
+                    unset($asked->{$name});
+                }
+            }
+
+            if (get_object_vars($asked) === []) {
+                unset($theirs->{$section});
+            }
+        }
+
+        return $found;
     }
 
     /**
@@ -259,5 +329,37 @@ final class AddService
         }
 
         return $plugins;
+    }
+
+    /**
+     * Returns the packages the proposed document requires that the project did not require in the same section.
+     *
+     * @param mixed $ours Decoded `composer.json` of the project.
+     * @param mixed $proposed Decoded `composer.json` with the contributions of the provider.
+     *
+     * @return list<string> Package names, `require` before `require-dev`, in the order of the document.
+     */
+    private static function required(mixed $ours, mixed $proposed): array
+    {
+        $names = [];
+
+        foreach (self::REQUIREMENTS as $section => $_) {
+            $next = JsonMergeStrategy::at($proposed, $section);
+
+            if (!$next instanceof stdClass) {
+                continue;
+            }
+
+            $held = JsonMergeStrategy::at($ours, $section);
+            $own = $held instanceof stdClass ? get_object_vars($held) : [];
+
+            foreach (get_object_vars($next) as $name => $_) {
+                if (!array_key_exists($name, $own)) {
+                    $names[] = (string) $name;
+                }
+            }
+        }
+
+        return $names;
     }
 }

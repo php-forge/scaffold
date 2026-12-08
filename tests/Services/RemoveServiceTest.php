@@ -15,6 +15,8 @@ use Testo\Data\DataSet;
 use Testo\Test;
 
 use function file_get_contents;
+use function is_array;
+use function json_decode;
 use function str_contains;
 use function strstr;
 
@@ -118,6 +120,68 @@ final class RemoveServiceTest
             ],
             [ConsoleMessage::REMOVE_CONTRIBUTION_LEFT->getMessage('extra.tools', 'p/a') . PHP_EOL, ''],
             'Only the provider whose files can be read exactly may name its contribution.',
+        );
+    }
+
+    /**
+     * Ensures a removal names the packages the provider required that the project still requires with the same
+     * constraint, and leaves them in `composer.json`.
+     */
+    public function contributedRequirementsAreNamedAndLeftInTheManifest(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->file(
+                'composer.json',
+                <<<JSON
+                {
+                    "require": {
+                        "x/n": "^1.0",
+                        "x/own": "^9.0"
+                    },
+                    "extra": {
+                        "scaffold": {
+                            "allowed-packages": ["p/req"]
+                        }
+                    }
+                }
+                JSON,
+            )
+            ->installed(['p/req' => '1.0.0'])
+            ->provider(
+                'p/req',
+                ['r.txt' => "r\n"],
+                composer: [
+                    'require' => [
+                        'x/n' => '^1.0',
+                        'x/own' => '^2.0',
+                        'x/gone' => '^3.0',
+                    ],
+                ],
+            );
+
+        $out = new BufferedOutputWriter();
+
+        (new RemoveService())
+            ->run($project->context(), $out, 'p/req', true);
+
+        $manifest = json_decode(
+            (string) file_get_contents("{$this->tempDir}/composer.json"),
+            true,
+        );
+
+        Assert::same(
+            [
+                strstr($out->stdoutBuffer, '--- a/composer.json', true),
+                is_array($manifest) ? $manifest['require'] ?? null : null,
+            ],
+            [
+                ConsoleMessage::REMOVE_CONTRIBUTION_LEFT->getMessage('require.x/n', 'p/req') . PHP_EOL,
+                [
+                    'x/n' => '^1.0',
+                    'x/own' => '^9.0',
+                ],
+            ],
+            'Only the requirement the project holds as contributed must be named, and none may be taken away.',
         );
     }
 

@@ -95,6 +95,12 @@ enum Message: string
     case MANIFEST_COMPOSER_NOT_OBJECT = 'Manifest "composer" must be an object of composer.json sections when present.';
 
     /**
+     * Error when a requirement of the manifest `composer` key has no version constraint.
+     */
+    case MANIFEST_COMPOSER_REQUIREMENT_INVALID = 'Manifest "composer" section "%s" must give "%s" a version '
+        . 'constraint as a non-empty string.';
+
+    /**
      * Error when the manifest `composer` key contributes `extra.scaffold`.
      */
     case MANIFEST_COMPOSER_SCAFFOLD_FORBIDDEN = 'Manifest "composer" must not contribute "extra.scaffold": only the '

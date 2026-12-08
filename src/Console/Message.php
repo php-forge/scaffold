@@ -52,6 +52,18 @@ enum Message: string
     case ADD_PLUGIN = '[scaffold] "%s" asks Composer to allow the plugin "%s" (config.allow-plugins).';
 
     /**
+     * Notice in the plan for a package the provider requires that the project requires in the other section.
+     */
+    case ADD_REQUIREMENT_ELSEWHERE = '[scaffold] composer.json already holds "%s" in "%s"; "%s" asks for it in "%s" '
+        . 'and it is not moved.';
+
+    /**
+     * Notice after the write for the packages the provider added to the requirements of the project.
+     */
+    case ADD_REQUIREMENTS_ADDED = '[scaffold] composer.json requires new packages (%s); run "composer update" to '
+        . 'install them.';
+
+    /**
      * Notice in the plan for a contribution the project already holds with another value.
      */
     case ADD_VALUE_KEPT = '[scaffold] composer.json keeps its own "%s"; the value "%s" contributes is not taken.';
