@@ -92,15 +92,6 @@ final class ManifestSchema
     ];
 
     /**
-     * Keys whose entries a layer adds to the ones of its provider, replacing an entry with the same name.
-     */
-    private const array MAP_KEYS = [
-        'composer',
-        'merge',
-        'modes',
-    ];
-
-    /**
      * Returns the manifest a project gets from a provider: the body of the provider with its selected layer laid
      * over it, and without the `layers` key.
      *
@@ -270,8 +261,8 @@ final class ManifestSchema
             $base[$key] = match (true) {
                 !is_array($own) || !is_array($value) => $value,
                 in_array($key, self::LIST_KEYS, true) => [...$own, ...$value],
-                in_array($key, self::MAP_KEYS, true) => array_merge($own, $value),
-                default => $value,
+                // `modes`, `merge` and `composer` are maps: an entry of the layer replaces the one with its name.
+                default => array_merge($own, $value),
             };
         }
 
