@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Services;
 
+use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Manifest\{ManifestExpander, ManifestLoader, ManifestSchema};
 use PHPForge\Scaffold\Scaffold\{ExpectedState, ScaffoldRunner};
 use PHPForge\Scaffold\Services\{AddService, RemoveService, StatusService, SyncService};
@@ -13,9 +14,13 @@ use Testo\Codecov\Covers;
 use Testo\Test;
 
 use function array_keys;
+use function file_get_contents;
+use function is_array;
+use function json_decode;
 use function json_encode;
 
 use const JSON_THROW_ON_ERROR;
+use const PHP_EOL;
 
 /**
  * Functional tests for the layer a project selects of a provider, through {@see SyncService}, {@see StatusService},
@@ -31,11 +36,250 @@ final class LayerSyncTest
 {
     use TempDirectoryTrait;
 
+    public function addLeavesAManifestThatAlreadyHoldsTheLayerAsItIsWritten(): void
+    {
+        $manifest = <<<JSON
+        {
+            "scripts": {"build": "base"},
+            "config": {"sort-packages": true},
+            "extra": {
+                "scaffold": {
+                    "allowed-packages": ["p/frontend"],
+                    "layer": {"p/frontend": "plain"}
+                }
+            }
+        }
+
+        JSON;
+
+        $project = $this
+            ->project('bootstrap')
+            ->installed(['p/frontend' => '1.0.0'])
+            ->file('composer.json', $manifest);
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            [
+                (new AddService())->run($project->context(), $out, 'p/frontend', true, false, 'plain'),
+                $out->stdoutBuffer,
+            ],
+            [
+                0,
+                ConsoleMessage::ADD_NOTHING_TO_ADD->getMessage('p/frontend') . PHP_EOL,
+            ],
+            'A provider that is added with that very layer must report that there is nothing to add.',
+        );
+        FileAssert::contentSame(
+            "{$this->tempDir}/composer.json",
+            $manifest,
+            'Manifest must not be rewritten.',
+        );
+        FileAssert::fileDoesNotExist(
+            "{$this->tempDir}/plain.css",
+            'Nothing must be synced.',
+        );
+    }
+
+    public function addRecordsTheLayerAndRemoveTakesTheSelectionAway(): void
+    {
+        $project = $this->project('bootstrap')
+            ->file(
+                'composer.json',
+                json_encode(
+                    [
+                        'extra' => [
+                            'scaffold' => ['allowed-packages' => ['p/other'], 'layer' => ['p/other' => 'x']],
+                        ],
+                    ],
+                    JSON_THROW_ON_ERROR,
+                ),
+            )
+            ->installed(['p/frontend' => '1.0.0']);
+
+        $plan = new BufferedOutputWriter();
+        $taken = new BufferedOutputWriter();
+
+        $planCode = (new AddService())
+            ->run($project->context(), $plan, 'p/frontend', false, false, 'plain');
+        $addCode = (new AddService())
+            ->run($project->context(), new BufferedOutputWriter(), 'p/frontend', true, false, 'plain');
+
+        $added = self::scaffold($this->tempDir);
+
+        $again = new BufferedOutputWriter();
+        $sameCode = (new AddService())
+            ->run($project->context(), $again, 'p/frontend', true);
+        $takenCode = (new AddService())
+            ->run($project->context(), $taken, 'p/frontend', true, false, 'bootstrap');
+
+        Assert::same(
+            [
+                $planCode,
+                $addCode,
+                $sameCode,
+                $takenCode,
+            ],
+            [
+                0,
+                0,
+                0,
+                1,
+            ],
+            'A plan, the first add and a repeated add must pass; another layer of an added provider must fail.',
+        );
+        Assert::string($plan->stdoutBuffer)
+            ->contains(
+                '"p/frontend": "plain"',
+                'Plan must show the selection.',
+            );
+        Assert::same(
+            [
+                $added,
+                $again->stdoutBuffer,
+                $taken->stderrBuffer,
+            ],
+            [
+                [
+                    'allowed-packages' => [
+                        'p/other',
+                        'p/frontend',
+                    ],
+                    'layer' => [
+                        'p/other' => 'x',
+                        'p/frontend' => 'plain',
+                    ],
+                ],
+                ConsoleMessage::ADD_NOTHING_TO_ADD->getMessage('p/frontend') . PHP_EOL,
+                ConsoleMessage::ADD_LAYER_TAKEN->getMessage('p/frontend', 'plain', 'p/frontend', 'bootstrap') . PHP_EOL,
+            ],
+            'The layer must be recorded next to the others, kept by a repeated add, and not replaced by another.',
+        );
+        FileAssert::contentSame(
+            "{$this->tempDir}/plain.css",
+            "plain\n",
+            'File of the layer must be written.',
+        );
+
+        (new RemoveService())
+            ->run($project->context(), new BufferedOutputWriter(), 'p/frontend', true);
+
+        $removed = self::scaffold($this->tempDir);
+
+        (new RemoveService())
+            ->run($project->context(), new BufferedOutputWriter(), 'p/other', true);
+
+        Assert::same(
+            [
+                $removed,
+                self::scaffold($this->tempDir),
+            ],
+            [
+                [
+                    'allowed-packages' => ['p/other'],
+                    'layer' => ['p/other' => 'x'],
+                ],
+                ['allowed-packages' => []],
+            ],
+            'Removing a provider must take its selection away, and the last one must take the key with it.',
+        );
+    }
+
+    public function addReplacesASelectionLeftForAProviderThatIsNotAllowed(): void
+    {
+        $project = $this->project('bootstrap')
+            ->installed(['p/frontend' => '1.0.0'])
+            ->file(
+                'composer.json',
+                '{"extra":{"scaffold":{"allowed-packages":[],"layer":{"p/frontend":"bootstrap"}}}}',
+            );
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            [
+                (new AddService())->run($project->context(), $out, 'p/frontend', true, false, 'plain'),
+                $out->stderrBuffer,
+                self::scaffold($this->tempDir),
+            ],
+            [
+                0,
+                '', [
+                    'allowed-packages' => ['p/frontend'],
+                    'layer' => ['p/frontend' => 'plain'],
+                ],
+            ],
+            'A selection nothing uses must not block the first add of the provider with another layer.',
+        );
+        FileAssert::contentSame(
+            "{$this->tempDir}/plain.css",
+            "plain\n",
+            'File of the layer asked for must be written.',
+        );
+        FileAssert::fileDoesNotExist(
+            "{$this->tempDir}/site.css",
+            'File of the stale selection must not be written.',
+        );
+    }
+
+    public function addWritesTheLayerOverASelectionThatSelectsNothing(): void
+    {
+        $project = $this
+            ->project('bootstrap')
+            ->installed(['p/frontend' => '1.0.0']);
+
+        $results = [];
+        $nothings = [
+            '""',
+            '["bootstrap"]',
+        ];
+
+        foreach ($nothings as $nothing) {
+            $selections = [
+                "{\"p/frontend\":$nothing}",
+                $nothing,
+            ];
+
+            foreach ($selections as $selection) {
+                $project->file(
+                    'composer.json',
+                    '{"scripts":{"build":"npm run build"},"extra":{"scaffold":{"allowed-packages":["p/frontend"],'
+                    . '"layer":' . $selection . '}}}',
+                );
+
+                $code = (new AddService())
+                    ->run($project->context(), new BufferedOutputWriter(), 'p/frontend', true, false, 'plain');
+
+                $results[] = [
+                    $code,
+                    self::scaffold($this->tempDir)['layer'] ?? null,
+                ];
+            }
+        }
+
+        Assert::same(
+            $results,
+            [
+                [0, ['p/frontend' => 'plain']],
+                [0, ['p/frontend' => 'plain']],
+                [0, ['p/frontend' => 'plain']],
+                [0, ['p/frontend' => 'plain']],
+            ],
+            'An empty or list selection, of the provider or of the whole key, must give way to the layer asked for.',
+        );
+        FileAssert::contentSame(
+            "{$this->tempDir}/plain.css",
+            "plain\n",
+            'File of the layer must be written.',
+        );
+    }
+
     public function contributionsOfTheSelectedLayerReplaceTheSectionOfTheProvider(): void
     {
         $this->project('bootstrap');
 
         $loader = new ManifestLoader(new ManifestSchema(), new ManifestExpander());
+
         $root = "{$this->tempDir}/vendor/p/frontend";
 
         Assert::same(
@@ -280,5 +524,24 @@ final class LayerSyncTest
                 JSON_THROW_ON_ERROR,
             ),
         );
+    }
+
+    /**
+     * Returns `extra.scaffold` of the root `composer.json`.
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function scaffold(string $root): array
+    {
+        $document = json_decode(
+            (string) file_get_contents("{$root}/composer.json"),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+
+        return is_array($document) && is_array($document['extra'] ?? null)
+            && is_array($document['extra']['scaffold'] ?? null)
+            ? $document['extra']['scaffold']
+            : [];
     }
 }

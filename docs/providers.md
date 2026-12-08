@@ -104,8 +104,9 @@ variant. Declare them under `layers`; each layer is a manifest of its own:
 ```
 
 The project selects **at most one layer of a provider**, by name, in its `composer.json` (see
-[layer](configuration.md#layer)). The provider is still one package: it is listed once in `allowed-packages`, and the
-lock records it under its package name whatever the layer.
+[layer](configuration.md#layer)); `vendor/bin/scaffold add <package> --layer=<name> --yes` writes the selection; without
+`--yes` it only shows the plan. The provider is still one package: it is listed once in `allowed-packages`, and the lock
+records it under its package name whatever the layer.
 
 What the project gets is the body of the provider with the selected layer laid over it:
 

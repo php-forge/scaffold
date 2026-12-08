@@ -88,6 +88,17 @@ final class RemoveService
             );
         }
 
+        $layers = JsonMergeStrategy::at($scaffold, 'layer');
+
+        // The layer the project took of the provider goes with it, and so does a selection left empty.
+        if ($scaffold instanceof stdClass && $layers instanceof stdClass) {
+            unset($layers->{$package});
+
+            if ((array) $layers === []) {
+                unset($scaffold->layer);
+            }
+        }
+
         foreach (self::present($document, self::contributed($loader, $manifests[$package] ?? null), '') as $path) {
             $out->writeStdout(
                 Message::REMOVE_CONTRIBUTION_LEFT->getMessage($path, $package),

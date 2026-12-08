@@ -26,6 +26,12 @@ enum Message: string
         . '"vendor/bin/scaffold add %s" first.';
 
     /**
+     * Error when the project already takes another layer of the provider.
+     */
+    case ADD_LAYER_TAKEN = '[scaffold] "%s" is already added with the layer "%s"; run "vendor/bin/scaffold remove %s '
+        . '--yes" first to take the layer "%s".';
+
+    /**
      * Error when the package to add ships no scaffold manifest.
      */
     case ADD_NOT_A_PROVIDER = '[scaffold] "%s" declares no scaffold manifest, so there is nothing to add.';

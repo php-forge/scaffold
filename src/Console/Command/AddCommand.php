@@ -32,6 +32,13 @@ final class AddCommand extends AbstractScaffoldCommand
                 'Composer package name of an installed provider.',
             )
             ->addOption(
+                'layer',
+                null,
+                InputOption::VALUE_REQUIRED,
+                'Layer of the provider to take, for a provider that ships layers.',
+                '',
+            )
+            ->addOption(
                 'yes',
                 null,
                 InputOption::VALUE_NONE,
@@ -42,7 +49,7 @@ final class AddCommand extends AbstractScaffoldCommand
     /**
      * Adds the given provider, or shows the plan without `--yes`.
      *
-     * @param InputInterface $input Input with the `package` argument and the `--yes` option.
+     * @param InputInterface $input Input with the `package` argument and the `--layer` and `--yes` options.
      * @param SymfonyOutputWriter $out Output sink that receives the plan, the sync report and the error messages.
      * @param string $projectRoot Absolute path of the project root.
      *
@@ -53,12 +60,16 @@ final class AddCommand extends AbstractScaffoldCommand
         /** @var string $package */
         $package = $input->getArgument('package');
 
+        /** @var string $layer */
+        $layer = $input->getOption('layer');
+
         return (new AddService())->run(
             ProjectContext::create($projectRoot),
             $out,
             $package,
             (bool) $input->getOption('yes'),
             $out->isDecorated(),
+            $layer,
         );
     }
 }
