@@ -122,7 +122,7 @@ the project takes of it:
     "require-dev": {
         "php-forge/baseline": "^0.2",
         "php-forge/coding-standard": "^0.3",
-        "php-forge/scaffold": "^0.4"
+        "php-forge/scaffold": "^0.5"
     },
     "config": {
         "allow-plugins": {
