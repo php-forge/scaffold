@@ -11,8 +11,13 @@ use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
 use function array_column;
+use function array_diff_key;
+use function array_filter;
+use function array_flip;
 use function array_is_list;
 use function array_key_exists;
+use function array_keys;
+use function array_merge;
 use function implode;
 use function in_array;
 use function is_array;
@@ -52,7 +57,26 @@ final class ManifestSchema
         'allowed-packages',
         'auto',
         'ignore',
+        'layer',
         'manifest',
+    ];
+
+    /**
+     * Keys of a layer that describe it to whoever offers the choice, and take no part in what it ships.
+     */
+    private const array LAYER_KEYS = [
+        'requires-tools',
+        'summary',
+    ];
+
+    /**
+     * Keys whose values a layer adds to the ones of its provider, in that order.
+     */
+    private const array LIST_KEYS = [
+        'copy',
+        'exclude',
+        'extends',
+        'remove',
     ];
     /**
      * Keys of a manifest body.
@@ -66,6 +90,89 @@ final class ManifestSchema
         'modes',
         'remove',
     ];
+
+    /**
+     * Returns the manifest a project gets from a provider: the body of the provider with its selected layer laid
+     * over it, and without the `layers` key.
+     *
+     * A project selects at most one layer of a provider. The lists of the layer (`copy`, `exclude`, `extends`,
+     * `remove`) follow the ones of the provider; an entry of its maps (`modes`, `merge`, a `composer` section)
+     * replaces the entry of the provider with the same name. Every layer is checked, selected or not, so a provider
+     * cannot ship a layer that fails only for the projects that choose it.
+     *
+     * @param array<mixed> $raw Raw manifest array.
+     * @param string|null $layer Layer the project selects, or `null` for none.
+     * @param bool $inline Whether the consumer-side keys may share the block, as in {@see self::validate()}.
+     *
+     * @throws RuntimeException when `layers` or a layer is malformed, a layer does not validate, the selected layer
+     * does not exist, or no layer is selected and the provider ships files only through its layers.
+     *
+     * @return array<mixed> Raw manifest to pass to {@see self::validate()}.
+     */
+    public function resolve(array $raw, string|null $layer, bool $inline = false): array
+    {
+        $layers = $raw['layers'] ?? [];
+
+        unset($raw['layers']);
+
+        if (!is_array($layers) || ($layers !== [] && array_is_list($layers))) {
+            throw new RuntimeException(
+                Message::MANIFEST_LAYERS_NOT_OBJECT->getMessage(),
+            );
+        }
+
+        $resolved = [];
+
+        foreach ($layers as $name => $body) {
+            if (!is_array($body) || ($body !== [] && array_is_list($body))) {
+                throw new RuntimeException(
+                    Message::MANIFEST_LAYER_INVALID->getMessage($name),
+                );
+            }
+
+            if (array_key_exists('summary', $body) && !is_string($body['summary'])) {
+                throw new RuntimeException(
+                    Message::MANIFEST_LAYER_SUMMARY_INVALID->getMessage($name),
+                );
+            }
+
+            $tools = $body['requires-tools'] ?? [];
+
+            if (
+                !is_array($tools)
+                || !array_is_list($tools)
+                || array_filter($tools, static fn(mixed $tool): bool => !is_string($tool) || $tool === '') !== []
+            ) {
+                throw new RuntimeException(
+                    Message::MANIFEST_LAYER_TOOLS_INVALID->getMessage($name),
+                );
+            }
+
+            $resolved[$name] = self::overlay($raw, array_diff_key($body, array_flip(self::LAYER_KEYS)));
+
+            $this->validate($resolved[$name], $inline);
+        }
+
+        if ($layer === null) {
+            if ($resolved !== [] && !array_key_exists('copy', $raw)) {
+                throw new RuntimeException(
+                    Message::MANIFEST_LAYER_REQUIRED->getMessage(implode(', ', array_keys($resolved))),
+                );
+            }
+
+            return $raw;
+        }
+
+        if ($resolved === []) {
+            throw new RuntimeException(
+                Message::MANIFEST_LAYER_NONE->getMessage($layer),
+            );
+        }
+
+        return $resolved[$layer] ?? throw new RuntimeException(
+            Message::MANIFEST_LAYER_UNKNOWN->getMessage($layer, implode(', ', array_keys($resolved))),
+        );
+    }
 
     /**
      * Validates a raw decoded manifest array and returns the typed structure.
@@ -134,6 +241,32 @@ final class ManifestSchema
                 Message::MANIFEST_ENTRY_TRAVERSAL->getMessage($key, $path),
             );
         }
+    }
+
+    /**
+     * Lays the body of a layer over the body of its provider.
+     *
+     * A value that is not of the kind its key holds is kept as it is, for {@see self::validate()} to reject.
+     *
+     * @param array<mixed> $base Raw body of the provider, without `layers`.
+     * @param array<mixed> $layer Raw body of the layer, without the keys that only describe it.
+     *
+     * @return array<mixed> Raw body of the provider with the layer laid over it.
+     */
+    private static function overlay(array $base, array $layer): array
+    {
+        foreach ($layer as $key => $value) {
+            $own = $base[$key] ?? null;
+
+            $base[$key] = match (true) {
+                !is_array($own) || !is_array($value) => $value,
+                in_array($key, self::LIST_KEYS, true) => [...$own, ...$value],
+                // `modes`, `merge` and `composer` are maps: an entry of the layer replaces the one with its name.
+                default => array_merge($own, $value),
+            };
+        }
+
+        return $base;
     }
 
     /**

@@ -15,6 +15,7 @@ and `php-forge/coding-standard` are plain `library` packages.
 | `extends`  | No       | List of provider package names this provider layers on. See [Layering on another provider](#layering-on-another-provider).                                                                  |
 | `remove`   | No       | List of destination paths or glob patterns to take away from the providers applied before this one. See [Layering on another provider](#layering-on-another-provider).                      |
 | `composer` | No       | Object of root `composer.json` sections this provider contributes to when the project adds it. See [Contributing to composer.json](#contributing-to-composerjson).                          |
+| `layers`   | No       | Object of layer name to a manifest of its own: variants of the provider a project chooses one of. See [Layers](#layers-several-variants-in-one-provider).                                   |
 
 Rules:
 
@@ -78,6 +79,54 @@ A layer can also drop files of its base with `remove`:
   run lists them, and `vendor/bin/scaffold prune --force` deletes the ones you did not edit.
 - They are orphans even while the manifest of the provider that wrote them cannot be loaded, as long as the provider
   that removes them is listed after it in `allowed-packages`.
+
+## Layers: several variants in one provider
+
+A provider can ship variants a project chooses between, such as one frontend among several, without a package per
+variant. Declare them under `layers`; each layer is a manifest of its own:
+
+```json
+{
+    "copy": ["shared"],
+    "layers": {
+        "bootstrap": {
+            "summary": "Bootstrap 6 views, styles and scripts.",
+            "requires-tools": ["npm"],
+            "copy": ["layers/bootstrap"],
+            "modes": { ".gitignore": "append" }
+        },
+        "plain": {
+            "summary": "Unstyled views.",
+            "copy": ["layers/plain"]
+        }
+    }
+}
+```
+
+The project selects **at most one layer of a provider**, by name, in its `composer.json` (see
+[layer](configuration.md#layer)). The provider is still one package: it is listed once in `allowed-packages`, and the
+lock records it under its package name whatever the layer.
+
+What the project gets is the body of the provider with the selected layer laid over it:
+
+- `copy`, `exclude`, `extends` and `remove` of the layer follow the ones of the provider.
+- An entry of `modes` or `merge`, or a section of `composer`, replaces the entry of the provider with the same name.
+- `summary` (a string) and `requires-tools` (a list of executable names) describe the layer to a tool that offers the
+  choice; scaffold checks their shape and does nothing else with them.
+
+Rules that are checked before anything is written:
+
+- Every layer is validated, selected or not, so a provider cannot ship a layer that fails only for the projects that
+  choose it.
+- A layer the provider does not declare stops the run:
+  `The provider has no layer "tailwind". Available layers: bootstrap, plain.`
+- A provider with no `copy` of its own ships files only through its layers; a project that lists it without selecting
+  one stops with `The provider ships its files through layers; select one of: bootstrap, plain.`
+- A project that selects a layer of a provider without `layers` stops too.
+- A layer cannot declare `layers`.
+
+Changing the selection changes what the provider ships: the files only the old layer shipped become orphans (see
+`prune`), and the files of the new layer are written on the next run.
 
 ## Contributing to composer.json
 

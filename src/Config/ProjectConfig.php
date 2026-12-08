@@ -31,6 +31,8 @@ final readonly class ProjectConfig
      * @param string|null $vendorDir Non-empty `config.vendor-dir` as written in `composer.json`, or `null` when unset.
      * @param list<string> $ignore Destination paths or glob patterns the project takes from no provider, with forward
      * slashes.
+     * @param array<string, string> $layers Layer the project selects of each provider that ships layers, keyed by
+     * package name.
      */
     public function __construct(
         public array $allowedPackages = [],
@@ -39,6 +41,7 @@ final readonly class ProjectConfig
         public bool $declared = false,
         public string|null $vendorDir = null,
         public array $ignore = [],
+        public array $layers = [],
     ) {}
 
     /**
@@ -89,6 +92,7 @@ final readonly class ProjectConfig
             $config->declared,
             is_string($vendorDir) && $vendorDir !== '' ? $vendorDir : null,
             $config->ignore,
+            $config->layers,
         );
     }
 
@@ -135,7 +139,19 @@ final readonly class ProjectConfig
             }
         }
 
-        return new self($allowed, ($scaffold['auto'] ?? null) !== false, $ignored, true, null, $ignore);
+        $rawLayers = $scaffold['layer'] ?? null;
+        $layers = [];
+
+        if (is_array($rawLayers)) {
+            foreach ($rawLayers as $package => $layer) {
+                // a project selects one layer of a provider, by name; anything else selects none.
+                if (is_string($package) && is_string($layer) && $layer !== '') {
+                    $layers[$package] = $layer;
+                }
+            }
+        }
+
+        return new self($allowed, ($scaffold['auto'] ?? null) !== false, $ignored, true, null, $ignore, $layers);
     }
 
     /**
@@ -148,5 +164,17 @@ final readonly class ProjectConfig
     public function isAllowed(string $packageName): bool
     {
         return in_array($packageName, $this->allowedPackages, true);
+    }
+
+    /**
+     * Returns the layer the project selects of a provider.
+     *
+     * @param string $packageName Package name of the provider.
+     *
+     * @return string|null Name of the layer, or `null` when the project selects none of that provider.
+     */
+    public function layer(string $packageName): string|null
+    {
+        return $this->layers[$packageName] ?? null;
     }
 }

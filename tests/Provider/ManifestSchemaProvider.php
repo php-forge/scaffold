@@ -20,7 +20,7 @@ final class ManifestSchemaProvider
     public static function invalidManifests(): iterable
     {
         $external = 'composer, copy, exclude, extends, merge, modes, remove';
-        $inline = 'allowed-packages, auto, composer, copy, exclude, extends, ignore, manifest, merge, modes, remove';
+        $inline = 'allowed-packages, auto, composer, copy, exclude, extends, ignore, layer, manifest, merge, modes, remove';
 
         yield 'composer contributes extra.scaffold' => [
             ['copy' => ['src'], 'composer' => ['extra' => ['scaffold' => ['allowed-packages' => ['p/x']]]]],
