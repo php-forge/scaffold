@@ -6,6 +6,7 @@ namespace PHPForge\Scaffold\Tests\Provider;
 
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Tests\Merge\JsonMergeStrategyTest;
+use PHPForge\Scaffold\Tests\Support\Fixture;
 
 use function implode;
 use function str_repeat;
@@ -47,33 +48,8 @@ final class JsonMergeStrategyProvider
         ];
         yield 'missing keys and list items are added with two-space indentation' => [
             $provider,
-            <<<JSON
-            {
-              "name": "mine",
-              "scripts": {
-                "dev": "mine"
-              },
-              "files": [
-                "src"
-              ]
-            }
-
-            JSON,
-            <<<JSON
-            {
-              "name": "mine",
-              "scripts": {
-                "dev": "mine",
-                "build": "vite build"
-              },
-              "files": [
-                "src",
-                "dist"
-              ],
-              "private": true
-            }
-
-            JSON,
+            Fixture::json('merge-strategy/two-space-consumer.json'),
+            Fixture::json('merge-strategy/two-space-merged.json'),
         ];
         yield 'tab indentation, CRLF and a missing final line ending are kept' => [
             '{"a": {"b": 1}, "c": 2}',
@@ -116,29 +92,8 @@ final class JsonMergeStrategyProvider
         ];
         yield 'slashes, Unicode, floats, empty containers and numeric keys are kept as written' => [
             '{"z": 1}',
-            <<<JSON
-            {
-              "url": "https://a/b",
-              "n": "ñ",
-              "f": 1.0,
-              "o": {},
-              "l": [],
-              "7": 7
-            }
-
-            JSON,
-            <<<JSON
-            {
-              "url": "https://a/b",
-              "n": "ñ",
-              "f": 1.0,
-              "o": {},
-              "l": [],
-              "7": 7,
-              "z": 1
-            }
-
-            JSON,
+            Fixture::json('merge-strategy/as-written-consumer.json'),
+            Fixture::json('merge-strategy/as-written-merged.json'),
         ];
         yield 'empty objects on both sides stay objects' => [
             '{"a": {}}',

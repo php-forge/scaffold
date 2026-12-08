@@ -8,7 +8,13 @@ use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Services\{AddService, RootManifest, SyncService};
 use PHPForge\Scaffold\Tests\Provider\AddServiceProvider;
-use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, ExpectedSummary, InspectionProject, TempDirectoryTrait};
+use PHPForge\Scaffold\Tests\Support\{
+    BufferedOutputWriter,
+    ExpectedSummary,
+    Fixture,
+    InspectionProject,
+    TempDirectoryTrait,
+};
 use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Data\DataProvider;
@@ -47,63 +53,15 @@ final class AddServiceTest
         . "+      \"app\\\\\": \"src/\"\n+    }\n   }\n }";
 
     /**
-     * Root `composer.json` that allows `p/base`, already lists one plugin and declares its own `build` script.
+     * Fixture with the root `composer.json` that allows `p/base`, already lists one plugin and declares its own
+     * `build` script.
      */
-    private const string ROOT = <<<JSON
-    {
-      "name": "acme/app",
-      "config": {
-        "allow-plugins": {
-          "y/known": true
-        }
-      },
-      "scripts": {
-        "build": "mine"
-      },
-      "extra": {
-        "scaffold": {
-          "allowed-packages": [
-            "p/base"
-          ]
-        }
-      }
-    }
-
-    JSON;
+    private const string ROOT = 'add-service/root.json';
 
     /**
-     * Root `composer.json` after `p/layer` is added to {@see self::ROOT}.
+     * Fixture with the root `composer.json` after `p/layer` is added to {@see self::ROOT}.
      */
-    private const string ROOT_WITH_LAYER = <<<'JSON'
-    {
-      "name": "acme/app",
-      "config": {
-        "allow-plugins": {
-          "y/known": true,
-          "x/plugin": true,
-          "z/off": false
-        }
-      },
-      "scripts": {
-        "build": "mine",
-        "test": "phpunit"
-      },
-      "extra": {
-        "scaffold": {
-          "allowed-packages": [
-            "p/base",
-            "p/layer"
-          ]
-        }
-      },
-      "autoload": {
-        "psr-4": {
-          "app\\": "src/"
-        }
-      }
-    }
-
-    JSON;
+    private const string ROOT_WITH_LAYER = 'add-service/root-with-layer.json';
 
     /**
      * Ensures a project without `extra.scaffold` gets it, that a contributed list is merged into the list the project
@@ -230,7 +188,7 @@ final class AddServiceTest
 
         $fresh = $this
             ->project("{$this->tempDir}/fresh")
-            ->file('composer.json', self::ROOT_WITH_LAYER);
+            ->file('composer.json', Fixture::json(self::ROOT_WITH_LAYER));
 
         (new SyncService())->run($fresh->context(), new BufferedOutputWriter());
 
@@ -244,7 +202,7 @@ final class AddServiceTest
             ],
             [
                 0,
-                self::ROOT_WITH_LAYER,
+                Fixture::json(self::ROOT_WITH_LAYER),
                 ConsoleMessage::ADD_PLUGIN->getMessage('p/layer', 'x/plugin') . PHP_EOL
                 . ConsoleMessage::ADD_VALUE_KEPT->getMessage('scripts.build', 'p/layer') . PHP_EOL
                 . self::DIFF . PHP_EOL
@@ -394,7 +352,7 @@ final class AddServiceTest
                 1,
                 $expected . PHP_EOL,
                 '',
-                self::ROOT,
+                Fixture::json(self::ROOT),
             ],
             'The reason must be the only output and the manifest must stay as it is.',
         );
@@ -522,7 +480,7 @@ final class AddServiceTest
                 . self::DIFF . PHP_EOL
                 . ConsoleMessage::ROOT_CONFIRMATION_REQUIRED->getMessage() . PHP_EOL,
                 '',
-                self::ROOT,
+                Fixture::json(self::ROOT),
                 false,
             ],
             'The plan must be complete and nothing may be written.',
@@ -534,7 +492,7 @@ final class AddServiceTest
      */
     public function providerAlreadyAddedChangesNothing(): void
     {
-        $project = $this->project()->file('composer.json', self::ROOT_WITH_LAYER);
+        $project = $this->project()->file('composer.json', Fixture::json(self::ROOT_WITH_LAYER));
 
         $out = new BufferedOutputWriter();
 
@@ -548,7 +506,7 @@ final class AddServiceTest
             [
                 0,
                 ConsoleMessage::ADD_NOTHING_TO_ADD->getMessage('p/layer') . PHP_EOL,
-                self::ROOT_WITH_LAYER,
+                Fixture::json(self::ROOT_WITH_LAYER),
                 false,
             ],
             'Nothing may be written or synced.',
@@ -670,7 +628,7 @@ final class AddServiceTest
     private function project(string|null $root = null): InspectionProject
     {
         return (new InspectionProject($root ?? $this->tempDir))
-            ->file('composer.json', self::ROOT)
+            ->file('composer.json', Fixture::json(self::ROOT))
             ->installed(['p/base' => '1.0.0', 'p/layer' => '1.0.0'])
             ->provider('p/base', ['a.txt' => "base\n", 'b.txt' => "b\n"])
             ->provider(

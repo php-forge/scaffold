@@ -7,7 +7,13 @@ namespace PHPForge\Scaffold\Tests\Services;
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Services\{RemoveService, RootManifest, SyncService};
-use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, ExpectedSummary, InspectionProject, TempDirectoryTrait};
+use PHPForge\Scaffold\Tests\Support\{
+    BufferedOutputWriter,
+    ExpectedSummary,
+    Fixture,
+    InspectionProject,
+    TempDirectoryTrait,
+};
 use RuntimeException;
 use Testo\Assert;
 use Testo\Codecov\Covers;
@@ -38,35 +44,10 @@ final class RemoveServiceTest
         . "-        \"p/layer\"\n+        \"p/base\"\n       ],\n       \"ignore\": [\n         \"x.txt\"";
 
     /**
-     * Root `composer.json` that allows `p/base` and `p/layer`, listed twice, and holds values `p/layer` contributes.
+     * Fixture with the root `composer.json` that allows `p/base` and `p/layer`, listed twice, and holds values
+     * `p/layer` contributes.
      */
-    private const string ROOT = <<<JSON
-    {
-      "scripts": {
-        "build": "mine",
-        "test": "phpunit",
-        "lint": [
-          "own",
-          "ecs"
-        ],
-        "fix": [
-          "own"
-        ]
-      },
-      "extra": {
-        "scaffold": {
-          "allowed-packages": [
-            "p/layer",
-            "p/base",
-            "p/layer"
-          ],
-          "ignore": [
-            "x.txt"
-          ]
-        }
-      }
-    }
-    JSON;
+    private const string ROOT = 'remove-service/root.json';
 
     /**
      * Ensures a confirmed removal takes every occurrence of the provider out of the list, keeps the rest of the
@@ -93,31 +74,7 @@ final class RemoveServiceTest
                 . self::DIFF . PHP_EOL
                 . ConsoleMessage::ROOT_UPDATED->getMessage('composer.json') . PHP_EOL
                 . ExpectedSummary::withCommand('sync', 1, 0, '1 orphan') . PHP_EOL,
-                <<<JSON
-                {
-                  "scripts": {
-                    "build": "mine",
-                    "test": "phpunit",
-                    "lint": [
-                      "own",
-                      "ecs"
-                    ],
-                    "fix": [
-                      "own"
-                    ]
-                  },
-                  "extra": {
-                    "scaffold": {
-                      "allowed-packages": [
-                        "p/base"
-                      ],
-                      "ignore": [
-                        "x.txt"
-                      ]
-                    }
-                  }
-                }
-                JSON,
+                Fixture::json('remove-service/root-without-layer.json'),
                 "base\n",
                 "only\n",
             ],
@@ -360,7 +317,7 @@ final class RemoveServiceTest
                 . self::DIFF . PHP_EOL
                 . ConsoleMessage::ROOT_CONFIRMATION_REQUIRED->getMessage() . PHP_EOL,
                 '',
-                self::ROOT,
+                Fixture::json(self::ROOT),
                 "layer\n",
             ],
             'The plan must be complete and nothing may be written.',
@@ -463,7 +420,7 @@ final class RemoveServiceTest
                         : ConsoleMessage::REMOVE_NOT_ALLOWED->getMessage('p/other')
                 ) . PHP_EOL,
                 '',
-                self::ROOT,
+                Fixture::json(self::ROOT),
             ],
             'The reason must be the only output and the manifest must stay as it is.',
         );
@@ -506,7 +463,7 @@ final class RemoveServiceTest
     private function project(): InspectionProject
     {
         $project = (new InspectionProject($this->tempDir))
-            ->file('composer.json', self::ROOT)
+            ->file('composer.json', Fixture::json(self::ROOT))
             ->installed(['p/base' => '1.0.0', 'p/layer' => '1.0.0'])
             ->provider('p/base', ['a.txt' => "base\n"])
             ->provider(
