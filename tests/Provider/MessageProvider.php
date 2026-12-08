@@ -195,6 +195,11 @@ final class MessageProvider
                 [],
                 'Manifest "composer" must be an object of composer.json sections when present.',
             ],
+            'MANIFEST_COMPOSER_REQUIREMENT_INVALID' => [
+                Message::MANIFEST_COMPOSER_REQUIREMENT_INVALID,
+                ['require', 'a/b'],
+                'Manifest "composer" section "require" must give "a/b" a version constraint as a non-empty string.',
+            ],
             'MANIFEST_COMPOSER_SCAFFOLD_FORBIDDEN' => [
                 Message::MANIFEST_COMPOSER_SCAFFOLD_FORBIDDEN,
                 [],

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat: a provider can ship `layers`; a project selects one per provider with `extra.scaffold.layer`.
 - fix: a layer keeps map entries named with digits, and selecting a layer of a package without a manifest is an error.
 - feat: `add --layer` records the layer a project takes of a provider, and `remove` takes the selection away.
+- feat: a provider or a layer can contribute `require` and `require-dev`; `add` writes them and asks for `composer update`.
 
 ## 0.4.2 December 07, 2026
 

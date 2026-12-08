@@ -131,14 +131,16 @@ Changing the selection changes what the provider ships: the files only the old l
 
 ## Contributing to composer.json
 
-A provider can declare what a project needs in its root `composer.json` to use it: a plugin to allow, a script, an
-autoload rule.
+A provider can declare what a project needs in its root `composer.json` to use it: a package to require, a plugin to
+allow, a script, an autoload rule.
 
 ```json
 {
     "copy": ["src", "public"],
     "extends": ["acme/base"],
     "composer": {
+        "require": { "acme/runtime": "^1.0" },
+        "require-dev": { "acme/debug": "^2.0" },
         "config": { "allow-plugins": { "acme/installer": true } },
         "scripts": { "assets": "vite build" },
         "autoload": { "psr-4": { "app\\": "src/" } }
@@ -149,8 +151,14 @@ autoload rule.
 - Only [`vendor/bin/scaffold add`](console.md#add) applies it, after showing the change and with `--yes`. A Composer run
   never writes the root `composer.json`, so listing the provider by hand in `allowed-packages` scaffolds its files and
   leaves the contributions out.
-- The sections a provider may contribute to are `autoload`, `autoload-dev`, `config`, `extra` and `scripts`; any other
-  section is rejected, and so is `extra.scaffold`: only the project decides which providers are allowed.
+- The sections a provider may contribute to are `autoload`, `autoload-dev`, `config`, `extra`, `require`, `require-dev`
+  and `scripts`; any other section is rejected, and so is `extra.scaffold`: only the project decides which providers are
+  allowed.
+- In `require` and `require-dev` every package needs a version constraint, a non-empty string:
+  `Manifest "composer" section "require" must give "acme/runtime" a version constraint as a non-empty string.`
+- `add` writes the requirements and does not install them: it never runs Composer, so it ends by naming the new packages
+  and asking for `composer update`. A package the project already requires keeps its constraint and its section; `add`
+  says so when the provider asks for another constraint or for the other section.
 - A contribution never replaces a value of the project. Keys the project lacks are added, lists take the items they
   lack, and for anything else the project value stays and `add` says so.
 - [`vendor/bin/scaffold remove`](console.md#remove) does not take the contributions back; it names the ones the project

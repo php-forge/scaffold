@@ -48,6 +48,8 @@ final class ManifestSchema
         'autoload-dev',
         'config',
         'extra',
+        'require',
+        'require-dev',
         'scripts',
     ];
     /**
@@ -277,7 +279,7 @@ final class ManifestSchema
      * @param array<mixed> $raw Raw manifest array.
      *
      * @throws RuntimeException when `composer` is not an object, names a section a provider cannot contribute, holds a
-     * section that is not an object, or contributes `extra.scaffold`.
+     * section that is not an object, contributes `extra.scaffold`, or requires a package without a version constraint.
      *
      * @return array<string, array<array-key, mixed>> Contributions keyed by section, without the empty sections.
      */
@@ -318,6 +320,16 @@ final class ManifestSchema
                 throw new RuntimeException(
                     Message::MANIFEST_COMPOSER_SCAFFOLD_FORBIDDEN->getMessage(),
                 );
+            }
+
+            if ($section === 'require' || $section === 'require-dev') {
+                foreach ($values as $name => $constraint) {
+                    if (!is_string($constraint) || $constraint === '') {
+                        throw new RuntimeException(
+                            Message::MANIFEST_COMPOSER_REQUIREMENT_INVALID->getMessage($section, (string) $name),
+                        );
+                    }
+                }
             }
 
             if ($values !== []) {

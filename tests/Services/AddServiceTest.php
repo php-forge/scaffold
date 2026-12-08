@@ -7,20 +7,26 @@ namespace PHPForge\Scaffold\Tests\Services;
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Services\{AddService, RootManifest, SyncService};
+use PHPForge\Scaffold\Tests\Provider\AddServiceProvider;
 use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, ExpectedSummary, InspectionProject, TempDirectoryTrait};
 use Testo\Assert;
 use Testo\Codecov\Covers;
+use Testo\Data\DataProvider;
 use Testo\Data\DataSet;
 use Testo\Test;
 
 use function file_get_contents;
+use function is_array;
 use function is_file;
+use function json_decode;
 use function mkdir;
 use function str_contains;
 use function strstr;
 
 /**
  * Unit tests for {@see AddService} adding an installed provider to the root `composer.json` and syncing the project.
+ *
+ * {@see AddServiceProvider} for test case data providers.
  */
 #[Test]
 #[Covers(AddService::class)]
@@ -361,6 +367,35 @@ final class AddServiceTest
     }
 
     /**
+     * Ensures a plan names no package to install, because nothing was written.
+     */
+    public function planOfAProviderWithRequirementsAsksForNoComposerRun(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->file('composer.json', '{"extra": {}}')
+            ->installed(['p/req' => '1.0.0'])
+            ->provider('p/req', ['r.txt' => "r\n"], composer: ['require' => ['x/n' => '^1.0']]);
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            [
+                (new AddService())->run($project->context(), $out, 'p/req'),
+                str_contains($out->stdoutBuffer, '+        "x/n": "^1.0"'),
+                str_contains($out->stdoutBuffer, 'composer update'),
+                file_get_contents("{$this->tempDir}/composer.json"),
+            ],
+            [
+                0,
+                true,
+                false,
+                '{"extra": {}}',
+            ],
+            'The plan must show the requirement and leave the manifest and the Composer hint out.',
+        );
+    }
+
+    /**
      * Ensures the plan names the plugin the provider asks for and the value the project keeps, shows the diff of
      * `composer.json`, and writes nothing without confirmation.
      */
@@ -415,6 +450,115 @@ final class AddServiceTest
                 false,
             ],
             'Nothing may be written or synced.',
+        );
+    }
+
+    /**
+     * Ensures a confirmed add writes the packages the provider requires, keeps the constraint and the section the
+     * project chose for a package it already requires, and names the new packages once the project is synced.
+     *
+     * @param array<string, array<string, string>> $composer Manifest `composer` contributions.
+     * @param array<string, string>|null $require Expected `require` section.
+     * @param array<string, string>|null $requireDev Expected `require-dev` section.
+     */
+    #[DataProvider(AddServiceProvider::class . '::requirements')]
+    public function requirementsAreWrittenOnceAndNamedForComposer(
+        string $root,
+        array $composer,
+        string $notices,
+        array|null $require,
+        array|null $requireDev,
+        string|false $added,
+    ): void {
+        $project = (new InspectionProject($this->tempDir))
+            ->file('composer.json', $root)
+            ->installed(['p/req' => '1.0.0'])
+            ->provider('p/req', ['r.txt' => "r\n"], composer: $composer);
+
+        $out = new BufferedOutputWriter();
+
+        $exitCode = (new AddService())->run($project->context(), $out, 'p/req', true);
+
+        $manifest = json_decode(
+            (string) file_get_contents("{$this->tempDir}/composer.json"),
+            true,
+        );
+
+        Assert::same(
+            [
+                $exitCode,
+                strstr($out->stdoutBuffer, '--- a/composer.json', true),
+                is_array($manifest) ? [$manifest['require'] ?? null, $manifest['require-dev'] ?? null] : null,
+                strstr($out->stdoutBuffer, '[scaffold] composer.json requires'),
+                file_get_contents("{$this->tempDir}/r.txt"),
+            ],
+            [
+                0,
+                $notices,
+                [$require, $requireDev],
+                $added,
+                "r\n",
+            ],
+            'Each package must be required once, in the section of the project, and the new ones named last.',
+        );
+    }
+
+    /**
+     * Ensures the layer a project takes decides the requirements: its `require` section replaces the one of the
+     * provider, and a section only the provider declares is still contributed.
+     */
+    public function requirementsOfTheSelectedLayerReplaceTheOnesOfTheProvider(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->file('composer.json', '{"extra": {}}')
+            ->installed(['p/runtime' => '1.0.0'])
+            ->provider('p/runtime', ['r.txt' => "r\n"])
+            ->file(
+                'vendor/p/runtime/composer.json',
+                <<<JSON
+                {
+                    "name": "p/runtime",
+                    "extra": {
+                        "scaffold": {
+                            "copy": [{"from": "stubs/r.txt", "to": "r.txt"}],
+                            "composer": {
+                                "require": {"x/server": "^1.0"},
+                                "require-dev": {"x/debug": "^2.0"}
+                            },
+                            "layers": {
+                                "worker": {"composer": {"require": {"x/worker": "^3.0"}}}
+                            }
+                        }
+                    }
+                }
+                JSON,
+            );
+
+        $out = new BufferedOutputWriter();
+
+        $exitCode = (new AddService())
+            ->run($project->context(), $out, 'p/runtime', true, false, 'worker');
+
+        $manifest = json_decode(
+            (string) file_get_contents("{$this->tempDir}/composer.json"),
+            true,
+        );
+
+        Assert::same(
+            [
+                $exitCode,
+                is_array($manifest) ? [$manifest['require'] ?? null, $manifest['require-dev'] ?? null] : null,
+                strstr($out->stdoutBuffer, '[scaffold] composer.json requires'),
+            ],
+            [
+                0,
+                [
+                    ['x/worker' => '^3.0'],
+                    ['x/debug' => '^2.0'],
+                ],
+                ConsoleMessage::ADD_REQUIREMENTS_ADDED->getMessage('x/worker, x/debug') . PHP_EOL,
+            ],
+            'The layer section must replace the provider section, and the packages must be named after the sync.',
         );
     }
 

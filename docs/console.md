@@ -410,6 +410,13 @@ leaves behind. Without `--layer`, `add` keeps the layer the project already sele
 - What the provider declares under the manifest key [`composer`](providers.md#contributing-to-composerjson) is merged
   like the [`json`](modes.md#json) strategy: keys the project lacks are added, lists take the items they lack, and a
   value the project already has stays. The file keeps its indentation.
+- Packages the provider contributes to `require` or `require-dev` are written, not installed. A package the project
+  already requires stays where it is, with its constraint, also when the provider asks for it in the other section.
+  After the sync `add` names the packages that are new, and the next step is yours:
+
+  ```text
+  [scaffold] composer.json requires new packages (acme/runtime, acme/debug); run "composer update" to install them.
+  ```
 
 Without `--yes` the command prints the plan and writes nothing:
 

@@ -94,6 +94,20 @@ final class ConsoleMessageProvider
                 ],
                 '[scaffold] "p/a" asks Composer to allow the plugin "x/plugin" (config.allow-plugins).',
             ],
+            'ADD_REQUIREMENT_ELSEWHERE' => [
+                [
+                    'x/tool',
+                    'require-dev',
+                    'p/a',
+                    'require',
+                ],
+                '[scaffold] composer.json already holds "x/tool" in "require-dev"; "p/a" asks for it in "require" and '
+                . 'it is not moved.',
+            ],
+            'ADD_REQUIREMENTS_ADDED' => [
+                ['x/new, x/dev'],
+                '[scaffold] composer.json requires new packages (x/new, x/dev); run "composer update" to install them.',
+            ],
             'ADD_VALUE_KEPT' => [
                 [
                     'scripts.build',
