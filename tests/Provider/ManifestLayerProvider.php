@@ -87,10 +87,10 @@ final class ManifestLayerProvider
             'Manifest is missing required key "copy" or it is not an array.',
         ];
         yield 'layer of an inline block with a consumer key of its own' => [
-            ['allowed-packages' => ['p/a'], 'layers' => ['bootstrap' => [...$layer, 'auto' => false, 'mdoes' => []]]],
+            ['allowed-packages' => ['p/a'], 'layers' => ['bootstrap' => [...$layer, 'auto' => false, 'not-a-key' => []]]],
             'bootstrap',
             true,
-            'Manifest contains unknown key "mdoes". Allowed keys: allowed-packages, auto, composer, copy, exclude, '
+            'Manifest contains unknown key "not-a-key". Allowed keys: allowed-packages, auto, composer, copy, exclude, '
             . 'extends, ignore, layer, manifest, merge, modes, remove.',
         ];
         yield 'selected layer that does not exist' => [
