@@ -155,7 +155,9 @@ final class LayerSyncTest
             'A project in sync with its layer must report nothing, and the provider must be removable.',
         );
         Assert::string(
-            $remove->stdoutBuffer)->contains('npm run build',
+            $remove->stdoutBuffer
+        )->contains(
+            'npm run build',
             'Contribution of the layer must be named.',
         );
     }
