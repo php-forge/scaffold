@@ -14,30 +14,31 @@ revision; if a guide is excluded from the archive, consult the matching reposito
 documentation. Installing this skill does not install dependencies or authorize mutations.
 
 The supported interface is the Composer plugin, the `vendor/bin/scaffold` commands, the root `extra.scaffold` keys, the
-provider manifest keys (`copy`, `exclude`, `modes`, `merge`, `extends`, `remove`, `layers`) and the `scaffold-lock.json`
-format. A provider with `layers` ships variants; the project takes at most one per provider with `extra.scaffold.layer`
-(`{"vendor/package": "name"}`), the layer's lists follow the provider's and its map entries replace them, and the lock
-still records the package name. Classes under `PHPForge\Scaffold` are implementation details and out of scope for this
-skill.
+provider manifest keys (`copy`, `exclude`, `modes`, `merge`, `extends`, `remove`, `composer`, `layers`) and the
+`scaffold-lock.json` format. A provider with `layers` ships variants; the project takes at most one per provider with
+`extra.scaffold.layer` (`{"vendor/package": "name"}`), the layer's lists follow the provider's and its map entries
+replace them, and the lock still records the package name. Classes under `PHPForge\Scaffold` are implementation details
+and out of scope for this skill.
 
 ## Package contracts
 
 The plugin writes consumer files on `post-install-cmd`, `post-update-cmd` and `post-create-project-cmd`; the last is
-skipped when one of the others already ran in the same process. `vendor/bin/scaffold` `sync`, `reapply`, `eject` and
-`prune` also write, outside Composer. Only the root `extra.scaffold` configures a project: `ignore` (destination
-patterns taken from no provider), `allowed-packages` (ordered; a provider that is not listed is ignored without a
-message) and `auto` (only an explicit `false` disables the Composer hooks). A provider declares its manifest inline in
-`extra.scaffold` or in the file named by `extra.scaffold.manifest`; a `scaffold.json` that nothing references is not
-read. Inspect those keys, `scaffold-lock.json` and the current files before an operation. For one destination the
-provider listed later in `allowed-packages` wins, except that a provider is always applied after the providers its
-manifest `extends`; `extends` orders and grants nothing, and an extended provider that is not allowed and installed
-fails the run. A provider that overrides a destination without naming a mode for it inherits the mode and merge strategy
-of the provider it overrides. Providers that ship the same destination in `append` or in `prepend` all contribute, in
-the order they are applied; the last one is the recorded owner. `remove` takes destinations away from the providers
-applied before; files already written become orphans. A run reports overrides once per pair of providers, counting only
-the override that decides each file in the end; `status` shows `<recorded> -> <next>` for a file that another provider
-ships now, which becomes its owner when a run or `reapply` writes the file. The lock records per file `hash` (the
-destination as scaffold last left it) and `stub-hash` (the provider source at that moment).
+skipped when one of the others already ran in the same process. `vendor/bin/scaffold` `sync`, `reapply`, `eject`,
+`prune`, `add` and `remove` also write, outside Composer; the last two also change the root `composer.json`. Only the
+root `extra.scaffold` configures a project: `ignore` (destination patterns taken from no provider), `allowed-packages`
+(ordered; a provider that is not listed is ignored without a message), `layer` (the one layer the project takes of a
+provider that ships `layers`) and `auto` (only an explicit `false` disables the Composer hooks). A provider declares its
+manifest inline in `extra.scaffold` or in the file named by `extra.scaffold.manifest`; a `scaffold.json` that nothing
+references is not read. Inspect those keys, `scaffold-lock.json` and the current files before an operation. For one
+destination the provider listed later in `allowed-packages` wins, except that a provider is always applied after the
+providers its manifest `extends`; `extends` orders and grants nothing, and an extended provider that is not allowed and
+installed fails the run. A provider that overrides a destination without naming a mode for it inherits the mode and
+merge strategy of the provider it overrides. Providers that ship the same destination in `append` or in `prepend` all
+contribute, in the order they are applied; the last one is the recorded owner. `remove` takes destinations away from the
+providers applied before; files already written become orphans. A run reports overrides once per pair of providers,
+counting only the override that decides each file in the end; `status` shows `<recorded> -> <next>` for a file that
+another provider ships now, which becomes its owner when a run or `reapply` writes the file. The lock records per file
+`hash` (the destination as scaffold last left it) and `stub-hash` (the provider source at that moment).
 
 Do not "fix" these intended behaviors:
 

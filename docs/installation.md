@@ -17,7 +17,7 @@ Scaffolding is a development-time task, so require the plugin in `require-dev` a
 
 ```bash
 composer config allow-plugins.php-forge/scaffold true
-composer require --dev php-forge/scaffold:^0.4
+composer require --dev php-forge/scaffold:^0.5
 ```
 
 The equivalent `composer.json` configuration is:
@@ -25,7 +25,7 @@ The equivalent `composer.json` configuration is:
 ```json
 {
     "require-dev": {
-        "php-forge/scaffold": "^0.4"
+        "php-forge/scaffold": "^0.5"
     },
     "config": {
         "allow-plugins": {

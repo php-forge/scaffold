@@ -4,6 +4,27 @@ This file lists, for each release, the changes that need an action from you or t
 runs. Features that need neither are described in the [documentation](README.md#documentation) and the
 [changelog](CHANGELOG.md).
 
+## Upgrading from 0.4.x to 0.5.x
+
+No change is required: a project and a provider written for 0.4 behave the same on 0.5, and `scaffold-lock.json` keeps
+its format. Raise the constraint to `^0.5` and run `composer update php-forge/scaffold`.
+
+The release adds [layers](docs/providers.md#layers-several-variants-in-one-provider) (several variants in one provider,
+selected with [`extra.scaffold.layer`](docs/configuration.md#layer) or `add --layer`) and `require` and `require-dev` in
+the [`composer`](docs/providers.md#contributing-to-composerjson) contributions of a provider.
+
+### `add` can leave packages to install
+
+When a provider you add contributes requirements, `add` writes them into `composer.json` and does not install them. Its
+last line names the new packages:
+
+```text
+[scaffold] composer.json requires new packages (acme/runtime, acme/debug); run "composer update" to install them.
+```
+
+Run `composer update` before using the files the provider wrote. A provider without requirements ends as in 0.4, with
+`run "composer update --lock"`.
+
 ## Upgrading from 0.3.x to 0.4.x
 
 ### A provider that overrides a file inherits its mode
