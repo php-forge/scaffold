@@ -140,6 +140,58 @@ final class LayerSyncTest
         );
     }
 
+    public function addWritesTheLayerOverASelectionThatSelectsNothing(): void
+    {
+        $project = $this
+            ->project('bootstrap')
+            ->installed(['p/frontend' => '1.0.0']);
+
+        $results = [];
+        $nothings = [
+            '""',
+            '["bootstrap"]',
+        ];
+
+        foreach ($nothings as $nothing) {
+            $selections = [
+                "{\"p/frontend\":$nothing}",
+                $nothing,
+            ];
+
+            foreach ($selections as $selection) {
+                $project->file(
+                    'composer.json',
+                    '{"scripts":{"build":"npm run build"},"extra":{"scaffold":{"allowed-packages":["p/frontend"],'
+                    . '"layer":' . $selection . '}}}',
+                );
+
+                $code = (new AddService())
+                    ->run($project->context(), new BufferedOutputWriter(), 'p/frontend', true, false, 'plain');
+
+                $results[] = [
+                    $code,
+                    self::scaffold($this->tempDir)['layer'] ?? null,
+                ];
+            }
+        }
+
+        Assert::same(
+            $results,
+            [
+                [0, ['p/frontend' => 'plain']],
+                [0, ['p/frontend' => 'plain']],
+                [0, ['p/frontend' => 'plain']],
+                [0, ['p/frontend' => 'plain']],
+            ],
+            'An empty or list selection, of the provider or of the whole key, must give way to the layer asked for.',
+        );
+        FileAssert::contentSame(
+            "{$this->tempDir}/plain.css",
+            "plain\n",
+            'File of the layer must be written.',
+        );
+    }
+
     public function contributionsOfTheSelectedLayerReplaceTheSectionOfTheProvider(): void
     {
         $this->project('bootstrap');

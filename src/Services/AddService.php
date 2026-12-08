@@ -118,18 +118,26 @@ final class AddService
             $contributed->content,
         );
 
-        // The layer is recorded the same way; the project selects none of this provider yet, or this very one.
-        if ($layer !== null) {
-            $listed = new MergeResult(
-                $strategy->merge(
-                    (string) json_encode(['extra' => ['scaffold' => ['layer' => [$package => $layer]]]]),
-                    $listed->content,
-                )->content,
-                $listed->changed,
-            );
+        $content = $listed->content;
+
+        $document = json_decode($content);
+
+        $scaffold = JsonMergeStrategy::at($document, 'extra', 'scaffold');
+
+        // The layer is written, not merged: a merge keeps what the project holds, and an empty or malformed selection
+        // there selects nothing, so it must not survive an explicit choice.
+        if ($layer !== null && $scaffold instanceof stdClass) {
+            $layers = JsonMergeStrategy::at($scaffold, 'layer');
+
+            $layers = $layers instanceof stdClass ? $layers : new stdClass();
+
+            $layers->{$package} = $layer;
+            $scaffold->layer = $layers;
+
+            $content = JsonMergeStrategy::encodeLike($document, $content);
         }
 
-        $proposed = new MergeResult($listed->content, $listed->content !== $root->content);
+        $proposed = new MergeResult($content, $content !== $root->content);
 
         if (!self::lists(json_decode($proposed->content), $package)) {
             $out->writeStderr(
