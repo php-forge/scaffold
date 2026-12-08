@@ -116,8 +116,8 @@ What the project gets is the body of the provider with the selected layer laid o
 
 Rules that are checked before anything is written:
 
-- Every layer is validated, selected or not, so a provider cannot ship a layer that fails only for the projects that
-  choose it.
+- The shape of every layer is validated, selected or not: its keys, its entries and their types. Whether the paths in
+  `copy` exist is checked only for the layer a project selects, when its files are resolved.
 - A layer the provider does not declare stops the run:
   `The provider has no layer "tailwind". Available layers: bootstrap, plain.`
 - A provider with no `copy` of its own ships files only through its layers; a project that lists it without selecting
