@@ -73,6 +73,45 @@ final class LayerSyncTest
         );
     }
 
+    public function layerSelectedOfAPackageThatIsNoProviderFailsTheRun(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->file(
+                'composer.json',
+                json_encode(
+                    [
+                        'extra' => [
+                            'scaffold' => [
+                                'allowed-packages' => ['p/plain'],
+                                'layer' => ['p/plain' => 'x'],
+                            ],
+                        ],
+                    ],
+                    JSON_THROW_ON_ERROR,
+                ),
+            )
+            ->file('vendor/p/plain/composer.json', json_encode(['name' => 'p/plain'], JSON_THROW_ON_ERROR));
+
+        $out = new BufferedOutputWriter();
+        $loader = new ManifestLoader(new ManifestSchema(), new ManifestExpander());
+
+        Assert::same(
+            [
+                (new SyncService())->run($project->context(), $out),
+                $loader->manifestFromPath('p/plain', "{$this->tempDir}/vendor/p/plain")->mappings,
+            ],
+            [
+                1,
+                [],
+            ],
+            "A selection for a package without a manifest must fail with '1'; without one it ships nothing.",
+        );
+        Assert::string($out->stderrBuffer)->contains(
+            'The project selects the layer "x" of a provider that declares no layers.',
+            'Failure must name the selection.',
+        );
+    }
+
     public function selectedLayerDecidesWhatTheProviderShipsAndSwitchingItOrphansTheOldFiles(): void
     {
         $project = $this->project('bootstrap');

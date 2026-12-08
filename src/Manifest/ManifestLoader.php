@@ -132,6 +132,13 @@ final readonly class ManifestLoader
         $scaffold = $extra['scaffold'] ?? null;
 
         if (!is_array($scaffold)) {
+            // a package that is no provider has no layers either: the selection is a mistake, not something to skip.
+            if ($layer !== null) {
+                throw new RuntimeException(
+                    Message::MANIFEST_LAYER_NONE->getMessage($layer),
+                );
+            }
+
             return new ProviderManifest([]);
         }
 

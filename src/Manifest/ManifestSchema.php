@@ -17,7 +17,7 @@ use function array_flip;
 use function array_is_list;
 use function array_key_exists;
 use function array_keys;
-use function array_merge;
+use function array_replace;
 use function implode;
 use function in_array;
 use function is_array;
@@ -97,8 +97,8 @@ final class ManifestSchema
      *
      * A project selects at most one layer of a provider. The lists of the layer (`copy`, `exclude`, `extends`,
      * `remove`) follow the ones of the provider; an entry of its maps (`modes`, `merge`, a `composer` section)
-     * replaces the entry of the provider with the same name. Every layer is checked, selected or not, so a provider
-     * cannot ship a layer that fails only for the projects that choose it.
+     * replaces the entry of the provider with the same name. The shape of every layer is validated, selected or not;
+     * whether the paths of a layer exist is checked only for the selected one, when it is expanded.
      *
      * @param array<mixed> $raw Raw manifest array.
      * @param string|null $layer Layer the project selects, or `null` for none.
@@ -262,7 +262,8 @@ final class ManifestSchema
                 !is_array($own) || !is_array($value) => $value,
                 in_array($key, self::LIST_KEYS, true) => [...$own, ...$value],
                 // `modes`, `merge` and `composer` are maps: an entry of the layer replaces the one with its name.
-                default => array_merge($own, $value),
+                // `array_replace` keeps a name PHP stores as an integer key, such as the destination "123".
+                default => array_replace($own, $value),
             };
         }
 
