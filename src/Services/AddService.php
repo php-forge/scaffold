@@ -127,7 +127,12 @@ final class AddService
 
         // The layer is written, not merged: a merge keeps what the project holds, and an empty or malformed selection
         // there selects nothing, so it must not survive an explicit choice.
-        if ($layer !== null && $scaffold instanceof stdClass) {
+        if (
+            $layer !== null
+            && $scaffold instanceof stdClass
+            // a selection that is already the layer asked for is left as it is written, formatting included.
+            && JsonMergeStrategy::at($scaffold, 'layer', $package) !== $layer
+        ) {
             $layers = JsonMergeStrategy::at($scaffold, 'layer');
 
             $layers = $layers instanceof stdClass ? $layers : new stdClass();

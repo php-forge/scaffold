@@ -36,6 +36,51 @@ final class LayerSyncTest
 {
     use TempDirectoryTrait;
 
+    public function addLeavesAManifestThatAlreadyHoldsTheLayerAsItIsWritten(): void
+    {
+        $manifest = <<<JSON
+        {
+            "scripts": {"build": "base"},
+            "config": {"sort-packages": true},
+            "extra": {
+                "scaffold": {
+                    "allowed-packages": ["p/frontend"],
+                    "layer": {"p/frontend": "plain"}
+                }
+            }
+        }
+
+        JSON;
+
+        $project = $this
+            ->project('bootstrap')
+            ->installed(['p/frontend' => '1.0.0'])
+            ->file('composer.json', $manifest);
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            [
+                (new AddService())->run($project->context(), $out, 'p/frontend', true, false, 'plain'),
+                $out->stdoutBuffer,
+            ],
+            [
+                0,
+                ConsoleMessage::ADD_NOTHING_TO_ADD->getMessage('p/frontend') . PHP_EOL,
+            ],
+            'A provider that is added with that very layer must report that there is nothing to add.',
+        );
+        FileAssert::contentSame(
+            "{$this->tempDir}/composer.json",
+            $manifest,
+            'Manifest must not be rewritten.',
+        );
+        FileAssert::fileDoesNotExist(
+            "{$this->tempDir}/plain.css",
+            'Nothing must be synced.',
+        );
+    }
+
     public function addRecordsTheLayerAndRemoveTakesTheSelectionAway(): void
     {
         $project = $this->project('bootstrap')
