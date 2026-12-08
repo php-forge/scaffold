@@ -498,6 +498,10 @@ final class ConsoleMessageProvider
                 ['composer.json'],
                 '[scaffold] Updated composer.json; run "composer update --lock" so composer.lock matches it.',
             ],
+            'ROOT_UPDATED_WITH_REQUIREMENTS' => [
+                ['composer.json'],
+                '[scaffold] Updated composer.json.',
+            ],
             'SCAFFOLD_ADOPTED_SKIPPED' => [
                 ['a.txt'],
                 '[scaffold] User-modified file skipped: "a.txt".',

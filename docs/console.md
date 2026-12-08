@@ -441,7 +441,9 @@ $ vendor/bin/scaffold add acme/layer
   without being shown.
 - With `--yes` the command writes `composer.json`, prints
   `[scaffold] Updated composer.json; run "composer update --lock" so composer.lock matches it.` and then runs `sync`.
-  Contributions to `autoload`, `scripts` or `config` take effect on the next Composer run.
+  When the provider adds packages to `require` or `require-dev`, the line is only `[scaffold] Updated composer.json.`: a
+  lock refresh would install nothing, and the last line of the command asks for `composer update` instead. Contributions
+  to `autoload`, `scripts` or `config` take effect on the next Composer run.
 
 `add` exits with `1` when the package is not installed, declares no scaffold manifest, has an invalid manifest, extends
 a provider that is not allowed, `allowed-packages` is not a list, or the sync fails. A provider that is already listed

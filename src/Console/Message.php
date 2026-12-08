@@ -452,6 +452,12 @@ enum Message: string
     case ROOT_UPDATED = '[scaffold] Updated %s; run "composer update --lock" so composer.lock matches it.';
 
     /**
+     * Notice after the root `composer.json` was written with packages that are not installed yet, so refreshing the
+     * lock alone is not the next step.
+     */
+    case ROOT_UPDATED_WITH_REQUIREMENTS = '[scaffold] Updated %s.';
+
+    /**
      * Warning when an adopted `replace` file is skipped.
      */
     case SCAFFOLD_ADOPTED_SKIPPED = '[scaffold] User-modified file skipped: "%s".';

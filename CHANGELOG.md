@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: a layer keeps map entries named with digits, and selecting a layer of a package without a manifest is an error.
 - feat: `add --layer` records the layer a project takes of a provider, and `remove` takes the selection away.
 - feat: a provider or a layer can contribute `require` and `require-dev`; `add` writes them and asks for `composer update`.
+- fix: `add` no longer suggests `composer update --lock` after writing new requirements, which would install nothing.
 
 ## 0.4.2 December 07, 2026
 
