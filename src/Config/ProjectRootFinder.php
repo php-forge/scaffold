@@ -40,11 +40,9 @@ final class ProjectRootFinder
             $current = DIRECTORY_SEPARATOR;
         }
 
-        while (true) {
-            if (is_file($current . DIRECTORY_SEPARATOR . $manifest)) {
-                return $current;
-            }
-
+        // The loop ends on the directory that holds the manifest, so the method ends on a line that is reached: an
+        // endless loop left its closing brace unreached, which some PHP versions report as an uncovered line.
+        while (!is_file($current . DIRECTORY_SEPARATOR . $manifest)) {
             $parent = dirname($current);
 
             if ($parent === $current) {
@@ -53,5 +51,7 @@ final class ProjectRootFinder
 
             $current = $parent;
         }
+
+        return $current;
     }
 }
