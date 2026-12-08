@@ -134,6 +134,46 @@ final class ProjectConfigTest
         );
     }
 
+    /**
+     * Ensures the project selects one layer of a provider by name, and that anything else selects none.
+     */
+    public function layerIsSelectedByNamePerProvider(): void
+    {
+        $config = ProjectConfig::fromExtra(
+            [
+                'scaffold' => [
+                    'allowed-packages' => [
+                        'p/frontend',
+                        'p/runtime',
+                    ],
+                    'layer' => [
+                        'p/frontend' => 'bootstrap',
+                        'p/runtime' => 'road-runner',
+                        'p/list' => [
+                            'a',
+                            'b',
+                        ],
+                        'p/empty' => '',
+                        7 => 'numeric',
+                    ],
+                ],
+            ],
+        );
+
+        Assert::same(
+            [
+                $config->layers,
+                $config->layer('p/frontend'),
+                $config->layer('p/list'),
+                $config->layer('p/other'),
+                ProjectConfig::fromExtra(['scaffold' => ['layer' => 'bootstrap']])->layers,
+                ProjectConfig::fromExtra(['scaffold' => ['allowed-packages' => []]])->layers,
+            ],
+            [['p/frontend' => 'bootstrap', 'p/runtime' => 'road-runner'], 'bootstrap', null, null, [], []],
+            'Only a non-empty layer name under a package name must be a selection.',
+        );
+    }
+
     public function nonStringEntriesAreCountedAndIgnored(): void
     {
         $config = ProjectConfig::fromExtra(['scaffold' => ['allowed-packages' => ['p/a', 42, null]]]);

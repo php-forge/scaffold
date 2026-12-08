@@ -94,6 +94,41 @@ final class MessageProvider
                 ['/project/scaffold-lock.json'],
                 'Could not write lock file "/project/scaffold-lock.json".',
             ],
+            'MANIFEST_LAYER_INVALID' => [
+                Message::MANIFEST_LAYER_INVALID,
+                ['bootstrap'],
+                'Manifest layer "bootstrap" must be an object.',
+            ],
+            'MANIFEST_LAYER_NONE' => [
+                Message::MANIFEST_LAYER_NONE,
+                ['bootstrap'],
+                'The project selects the layer "bootstrap" of a provider that declares no layers.',
+            ],
+            'MANIFEST_LAYER_REQUIRED' => [
+                Message::MANIFEST_LAYER_REQUIRED,
+                ['apache, nginx'],
+                'The provider ships its files through layers; select one of: apache, nginx.',
+            ],
+            'MANIFEST_LAYER_SUMMARY_INVALID' => [
+                Message::MANIFEST_LAYER_SUMMARY_INVALID,
+                ['bootstrap'],
+                'Manifest layer "bootstrap" has a "summary" that is not a string.',
+            ],
+            'MANIFEST_LAYER_TOOLS_INVALID' => [
+                Message::MANIFEST_LAYER_TOOLS_INVALID,
+                ['bootstrap'],
+                'Manifest layer "bootstrap" has a "requires-tools" that is not a list of executable names.',
+            ],
+            'MANIFEST_LAYER_UNKNOWN' => [
+                Message::MANIFEST_LAYER_UNKNOWN,
+                ['tailwind', 'apache, nginx'],
+                'The provider has no layer "tailwind". Available layers: apache, nginx.',
+            ],
+            'MANIFEST_LAYERS_NOT_OBJECT' => [
+                Message::MANIFEST_LAYERS_NOT_OBJECT,
+                [],
+                'Manifest "layers" must be an object that maps a layer name to its manifest.',
+            ],
             'MANIFEST_COPY_EMPTY' => [
                 Message::MANIFEST_COPY_EMPTY,
                 [],

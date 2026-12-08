@@ -105,7 +105,7 @@ final class RemoveService
      * Returns what the provider contributes to the root `composer.json`, or nothing when its files cannot be read.
      *
      * @param ManifestLoader $loader Loader of the provider files.
-     * @param array{ProviderManifest, string}|null $provider Manifest and root of the provider, or `null` when its
+     * @param array{ProviderManifest, string, string|null}|null $provider Manifest and root of the provider, or `null` when its
      * manifest did not load.
      *
      * @return stdClass Contributions keyed by section; empty when the manifest did not load or cannot be read again.
@@ -127,7 +127,7 @@ final class RemoveService
      * @param ProjectContext $context Project whose providers are loaded.
      * @param ManifestLoader $loader Loader of the provider manifests.
      *
-     * @return array<string, array{ProviderManifest, string}> Manifest and root of each provider, keyed by its name.
+     * @return array<string, array{ProviderManifest, string, string|null}> Manifest and root of each provider, keyed by its name.
      */
     private static function manifests(ProjectContext $context, ManifestLoader $loader): array
     {
@@ -140,7 +140,13 @@ final class RemoveService
             $root = (string) $provider->installPath;
 
             try {
-                $manifests[$name] = [$loader->manifestFromPath($name, $root), $root];
+                $layer = $context->config->layer($name);
+
+                $manifests[$name] = [
+                    $loader->manifestFromPath($name, $root, $layer),
+                    $root,
+                    $layer,
+                ];
             } catch (Throwable) {
                 // A provider that cannot be read extends nothing that can be checked, and contributes nothing known.
             }
@@ -165,7 +171,9 @@ final class RemoveService
             $own = array_map(JsonMergeStrategy::signature(...), $ours);
 
             // A list is reported when it holds any item the provider contributes, whatever the order of its keys.
-            return array_intersect($own, array_map(JsonMergeStrategy::signature(...), $theirs)) === [] ? [] : [$path];
+            return array_intersect($own, array_map(JsonMergeStrategy::signature(...), $theirs)) === []
+                ? []
+                : [$path];
         }
 
         if (!$ours instanceof stdClass || !$theirs instanceof stdClass) {

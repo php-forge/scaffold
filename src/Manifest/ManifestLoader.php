@@ -36,13 +36,14 @@ final readonly class ManifestLoader
      *
      * @param ProviderManifest $manifest Manifest loaded from the same provider, whose `composer` sections are valid.
      * @param string $packagePath Absolute path to the provider root.
+     * @param string|null $layer Layer of the provider the project selects, or `null` for none.
      *
      * @throws RuntimeException when a provider file cannot be read, is not valid JSON, or holds a number beyond the
      * native range.
      *
      * @return stdClass Contributions keyed by section, only for the sections of `$manifest`.
      */
-    public function contributions(ProviderManifest $manifest, string $packagePath): stdClass
+    public function contributions(ProviderManifest $manifest, string $packagePath, string|null $layer = null): stdClass
     {
         $scaffold = JsonMergeStrategy::at(self::decodeExact("{$packagePath}/composer.json"), 'extra', 'scaffold');
         $external = JsonMergeStrategy::at($scaffold, 'manifest');
@@ -54,7 +55,11 @@ final readonly class ManifestLoader
         $contributions = new stdClass();
 
         foreach ($manifest->composer as $section => $_) {
-            $contributions->{$section} = JsonMergeStrategy::at($scaffold, 'composer', $section);
+            // a section of the selected layer replaces the section of the provider with the same name.
+            $contributions->{$section} = ($layer === null
+                ? null
+                : JsonMergeStrategy::at($scaffold, 'layers', $layer, 'composer', $section))
+                ?? JsonMergeStrategy::at($scaffold, 'composer', $section);
         }
 
         return $contributions;
@@ -67,16 +72,21 @@ final readonly class ManifestLoader
      * @param array<mixed> $extra `extra` section of the provider package.
      * @param string $packageName Composer package name of the provider.
      * @param string $packagePath Absolute path to the provider root.
+     * @param string|null $layer Layer of the provider the project selects, or `null` for none.
      *
-     * @throws RuntimeException when the manifest file is missing or unreadable, the manifest is invalid, or a `copy[]`
-     * path does not exist.
+     * @throws RuntimeException when the manifest file is missing or unreadable, the manifest is invalid, the layer
+     * does not exist, or a `copy[]` path does not exist.
      * @throws \JsonException when the external manifest file is not valid JSON.
      *
      * @return list<FileMapping> File mappings; empty when `$extra` declares no `scaffold` object.
      */
-    public function loadFromExtra(array $extra, string $packageName, string $packagePath): array
-    {
-        return $this->manifestFromExtra($extra, $packageName, $packagePath)->mappings;
+    public function loadFromExtra(
+        array $extra,
+        string $packageName,
+        string $packagePath,
+        string|null $layer = null,
+    ): array {
+        return $this->manifestFromExtra($extra, $packageName, $packagePath, $layer)->mappings;
     }
 
     /**
@@ -85,16 +95,17 @@ final readonly class ManifestLoader
      *
      * @param string $packageName Composer package name of the provider.
      * @param string $packagePath Absolute path to the provider root.
+     * @param string|null $layer Layer of the provider the project selects, or `null` for none.
      *
      * @throws RuntimeException when the provider `composer.json` or the manifest file is missing, unreadable or
-     * invalid, or a `copy[]` path does not exist.
+     * invalid, the layer does not exist, or a `copy[]` path does not exist.
      * @throws \JsonException when the provider `composer.json` or the external manifest file is not valid JSON.
      *
      * @return list<FileMapping> File mappings; empty when the package declares no `extra.scaffold` object.
      */
-    public function loadFromPath(string $packageName, string $packagePath): array
+    public function loadFromPath(string $packageName, string $packagePath, string|null $layer = null): array
     {
-        return $this->manifestFromPath($packageName, $packagePath)->mappings;
+        return $this->manifestFromPath($packageName, $packagePath, $layer)->mappings;
     }
 
     /**
@@ -104,15 +115,20 @@ final readonly class ManifestLoader
      * @param array<mixed> $extra `extra` section of the provider package.
      * @param string $packageName Composer package name of the provider.
      * @param string $packagePath Absolute path to the provider root.
+     * @param string|null $layer Layer of the provider the project selects, or `null` for none.
      *
-     * @throws RuntimeException when the manifest file is missing or unreadable, the manifest is invalid, or a `copy[]`
-     * path does not exist.
+     * @throws RuntimeException when the manifest file is missing or unreadable, the manifest is invalid, the layer
+     * does not exist, or a `copy[]` path does not exist.
      * @throws \JsonException when the external manifest file is not valid JSON.
      *
      * @return ProviderManifest Loaded manifest; without mappings when `$extra` declares no `scaffold` object.
      */
-    public function manifestFromExtra(array $extra, string $packageName, string $packagePath): ProviderManifest
-    {
+    public function manifestFromExtra(
+        array $extra,
+        string $packageName,
+        string $packagePath,
+        string|null $layer = null,
+    ): ProviderManifest {
         $scaffold = $extra['scaffold'] ?? null;
 
         if (!is_array($scaffold)) {
@@ -121,9 +137,12 @@ final readonly class ManifestLoader
 
         // The inline block may carry consumer-side keys ('manifest', 'allowed-packages', 'auto'); an external manifest
         // body may not.
-        $validated = isset($scaffold['manifest'])
-            ? $this->schema->validate($this->readExternal($scaffold['manifest'], $packageName, $packagePath))
-            : $this->schema->validate($scaffold, true);
+        $inline = !isset($scaffold['manifest']);
+
+        $raw = $inline ? $scaffold : $this->readExternal($scaffold['manifest'], $packageName, $packagePath);
+
+        // The provider is one package whatever layer the project selects: the layer only decides what it ships.
+        $validated = $this->schema->validate($this->schema->resolve($raw, $layer, $inline), $inline);
 
         return new ProviderManifest(
             $this->expander->expand($validated, $packagePath, $packageName),
@@ -139,15 +158,19 @@ final readonly class ManifestLoader
      *
      * @param string $packageName Composer package name of the provider.
      * @param string $packagePath Absolute path to the provider root.
+     * @param string|null $layer Layer of the provider the project selects, or `null` for none.
      *
      * @throws RuntimeException when the provider `composer.json` or the manifest file is missing, unreadable or
-     * invalid, or a `copy[]` path does not exist.
+     * invalid, the layer does not exist, or a `copy[]` path does not exist.
      * @throws \JsonException when the provider `composer.json` or the external manifest file is not valid JSON.
      *
      * @return ProviderManifest Loaded manifest; without mappings when the package declares no `extra.scaffold` object.
      */
-    public function manifestFromPath(string $packageName, string $packagePath): ProviderManifest
-    {
+    public function manifestFromPath(
+        string $packageName,
+        string $packagePath,
+        string|null $layer = null,
+    ): ProviderManifest {
         $composerJson = $this->decodeFile(
             $packagePath . '/composer.json',
             $packageName,
@@ -156,7 +179,7 @@ final readonly class ManifestLoader
 
         $extra = $composerJson['extra'] ?? [];
 
-        return $this->manifestFromExtra(is_array($extra) ? $extra : [], $packageName, $packagePath);
+        return $this->manifestFromExtra(is_array($extra) ? $extra : [], $packageName, $packagePath, $layer);
     }
 
     /**

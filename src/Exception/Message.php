@@ -179,6 +179,42 @@ enum Message: string
     case MANIFEST_KEY_UNKNOWN = 'Manifest contains unknown key "%s". Allowed keys: %s.';
 
     /**
+     * Error when a layer of a manifest is not an object.
+     */
+    case MANIFEST_LAYER_INVALID = 'Manifest layer "%s" must be an object.';
+
+    /**
+     * Error when the project selects a layer of a provider that declares none.
+     */
+    case MANIFEST_LAYER_NONE = 'The project selects the layer "%s" of a provider that declares no layers.';
+
+    /**
+     * Error when a provider ships files only through its layers and the project selects none.
+     */
+    case MANIFEST_LAYER_REQUIRED = 'The provider ships its files through layers; select one of: %s.';
+
+    /**
+     * Error when the `summary` of a layer is not a string.
+     */
+    case MANIFEST_LAYER_SUMMARY_INVALID = 'Manifest layer "%s" has a "summary" that is not a string.';
+
+    /**
+     * Error when the `requires-tools` of a layer is not a list of non-empty strings.
+     */
+    case MANIFEST_LAYER_TOOLS_INVALID = 'Manifest layer "%s" has a "requires-tools" that is not a list of executable '
+        . 'names.';
+
+    /**
+     * Error when the project selects a layer the provider does not declare.
+     */
+    case MANIFEST_LAYER_UNKNOWN = 'The provider has no layer "%s". Available layers: %s.';
+
+    /**
+     * Error when the manifest `layers` key is not an object of layers.
+     */
+    case MANIFEST_LAYERS_NOT_OBJECT = 'Manifest "layers" must be an object that maps a layer name to its manifest.';
+
+    /**
      * Error when the manifest `modes` or `merge` key is not an object.
      */
     case MANIFEST_MAP_NOT_OBJECT = 'Manifest "%s" must be an object when present.';

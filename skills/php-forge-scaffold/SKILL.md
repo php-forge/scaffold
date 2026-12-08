@@ -14,8 +14,11 @@ revision; if a guide is excluded from the archive, consult the matching reposito
 documentation. Installing this skill does not install dependencies or authorize mutations.
 
 The supported interface is the Composer plugin, the `vendor/bin/scaffold` commands, the root `extra.scaffold` keys, the
-provider manifest keys (`copy`, `exclude`, `modes`, `merge`, `extends`, `remove`) and the `scaffold-lock.json` format.
-Classes under `PHPForge\Scaffold` are implementation details and out of scope for this skill.
+provider manifest keys (`copy`, `exclude`, `modes`, `merge`, `extends`, `remove`, `layers`) and the `scaffold-lock.json`
+format. A provider with `layers` ships variants; the project takes at most one per provider with `extra.scaffold.layer`
+(`{"vendor/package": "name"}`), the layer's lists follow the provider's and its map entries replace them, and the lock
+still records the package name. Classes under `PHPForge\Scaffold` are implementation details and out of scope for this
+skill.
 
 ## Package contracts
 

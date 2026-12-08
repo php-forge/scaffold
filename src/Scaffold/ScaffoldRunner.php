@@ -470,11 +470,15 @@ final readonly class ScaffoldRunner
      *
      * @return ProviderManifest Loaded manifest.
      */
-    private function loadManifest(string $name, ProviderPackage $provider, string $installPath): ProviderManifest
-    {
+    private function loadManifest(
+        string $name,
+        ProviderPackage $provider,
+        string $installPath,
+        string|null $layer,
+    ): ProviderManifest {
         return $provider->extra === null
-            ? $this->loader->manifestFromPath($name, $installPath)
-            : $this->loader->manifestFromExtra($provider->extra, $name, $installPath);
+            ? $this->loader->manifestFromPath($name, $installPath, $layer)
+            : $this->loader->manifestFromExtra($provider->extra, $name, $installPath, $layer);
     }
 
     /**
@@ -500,7 +504,7 @@ final readonly class ScaffoldRunner
             }
 
             try {
-                $manifests[$name] = $this->loadManifest($name, $provider, $provider->installPath);
+                $manifests[$name] = $this->loadManifest($name, $provider, $provider->installPath, $config->layer($name));
             } catch (Throwable $e) {
                 $failures[$name] = $e;
             }

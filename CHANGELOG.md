@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.4.3 Under development
 
+- feat: a provider can ship `layers`; a project selects one per provider with `extra.scaffold.layer`.
+
 ## 0.4.2 December 07, 2026
 
 - feat: `reapply --merge` merges a provider update into a user-modified file with a three-way merge.

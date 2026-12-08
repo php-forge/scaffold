@@ -89,6 +89,32 @@ A list of destination paths or glob patterns the project takes from no provider:
   loaded.
 - Entries that are not non-empty strings are dropped.
 
+## layer
+
+A provider can ship variants, called layers, that a project chooses between (see
+[Creating Providers](providers.md#layers-several-variants-in-one-provider)). `layer` maps a provider to the one layer
+the project takes of it:
+
+```json
+{
+    "extra": {
+        "scaffold": {
+            "allowed-packages": ["acme/starter", "acme/starter-frontend", "acme/starter-runtime"],
+            "layer": {
+                "acme/starter-frontend": "bootstrap",
+                "acme/starter-runtime": "road-runner"
+            }
+        }
+    }
+}
+```
+
+- A project takes at most one layer of a provider. The value is a layer name; a list or an empty string selects nothing.
+- The provider must also be in `allowed-packages`: `layer` chooses what an allowed provider ships, it allows nothing.
+- A name the provider does not declare, a selection for a provider without layers, or no selection for a provider that
+  ships files only through its layers stops the run with a message that lists the available layers.
+- Changing the name changes the files: what only the old layer shipped becomes an orphan, to review with `prune`.
+
 ## Full example
 
 ```json

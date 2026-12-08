@@ -60,8 +60,9 @@ final class AddService
             $loader = new ManifestLoader(new ManifestSchema(), new ManifestExpander());
 
             $providerRoot = $context->providerRoot($package)['root'];
-            $manifest = $loader->manifestFromPath($package, $providerRoot);
-            $theirs = $loader->contributions($manifest, $providerRoot);
+            $layer = $context->config->layer($package);
+            $manifest = $loader->manifestFromPath($package, $providerRoot, $layer);
+            $theirs = $loader->contributions($manifest, $providerRoot, $layer);
         } catch (Throwable $e) {
             $out->writeStderr(
                 ExceptionMessage::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($package, $e->getMessage()),
