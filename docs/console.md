@@ -380,7 +380,7 @@ php-forge/coding-standard  2
 ## add
 
 ```text
-vendor/bin/scaffold add <package> [--yes]
+vendor/bin/scaffold add <package> [--layer=<name>] [--yes]
 ```
 
 Adds a provider that Composer already installed. Require it first; `add` never runs Composer:
@@ -390,6 +390,17 @@ composer require acme/layer
 vendor/bin/scaffold add acme/layer          # shows the plan
 vendor/bin/scaffold add acme/layer --yes    # applies it
 ```
+
+For a provider that ships [layers](providers.md#layers-several-variants-in-one-provider), `--layer` takes one of them
+and records it in `extra.scaffold.layer`:
+
+```bash
+vendor/bin/scaffold add acme/starter-frontend --layer=bootstrap --yes
+```
+
+A project takes one layer of a provider at a time. `add` with another layer of a provider that is already added stops
+and tells you to remove the provider first; `remove` takes the selection away with it and reports what the old layer
+leaves behind. Without `--layer`, `add` keeps the layer the project already selects.
 
 `add` changes the root `composer.json` and nothing else until it syncs:
 
@@ -435,8 +446,9 @@ and contributes nothing new prints a notice and exits with `0`.
 vendor/bin/scaffold remove <package> [--yes]
 ```
 
-Takes a provider out of `extra.scaffold.allowed-packages`. Without `--yes` it prints the plan and writes nothing; with
-`--yes` it writes `composer.json` and runs `sync`:
+Takes a provider out of `extra.scaffold.allowed-packages`, with the layer the project took of it in
+`extra.scaffold.layer`. Without `--yes` it prints the plan and writes nothing; with `--yes` it writes `composer.json`
+and runs `sync`:
 
 - A file another allowed provider also ships goes back to that provider.
 - A file only the removed provider shipped becomes an orphan: it stays on disk, every run lists it, and

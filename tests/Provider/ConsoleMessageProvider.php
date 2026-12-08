@@ -37,7 +37,9 @@ final class ConsoleMessageProvider
         }
 
         if ($literals !== []) {
-            throw new LogicException('Literals without a case: ' . implode(', ', array_keys($literals)) . '.');
+            throw new LogicException(
+                'Literals without a case: ' . implode(', ', array_keys($literals)) . '.',
+            );
         }
     }
 
@@ -52,16 +54,33 @@ final class ConsoleMessageProvider
                 '[scaffold] Cannot list "p/a": extra.scaffold.allowed-packages is not a list in composer.json.',
             ],
             'ADD_EXTENDS_NOT_ALLOWED' => [
-                ['p/layer', 'p/base', 'p/base'],
+                [
+                    'p/layer',
+                    'p/base',
+                    'p/base',
+                ],
                 '[scaffold] "p/layer" extends "p/base", which is not in extra.scaffold.allowed-packages; run '
                 . '"vendor/bin/scaffold add p/base" first.',
+            ],
+            'ADD_LAYER_TAKEN' => [
+                [
+                    'p/a',
+                    'bootstrap',
+                    'p/a',
+                    'plain',
+                ],
+                '[scaffold] "p/a" is already added with the layer "bootstrap"; run "vendor/bin/scaffold remove p/a --yes" '
+                . 'first to take the layer "plain".',
             ],
             'ADD_NOT_A_PROVIDER' => [
                 ['p/a'],
                 '[scaffold] "p/a" declares no scaffold manifest, so there is nothing to add.',
             ],
             'ADD_NOT_INSTALLED' => [
-                ['p/a', 'p/a'],
+                [
+                    'p/a',
+                    'p/a',
+                ],
                 '[scaffold] "p/a" is not installed; run "composer require p/a" first.',
             ],
             'ADD_NOTHING_TO_ADD' => [
@@ -69,11 +88,17 @@ final class ConsoleMessageProvider
                 '[scaffold] "p/a" is already allowed and composer.json holds what it contributes.',
             ],
             'ADD_PLUGIN' => [
-                ['p/a', 'x/plugin'],
+                [
+                    'p/a',
+                    'x/plugin',
+                ],
                 '[scaffold] "p/a" asks Composer to allow the plugin "x/plugin" (config.allow-plugins).',
             ],
             'ADD_VALUE_KEPT' => [
-                ['scripts.build', 'p/a'],
+                [
+                    'scripts.build',
+                    'p/a',
+                ],
                 '[scaffold] composer.json keeps its own "scripts.build"; the value "p/a" contributes is not taken.',
             ],
             'COMMAND_CWD_UNRESOLVABLE' => [
@@ -81,7 +106,10 @@ final class ConsoleMessageProvider
                 '[scaffold] Unable to determine current working directory.',
             ],
             'COMMAND_FILE_ERROR' => [
-                ['a.txt', 'Stub not found: "/vendor/p/a/stubs/a.txt".'],
+                [
+                    'a.txt',
+                    'Stub not found: "/vendor/p/a/stubs/a.txt".',
+                ],
                 '[scaffold] "a.txt": Stub not found: "/vendor/p/a/stubs/a.txt".',
             ],
             'COMMAND_FILE_NOT_TRACKED' => [
@@ -89,15 +117,24 @@ final class ConsoleMessageProvider
                 '[scaffold] "a.txt" is not tracked in scaffold-lock.json.',
             ],
             'COMMAND_MANIFEST_NOT_FOUND' => [
-                ['composer.json', '/project'],
+                [
+                    'composer.json',
+                    '/project',
+                ],
                 '[scaffold] No composer.json found in "/project" or any parent directory.',
             ],
             'COMMAND_PROVIDER_NOT_ALLOWED' => [
-                ['a.txt', 'p/a'],
+                [
+                    'a.txt',
+                    'p/a',
+                ],
                 '[scaffold] "a.txt": provider "p/a" is not in extra.scaffold.allowed-packages; skipped.',
             ],
             'COMMAND_UNSAFE_ENTRY' => [
-                ['../a.txt', 'Destination path "../a.txt" contains a traversal segment.'],
+                [
+                    '../a.txt',
+                    'Destination path "../a.txt" contains a traversal segment.',
+                ],
                 '[scaffold] Unsafe lock entry for "../a.txt": Destination path "../a.txt" contains a traversal '
                 . 'segment.',
             ],
@@ -118,7 +155,10 @@ final class ConsoleMessageProvider
                 '[scaffold] a.txt: differs only in line endings.',
             ],
             'DIFF_MANIFEST_NOT_LOADED' => [
-                ['a.txt', 'p/a'],
+                [
+                    'a.txt',
+                    'p/a',
+                ],
                 '[scaffold] "a.txt": the manifest of provider "p/a" could not be loaded; skipped.',
             ],
             'DIFF_NO_CHANGES' => [
@@ -130,7 +170,12 @@ final class ConsoleMessageProvider
                 '[scaffold] a.txt: orphan; no allowed provider ships it anymore.',
             ],
             'DIFF_PREVIEW_HEADER' => [
-                ['a.txt', 'replace', 'p/a', ''],
+                [
+                    'a.txt',
+                    'replace',
+                    'p/a',
+                    '',
+                ],
                 '[scaffold] a.txt (replace, p/a): changes applying the provider would make',
             ],
             'DIFF_TARGET_AMBIGUOUS' => [
@@ -172,7 +217,10 @@ final class ConsoleMessageProvider
                 'files have',
             ],
             'FRAGMENT_COUNT' => [
-                [2, 'synced'],
+                [
+                    2,
+                    'synced',
+                ],
                 '2 synced',
             ],
             'FRAGMENT_COUNT_UNCHANGED' => [
@@ -180,7 +228,10 @@ final class ConsoleMessageProvider
                 '8 unchanged',
             ],
             'FRAGMENT_COUNT_WRITTEN' => [
-                [3, 'files'],
+                [
+                    3,
+                    'files',
+                ],
                 '3 files written',
             ],
             'FRAGMENT_DRY_RUN' => [
@@ -256,7 +307,10 @@ final class ConsoleMessageProvider
                 '[scaffold] No providers tracked in scaffold-lock.json.',
             ],
             'PRUNE_DELETED' => [
-                ['a.txt', ''],
+                [
+                    'a.txt',
+                    '',
+                ],
                 '[scaffold] Deleted "a.txt".',
             ],
             'PRUNE_DIRECTORY_REMOVE_FAILED' => [
@@ -264,12 +318,20 @@ final class ConsoleMessageProvider
                 '[scaffold] Could not remove empty directory "/project/config".',
             ],
             'PRUNE_DRY_RUN_SUMMARY' => [
-                [2, 1, 0, 'errors'],
+                [
+                    2,
+                    1,
+                    0,
+                    'errors',
+                ],
                 '[scaffold] prune --dry-run: 2 would be removed, 1 would be kept (modified), 0 errors; run with '
                 . '--force to apply.',
             ],
             'PRUNE_ENTRY_DROPPED' => [
-                ['a.txt', 'missing'],
+                [
+                    'a.txt',
+                    'missing',
+                ],
                 '[scaffold] Dropped the entry of "a.txt" (missing).',
             ],
             'PRUNE_FILE_DELETE_FAILED' => [
@@ -277,7 +339,10 @@ final class ConsoleMessageProvider
                 '[scaffold] Could not delete "/project/a.txt".',
             ],
             'PRUNE_KEPT' => [
-                ['a.txt', 'modified'],
+                [
+                    'a.txt',
+                    'modified',
+                ],
                 '[scaffold] Kept "a.txt" (modified); it is yours now and no longer tracked.',
             ],
             'PRUNE_NO_ORPHANS' => [
@@ -285,7 +350,12 @@ final class ConsoleMessageProvider
                 '[scaffold] No orphaned files.',
             ],
             'PRUNE_SUMMARY' => [
-                [2, 1, 0, 'errors'],
+                [
+                    2,
+                    1,
+                    0,
+                    'errors',
+                ],
                 '[scaffold] prune: 2 removed, 1 kept (modified), 0 errors.',
             ],
             'REAPPLY_ALREADY_UP_TO_DATE' => [
@@ -301,7 +371,10 @@ final class ConsoleMessageProvider
                 '[scaffold] "a.txt" is ejected. Use --force to manage it again.',
             ],
             'REAPPLY_FAILED' => [
-                ['a.txt', 'Could not write "/project/a.txt".'],
+                [
+                    'a.txt',
+                    'Could not write "/project/a.txt".',
+                ],
                 '[scaffold] Could not reapply "a.txt": Could not write "/project/a.txt". Skipping.',
             ],
             'REAPPLY_MERGED' => [
@@ -309,7 +382,10 @@ final class ConsoleMessageProvider
                 '[scaffold] Merged the provider update into "a.txt".',
             ],
             'REAPPLY_MERGED_WITH_CONFLICTS' => [
-                ['a.txt', 2, 'conflicts'],
+                [
+                    'a.txt', 2,
+                    'conflicts',
+                ],
                 '[scaffold] Merged the provider update into "a.txt" with 2 conflicts; resolve the markers in the file.',
             ],
             'REAPPLY_MERGE_FAILED' => [
@@ -326,11 +402,18 @@ final class ConsoleMessageProvider
                 '[scaffold] "a.txt" is user-modified and its provider stub did not change.',
             ],
             'REAPPLY_MERGE_WOULD_CONFLICT' => [
-                ['a.txt', 2, 'conflicts'],
+                [
+                    'a.txt',
+                    2,
+                    'conflicts',
+                ],
                 '[scaffold] Merging the provider update into "a.txt" would leave 2 conflicts to resolve.',
             ],
             'REAPPLY_MERGE_STRATEGY_UNKNOWN' => [
-                ['yaml', '.gitignore'],
+                [
+                    'yaml',
+                    '.gitignore',
+                ],
                 '[scaffold] Unknown merge strategy "yaml" for ".gitignore"; using the default for its name.',
             ],
             'REAPPLY_NO_MATCH' => [
@@ -350,11 +433,23 @@ final class ConsoleMessageProvider
                 '[scaffold] Stub not found: "/vendor/p/a/stubs/a.txt". Skipping.',
             ],
             'REAPPLY_SUMMARY' => [
-                ['', 3, 'written', 7, 1, ' (user-modified)', 0, 'errors'],
+                [
+                    '',
+                    3,
+                    'written',
+                    7,
+                    1,
+                    ' (user-modified)',
+                    0,
+                    'errors',
+                ],
                 '[scaffold] reapply: 3 written, 7 unchanged, 1 skipped (user-modified), 0 errors.',
             ],
             'REAPPLY_UNSAFE_ENTRY' => [
-                ['../a.txt', 'Destination path "../a.txt" contains a traversal segment.'],
+                [
+                    '../a.txt',
+                    'Destination path "../a.txt" contains a traversal segment.',
+                ],
                 '[scaffold] Unsafe lock entry for "../a.txt": Destination path "../a.txt" contains a traversal '
                 . 'segment. Skipping.',
             ],
@@ -363,11 +458,18 @@ final class ConsoleMessageProvider
                 '[scaffold] "a.txt" is user-modified. Use --force to overwrite.',
             ],
             'REMOVE_CONTRIBUTION_LEFT' => [
-                ['scripts.build', 'p/a'],
+                [
+                    'scripts.build',
+                    'p/a',
+                ],
                 '[scaffold] composer.json still holds "scripts.build", which "p/a" contributes; review it by hand.',
             ],
             'REMOVE_EXTENDED' => [
-                ['p/base', 'p/layer', 'p/layer'],
+                [
+                    'p/base',
+                    'p/layer',
+                    'p/layer',
+                ],
                 '[scaffold] "p/base" is extended by "p/layer"; run "vendor/bin/scaffold remove p/layer" first.',
             ],
             'REMOVE_NOT_ALLOWED' => [
@@ -391,7 +493,10 @@ final class ConsoleMessageProvider
                 '[scaffold] Non-string entry in allowed-packages ignored.',
             ],
             'SCAFFOLD_APPLY_FAILED' => [
-                ['a.txt', 'Could not write "/project/a.txt".'],
+                [
+                    'a.txt',
+                    'Could not write "/project/a.txt".',
+                ],
                 '[scaffold] Error applying "a.txt": Could not write "/project/a.txt".',
             ],
             'SCAFFOLD_AUTO_DISABLED' => [
@@ -399,7 +504,10 @@ final class ConsoleMessageProvider
                 '[scaffold] Auto-scaffold disabled via "extra.scaffold.auto"; run "vendor/bin/scaffold" manually.',
             ],
             'SCAFFOLD_BASE_NOT_REMOVED' => [
-                ['a.txt', 'Could not remove "/project/.scaffold/base/a.txt".'],
+                [
+                    'a.txt',
+                    'Could not remove "/project/.scaffold/base/a.txt".',
+                ],
                 '[scaffold] Could not remove the stored merge base of "a.txt": Could not remove '
                 . '"/project/.scaffold/base/a.txt".',
             ],
@@ -408,7 +516,10 @@ final class ConsoleMessageProvider
                 '[scaffold] No extra.scaffold configuration found. Skipping scaffold.',
             ],
             'SCAFFOLD_CONFLICTS' => [
-                [2, 'files have'],
+                [
+                    2,
+                    'files have',
+                ],
                 '[scaffold] 2 files have provider updates you have not taken (conflict); run "vendor/bin/scaffold '
                 . 'diff --all".',
             ],
@@ -417,11 +528,17 @@ final class ConsoleMessageProvider
                 '[scaffold] No allowed-packages configured. Skipping scaffold.',
             ],
             'SCAFFOLD_ORPHAN_ENTRY' => [
-                ['a.txt', 'p/a'],
+                [
+                    'a.txt',
+                    'p/a',
+                ],
                 '[scaffold]   a.txt (p/a)',
             ],
             'SCAFFOLD_ORPHAN_HEADER' => [
-                [2, 'files'],
+                [
+                    2,
+                    'files',
+                ],
                 '[scaffold] 2 orphaned files no allowed provider ships anymore; run "vendor/bin/scaffold prune" to '
                 . 'review.',
             ],
@@ -430,11 +547,19 @@ final class ConsoleMessageProvider
                 '[scaffold]   ... and 3 more',
             ],
             'SCAFFOLD_OVERRIDE' => [
-                ['p/b', 2, 'files', 'p/a'],
+                [
+                    'p/b',
+                    2,
+                    'files',
+                    'p/a',
+                ],
                 '[scaffold] "p/b" overrides 2 files of "p/a" (last provider in allowed-packages wins).',
             ],
             'SCAFFOLD_PERMISSIONS_COPY_FAILED' => [
-                ['/vendor/p/a/stubs/bin/run', '/project/bin/run'],
+                [
+                    '/vendor/p/a/stubs/bin/run',
+                    '/project/bin/run',
+                ],
                 'Could not copy permissions from "/vendor/p/a/stubs/bin/run" to "/project/bin/run".',
             ],
             'SCAFFOLD_PREFIXED' => [
@@ -459,7 +584,10 @@ final class ConsoleMessageProvider
                 '[scaffold] Provider root for "p/a" resolves outside vendor dir; using default path.',
             ],
             'SCAFFOLD_SUMMARY' => [
-                ['', '3 files written, 8 unchanged, 1 conflict, 1 warning'],
+                [
+                    '',
+                    '3 files written, 8 unchanged, 1 conflict, 1 warning',
+                ],
                 '[scaffold] 3 files written, 8 unchanged, 1 conflict, 1 warning.',
             ],
             'SCAFFOLD_UNTRACKED_OVERWRITTEN' => [
@@ -484,19 +612,33 @@ final class ConsoleMessageProvider
                 '[scaffold] No files tracked in scaffold-lock.json.',
             ],
             'STATUS_OWNER_CHANGE' => [
-                ['p/a', 'p/b'],
+                [
+                    'p/a',
+                    'p/b',
+                ],
                 'p/a -> p/b',
             ],
             'STATUS_PROVIDER_DRIFT' => [
-                ['p/a', '1.0.0', '1.1.0'],
+                [
+                    'p/a',
+                    '1.0.0',
+                    '1.1.0',
+                ],
                 '[scaffold] p/a: lock 1.0.0, installed 1.1.0 (run composer install).',
             ],
             'STATUS_STUB_HASH_MISSING' => [
-                [2, 'entries lack'],
+                [
+                    2,
+                    'entries lack',
+                ],
                 '[scaffold] 2 entries lack stub-hash; run composer install to refresh.',
             ],
             'STATUS_SUMMARY' => [
-                [3, 'files', '2 synced, 1 modified'],
+                [
+                    3,
+                    'files',
+                    '2 synced, 1 modified',
+                ],
                 '[scaffold] 3 files: 2 synced, 1 modified.',
             ],
             'SYNC_ABORTED' => [
@@ -504,7 +646,14 @@ final class ConsoleMessageProvider
                 '[scaffold] Sync aborted: Could not write lock file "/project/scaffold-lock.json".',
             ],
             'SYNC_DRY_RUN_SUMMARY' => [
-                [2, 'files', 5, 1, 0, 'errors'],
+                [
+                    2,
+                    'files',
+                    5,
+                    1,
+                    0,
+                    'errors',
+                ],
                 '[scaffold] sync --dry-run: 2 files would change, 5 unchanged, 1 orphan, 0 errors.',
             ],
             'SYNC_NO_ALLOWED_PACKAGES' => [

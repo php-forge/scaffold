@@ -35,10 +35,13 @@ final class AddService
      * @param string $package Composer package name of the provider.
      * @param bool $confirmed Whether to write `composer.json` and sync; `false` only shows the plan.
      * @param bool $decorated Whether to wrap the diff lines in ANSI color escape codes.
+     * @param string $layer Layer of the provider to take, recorded in `extra.scaffold.layer`; an empty string keeps
+     * the layer the project already selects, or none.
      *
      * @throws RuntimeException when `composer.json` cannot be read, merged or written, or the lock cannot be read.
      *
-     * @return int `1` when the package is not installed, is not a provider, has an invalid manifest, extends a
+     * @return int `1` when the package is not installed, is already added with another layer, is not a provider, has
+     * an invalid manifest or no such layer, extends a
      * provider that is not allowed, cannot be listed, or the sync fails; `0` otherwise, also for a plan.
      */
     public function run(
@@ -47,6 +50,7 @@ final class AddService
         string $package,
         bool $confirmed = false,
         bool $decorated = false,
+        string $layer = '',
     ): int {
         if (!$context->isInstalled($package)) {
             $out->writeStderr(
@@ -56,11 +60,24 @@ final class AddService
             return ExitCode::Error->value;
         }
 
+        $selected = $context->config->layer($package);
+
+        // One layer of a provider at a time: taking another one means removing the provider first, which shows what
+        // the old layer leaves behind.
+        if ($layer !== '' && $selected !== null && $selected !== $layer) {
+            $out->writeStderr(
+                Message::ADD_LAYER_TAKEN->getMessage($package, $selected, $package, $layer),
+            );
+
+            return ExitCode::Error->value;
+        }
+
+        $layer = $layer === '' ? $selected : $layer;
+
         try {
             $loader = new ManifestLoader(new ManifestSchema(), new ManifestExpander());
 
             $providerRoot = $context->providerRoot($package)['root'];
-            $layer = $context->config->layer($package);
             $manifest = $loader->manifestFromPath($package, $providerRoot, $layer);
             $theirs = $loader->contributions($manifest, $providerRoot, $layer);
         } catch (Throwable $e) {
@@ -101,7 +118,18 @@ final class AddService
             $contributed->content,
         );
 
-        $proposed = new MergeResult($listed->content, $contributed->changed || $listed->changed);
+        // The layer is recorded the same way; the project selects none of this provider yet, or this very one.
+        if ($layer !== null) {
+            $listed = new MergeResult(
+                $strategy->merge(
+                    (string) json_encode(['extra' => ['scaffold' => ['layer' => [$package => $layer]]]]),
+                    $listed->content,
+                )->content,
+                $listed->changed,
+            );
+        }
+
+        $proposed = new MergeResult($listed->content, $listed->content !== $root->content);
 
         if (!self::lists(json_decode($proposed->content), $package)) {
             $out->writeStderr(
