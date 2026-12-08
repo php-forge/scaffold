@@ -6,16 +6,16 @@ and `php-forge/coding-standard` are plain `library` packages.
 
 ## Manifest keys
 
-| Key        | Required | Value                                                                                                                                                                                       |
-| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `copy`     | Yes      | Non-empty list of entries. A string copies the path to the same place in the project; `{"from": ..., "to": ...}` maps a provider path to a project path. A directory is walked recursively. |
-| `exclude`  | No       | List of glob patterns matched against provider-relative source paths found while walking a `copy` directory.                                                                                |
-| `modes`    | No       | Object of destination path or glob pattern to [file mode](modes.md): `replace` (default), `preserve`, `append` or `prepend`.                                                                |
-| `merge`    | No       | Object of destination path or glob pattern to [append strategy](modes.md#append): `ini`, `json`, `list` or `text`.                                                                          |
-| `extends`  | No       | List of provider package names this provider layers on. See [Layering on another provider](#layering-on-another-provider).                                                                  |
-| `remove`   | No       | List of destination paths or glob patterns to take away from the providers applied before this one. See [Layering on another provider](#layering-on-another-provider).                      |
-| `composer` | No       | Object of root `composer.json` sections this provider contributes to when the project adds it. See [Contributing to composer.json](#contributing-to-composerjson).                          |
-| `layers`   | No       | Object of layer name to a manifest of its own: variants of the provider a project chooses one of. See [Layers](#layers-several-variants-in-one-provider).                                   |
+| Key        | Required         | Value                                                                                                                                                                                       |
+| ---------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy`     | Yes, or `layers` | Non-empty list of entries. A string copies the path to the same place in the project; `{"from": ..., "to": ...}` maps a provider path to a project path. A directory is walked recursively. |
+| `exclude`  | No               | List of glob patterns matched against provider-relative source paths found while walking a `copy` directory.                                                                                |
+| `modes`    | No               | Object of destination path or glob pattern to [file mode](modes.md): `replace` (default), `preserve`, `append` or `prepend`.                                                                |
+| `merge`    | No               | Object of destination path or glob pattern to [append strategy](modes.md#append): `ini`, `json`, `list` or `text`.                                                                          |
+| `extends`  | No               | List of provider package names this provider layers on. See [Layering on another provider](#layering-on-another-provider).                                                                  |
+| `remove`   | No               | List of destination paths or glob patterns to take away from the providers applied before this one. See [Layering on another provider](#layering-on-another-provider).                      |
+| `composer` | No               | Object of root `composer.json` sections this provider contributes to when the project adds it. See [Contributing to composer.json](#contributing-to-composerjson).                          |
+| `layers`   | No               | Object of layer name to a manifest of its own: variants of the provider a project chooses one of. See [Layers](#layers-several-variants-in-one-provider).                                   |
 
 Rules:
 
@@ -207,7 +207,7 @@ The provider keeps its templates under `metadata/`, so its own `.gitignore` and 
 consumers. The `.github/linters` directory entry copies every file below it with the default `replace` mode.
 
 The manifest path is resolved inside the provider's install directory; it must be relative and must not contain `..`. An
-external manifest may contain only the four manifest keys.
+external manifest may contain only the manifest keys of the table above.
 
 ## Inline manifest
 

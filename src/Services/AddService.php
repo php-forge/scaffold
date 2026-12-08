@@ -194,13 +194,13 @@ final class AddService
             );
         }
 
-        if (!$root->propose($proposed->content, $confirmed, $out, $decorated)) {
+        $required = self::required($ours, $document);
+
+        if (!$root->propose($proposed->content, $confirmed, $out, $decorated, $required !== [])) {
             return ExitCode::Ok->value;
         }
 
         $exitCode = (new SyncService())->run($root->contextAfterWrite($context), $out);
-
-        $required = self::required($ours, $document);
 
         // `add` never runs Composer, so the packages it has just required are not installed yet.
         if ($required !== []) {

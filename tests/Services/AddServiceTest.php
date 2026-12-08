@@ -551,15 +551,33 @@ final class AddServiceTest
                 is_array($manifest) ? [$manifest['require'] ?? null, $manifest['require-dev'] ?? null] : null,
                 strstr($out->stdoutBuffer, '[scaffold] composer.json requires'),
                 file_get_contents("{$this->tempDir}/r.txt"),
+                [
+                    str_contains(
+                        $out->stdoutBuffer,
+                        ConsoleMessage::ROOT_UPDATED->getMessage('composer.json') . PHP_EOL,
+                    ),
+                    str_contains(
+                        $out->stdoutBuffer,
+                        ConsoleMessage::ROOT_UPDATED_WITH_REQUIREMENTS->getMessage('composer.json') . PHP_EOL,
+                    ),
+                ],
             ],
             [
                 0,
                 $notices,
-                [$require, $requireDev],
+                [
+                    $require,
+                    $requireDev,
+                ],
                 $added,
                 "r\n",
+                [
+                    $added === false,
+                    $added !== false,
+                ],
             ],
-            'Each package must be required once, in the section of the project, and the new ones named last.',
+            'Each package must be required once, in the section of the project, and the new ones named last; a lock '
+            . 'refresh must be asked for only when no package is new.',
         );
     }
 

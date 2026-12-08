@@ -69,13 +69,20 @@ final readonly class RootManifest
      * @param bool $confirmed Whether to write the file; `false` only shows the plan.
      * @param OutputWriter $out Output sink.
      * @param bool $decorated Whether to wrap the diff lines in ANSI color escape codes.
+     * @param bool $requires Whether `$proposed` requires packages that are not installed yet, so the notice of the
+     * write does not ask for a lock refresh that would install nothing.
      *
      * @throws RuntimeException when the file cannot be written.
      *
      * @return bool `true` when the file was written, `false` when the change was only shown.
      */
-    public function propose(string $proposed, bool $confirmed, OutputWriter $out, bool $decorated): bool
-    {
+    public function propose(
+        string $proposed,
+        bool $confirmed,
+        OutputWriter $out,
+        bool $decorated,
+        bool $requires = false,
+    ): bool {
         $name = basename($this->path);
 
         $diff = (new UnifiedDiffRenderer())->render($this->content, $proposed, "a/{$name}", "b/{$name}");
@@ -99,7 +106,7 @@ final readonly class RootManifest
         );
 
         $out->writeStdout(
-            Message::ROOT_UPDATED->getMessage($name),
+            ($requires ? Message::ROOT_UPDATED_WITH_REQUIREMENTS : Message::ROOT_UPDATED)->getMessage($name),
         );
 
         return true;
