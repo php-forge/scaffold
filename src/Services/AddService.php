@@ -63,8 +63,9 @@ final class AddService
         $selected = $context->config->layer($package);
 
         // One layer of a provider at a time: taking another one means removing the provider first, which shows what
-        // the old layer leaves behind.
-        if ($layer !== '' && $selected !== null && $selected !== $layer) {
+        // the old layer leaves behind. A selection left behind for a provider that is not allowed is in use by nothing,
+        // and `remove` refuses a provider that is not allowed, so it gives way to the layer asked for.
+        if ($layer !== '' && $selected !== null && $selected !== $layer && $context->config->isAllowed($package)) {
             $out->writeStderr(
                 Message::ADD_LAYER_TAKEN->getMessage($package, $selected, $package, $layer),
             );

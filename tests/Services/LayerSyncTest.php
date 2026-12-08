@@ -140,6 +140,43 @@ final class LayerSyncTest
         );
     }
 
+    public function addReplacesASelectionLeftForAProviderThatIsNotAllowed(): void
+    {
+        $project = $this->project('bootstrap')
+            ->installed(['p/frontend' => '1.0.0'])
+            ->file(
+                'composer.json',
+                '{"extra":{"scaffold":{"allowed-packages":[],"layer":{"p/frontend":"bootstrap"}}}}',
+            );
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            [
+                (new AddService())->run($project->context(), $out, 'p/frontend', true, false, 'plain'),
+                $out->stderrBuffer,
+                self::scaffold($this->tempDir),
+            ],
+            [
+                0,
+                '', [
+                    'allowed-packages' => ['p/frontend'],
+                    'layer' => ['p/frontend' => 'plain'],
+                ],
+            ],
+            'A selection nothing uses must not block the first add of the provider with another layer.',
+        );
+        FileAssert::contentSame(
+            "{$this->tempDir}/plain.css",
+            "plain\n",
+            'File of the layer asked for must be written.',
+        );
+        FileAssert::fileDoesNotExist(
+            "{$this->tempDir}/site.css",
+            'File of the stale selection must not be written.',
+        );
+    }
+
     public function addWritesTheLayerOverASelectionThatSelectsNothing(): void
     {
         $project = $this
