@@ -207,7 +207,13 @@ final class ScaffoldRunnerTest
                 'p/base',
                 [
                     '.gitignore' => "vendor\n",
-                    'package.json' => "{\n  \"private\": true,\n  \"scripts\": {\"build\": \"base\"}\n}\n",
+                    'package.json' => <<<JSON
+                    {
+                      "private": true,
+                      "scripts": {"build": "base"}
+                    }
+
+                    JSON,
                     'head.txt' => "# base\n",
                 ],
                 ['.gitignore' => 'append', 'package.json' => 'append', 'head.txt' => 'prepend'],
@@ -216,7 +222,12 @@ final class ScaffoldRunnerTest
                 'p/layer',
                 [
                     '.gitignore' => "node_modules\n",
-                    'package.json' => "{\n  \"scripts\": {\"build\": \"layer\", \"dev\": \"vite\"}\n}\n",
+                    'package.json' => <<<JSON
+                    {
+                      "scripts": {"build": "layer", "dev": "vite"}
+                    }
+
+                    JSON,
                     'head.txt' => "# layer\n",
                 ],
             )
@@ -255,15 +266,33 @@ final class ScaffoldRunnerTest
             ],
             [
                 ".env\n\nvendor\n\nnode_modules\n",
-                "{\n  \"name\": \"mine\",\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"base\",\n"
-                . "    \"dev\": \"vite\"\n  }\n}\n",
+                <<<JSON
+                {
+                  "name": "mine",
+                  "private": true,
+                  "scripts": {
+                    "build": "base",
+                    "dev": "vite"
+                  }
+                }
+
+                JSON,
                 "# layer\n# base\nbody\n",
                 ['p/layer', 'p/layer', 'p/layer'],
                 [
                     $stubHash("vendor\n\nnode_modules\n"),
                     $stubHash("# layer\n# base\n"),
                     $stubHash(
-                        "{\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"base\",\n    \"dev\": \"vite\"\n  }\n}\n",
+                        <<<JSON
+                        {
+                          "private": true,
+                          "scripts": {
+                            "build": "base",
+                            "dev": "vite"
+                          }
+                        }
+
+                        JSON,
                     ),
                 ],
                 '',

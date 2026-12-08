@@ -50,15 +50,34 @@ final class ManifestLoaderTest
     #[DataSet([true], 'external manifest')]
     public function contributionsKeepTheirJsonTypes(bool $external): void
     {
-        $body = '"copy": ["src"], "composer": {"extra": {"tool": {"options": {}, "labels": {"0": "first"}, '
-            . '"list": ["a"]}}, "scripts": {}, "config": {"sort-packages": true}}';
+        $body = <<<JSON
+        "copy": ["src"],
+        "composer": {
+            "extra": {
+                "tool": {"options": {}, "labels": {"0": "first"}, "list": ["a"]}
+            },
+            "scripts": {},
+            "config": {"sort-packages": true}
+        }
+        JSON;
 
         $this->seed('src/Foo.php');
         $this->seed(
             'composer.json',
             $external
-                ? '{"extra": {"scaffold": {"manifest": "scaffold.json", "composer": {"scripts": {"x": "y"}}}}}'
-                : "{\"extra\": {\"scaffold\": {{$body}}}}",
+                ? <<<JSON
+                {
+                    "extra": {
+                        "scaffold": {
+                            "manifest": "scaffold.json",
+                            "composer": {"scripts": {"x": "y"}}
+                        }
+                    }
+                }
+                JSON
+                : <<<JSON
+                {"extra": {"scaffold": {{$body}}}}
+                JSON,
         );
         $this->seed('scaffold.json', "{{$body}}");
 
@@ -83,12 +102,26 @@ final class ManifestLoaderTest
         $this->seed('config/web.php');
         $this->seed(
             'composer.json',
-            '{"extra": {"scaffold": {"manifest": "scaffold.json", "allowed-packages": ["php-forge/baseline"]}}}',
+            <<<JSON
+            {
+                "extra": {
+                    "scaffold": {
+                        "manifest": "scaffold.json",
+                        "allowed-packages": ["php-forge/baseline"]
+                    }
+                }
+            }
+            JSON,
         );
         $this->seed(
             'scaffold.json',
-            '{"copy": ["src", {"from": "stubs/ecs.php", "to": "ecs.php"}, "config"], "exclude": ["config/web.php"], '
-            . '"modes": {"config/*.php": "preserve", "ecs.php": "append"}}',
+            <<<JSON
+            {
+                "copy": ["src", {"from": "stubs/ecs.php", "to": "ecs.php"}, "config"],
+                "exclude": ["config/web.php"],
+                "modes": {"config/*.php": "preserve", "ecs.php": "append"}
+            }
+            JSON,
         );
 
         $provider = 'php-forge/coding-standard';
@@ -230,7 +263,16 @@ final class ManifestLoaderTest
         $this->seed('src/Foo.php');
         $this->seed(
             'composer.json',
-            '{"extra": {"scaffold": {"copy": ["src"], "composer": {"extra": {"id": 9223372036854775809}}}}}',
+            <<<JSON
+            {
+                "extra": {
+                    "scaffold": {
+                        "copy": ["src"],
+                        "composer": {"extra": {"id": 9223372036854775809}}
+                    }
+                }
+            }
+            JSON,
         );
 
         $loader = $this->loader();

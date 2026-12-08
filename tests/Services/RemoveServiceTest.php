@@ -40,10 +40,33 @@ final class RemoveServiceTest
     /**
      * Root `composer.json` that allows `p/base` and `p/layer`, listed twice, and holds values `p/layer` contributes.
      */
-    private const string ROOT = "{\n  \"scripts\": {\n    \"build\": \"mine\",\n    \"test\": \"phpunit\",\n"
-        . "    \"lint\": [\n      \"own\",\n      \"ecs\"\n    ],\n    \"fix\": [\n      \"own\"\n    ]\n  },\n"
-        . "  \"extra\": {\n    \"scaffold\": {\n      \"allowed-packages\": [\n        \"p/layer\",\n        \"p/base\",\n"
-        . "        \"p/layer\"\n      ],\n      \"ignore\": [\n        \"x.txt\"\n      ]\n    }\n  }\n}";
+    private const string ROOT = <<<JSON
+    {
+      "scripts": {
+        "build": "mine",
+        "test": "phpunit",
+        "lint": [
+          "own",
+          "ecs"
+        ],
+        "fix": [
+          "own"
+        ]
+      },
+      "extra": {
+        "scaffold": {
+          "allowed-packages": [
+            "p/layer",
+            "p/base",
+            "p/layer"
+          ],
+          "ignore": [
+            "x.txt"
+          ]
+        }
+      }
+    }
+    JSON;
 
     /**
      * Ensures a confirmed removal takes every occurrence of the provider out of the list, keeps the rest of the
@@ -70,10 +93,31 @@ final class RemoveServiceTest
                 . self::DIFF . PHP_EOL
                 . ConsoleMessage::ROOT_UPDATED->getMessage('composer.json') . PHP_EOL
                 . ExpectedSummary::withCommand('sync', 1, 0, '1 orphan') . PHP_EOL,
-                "{\n  \"scripts\": {\n    \"build\": \"mine\",\n    \"test\": \"phpunit\",\n    \"lint\": [\n"
-                . "      \"own\",\n      \"ecs\"\n    ],\n    \"fix\": [\n      \"own\"\n    ]\n  },\n  \"extra\": {\n"
-                . "    \"scaffold\": {\n      \"allowed-packages\": [\n        \"p/base\"\n      ],\n      \"ignore\": [\n"
-                . "        \"x.txt\"\n      ]\n    }\n  }\n}",
+                <<<JSON
+                {
+                  "scripts": {
+                    "build": "mine",
+                    "test": "phpunit",
+                    "lint": [
+                      "own",
+                      "ecs"
+                    ],
+                    "fix": [
+                      "own"
+                    ]
+                  },
+                  "extra": {
+                    "scaffold": {
+                      "allowed-packages": [
+                        "p/base"
+                      ],
+                      "ignore": [
+                        "x.txt"
+                      ]
+                    }
+                  }
+                }
+                JSON,
                 "base\n",
                 "only\n",
             ],
@@ -90,21 +134,54 @@ final class RemoveServiceTest
         $project = (new InspectionProject($this->tempDir))
             ->file(
                 'composer.json',
-                '{"extra": {"tools": [{"enabled": true, "name": "lint"}], "scaffold": {"allowed-packages": '
-                . '["p/a", "p/big"]}}}',
+                <<<JSON
+                {
+                    "extra": {
+                        "tools": [{"enabled": true, "name": "lint"}],
+                        "scaffold": {
+                            "allowed-packages": ["p/a", "p/big"]
+                        }
+                    }
+                }
+                JSON,
             )
             ->installed(['p/a' => '1.0.0', 'p/big' => '1.0.0'])
             ->provider('p/a', ['a.txt' => "a\n"])
             ->file(
                 'vendor/p/a/composer.json',
-                '{"extra": {"scaffold": {"copy": ["stubs"], "composer": {"extra": {"tools": [{"name": "lint", '
-                . '"enabled": true}]}}}}}',
+                <<<JSON
+                {
+                    "extra": {
+                        "scaffold": {
+                            "copy": ["stubs"],
+                            "composer": {
+                                "extra": {
+                                    "tools": [{"name": "lint", "enabled": true}]
+                                }
+                            }
+                        }
+                    }
+                }
+                JSON,
             )
             ->provider('p/big', ['b.txt' => "b\n"])
             ->file(
                 'vendor/p/big/composer.json',
-                '{"extra": {"id": 9223372036854775809, "scaffold": {"copy": ["stubs"], "composer": {"extra": '
-                . '{"tools": [{"name": "lint", "enabled": true}]}}}}}',
+                <<<JSON
+                {
+                    "extra": {
+                        "id": 9223372036854775809,
+                        "scaffold": {
+                            "copy": ["stubs"],
+                            "composer": {
+                                "extra": {
+                                    "tools": [{"name": "lint", "enabled": true}]
+                                }
+                            }
+                        }
+                    }
+                }
+                JSON,
             );
 
         $ordered = new BufferedOutputWriter();
@@ -197,7 +274,9 @@ final class RemoveServiceTest
             ->composer([$package])
             ->file(
                 'composer.json',
-                "{\"scripts\": {\"a\": \"b\"}, \"extra\": {\"scaffold\": {\"allowed-packages\": [\"$package\"]}}}",
+                <<<JSON
+                {"scripts": {"a": "b"}, "extra": {"scaffold": {"allowed-packages": ["$package"]}}}
+                JSON,
             )
             ->installed(['p/self' => '1.0.0', 'p/broken' => '1.0.0'])
             ->provider('p/self', ['s.txt' => "s\n"], extends: ['p/self'], composer: ['scripts' => ['a' => 'b']])
@@ -221,8 +300,18 @@ final class RemoveServiceTest
                 '',
                 $reported,
                 true,
-                "{\n    \"scripts\": {\n        \"a\": \"b\"\n    },\n    \"extra\": {\n        \"scaffold\": {\n"
-                . "            \"allowed-packages\": []\n        }\n    }\n}",
+                <<<JSON
+                {
+                    "scripts": {
+                        "a": "b"
+                    },
+                    "extra": {
+                        "scaffold": {
+                            "allowed-packages": []
+                        }
+                    }
+                }
+                JSON,
             ],
             'The provider must be removed, leaving an empty list that has nothing to sync.',
         );
@@ -316,11 +405,27 @@ final class RemoveServiceTest
             ->provider('p/base', ['a.txt' => "base\n"])
             ->file(
                 'vendor/custom/layer/composer.json',
-                '{"extra": {"scaffold": {"copy": ["composer.json"], "extends": ["p/base"]}}}',
+                <<<JSON
+                {
+                    "extra": {
+                        "scaffold": {
+                            "copy": ["composer.json"],
+                            "extends": ["p/base"]
+                        }
+                    }
+                }
+                JSON,
             )
             ->file(
                 'scaffold-lock.json',
-                '{"providers": {"p/layer": {"version": "1.0.0", "path": "vendor/custom/layer"}}, "files": {}}',
+                <<<JSON
+                {
+                    "providers": {
+                        "p/layer": {"version": "1.0.0", "path": "vendor/custom/layer"}
+                    },
+                    "files": {}
+                }
+                JSON,
             );
 
         $out = new BufferedOutputWriter();
@@ -371,7 +476,9 @@ final class RemoveServiceTest
     #[DataSet(['1e400'], 'float beyond the native range')]
     public function throwRuntimeExceptionWhenTheManifestHoldsANumberThatWouldChange(string $number): void
     {
-        $root = '{"extra": {"id": ' . $number . ', "scaffold": {"allowed-packages": ["p/a"]}}}';
+        $root = <<<JSON
+        {"extra": {"id": $number, "scaffold": {"allowed-packages": ["p/a"]}}}
+        JSON;
 
         $project = (new InspectionProject($this->tempDir))
             ->file('composer.json', $root)

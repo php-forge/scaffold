@@ -20,8 +20,15 @@ final class JsonMergeStrategyProvider
      */
     public static function cases(): iterable
     {
-        $provider = "{\n    \"name\": \"stub\",\n    \"scripts\": {\"build\": \"vite build\", \"dev\": \"vite\"},\n"
-            . "    \"files\": [\"dist\", \"src\"],\n    \"private\": true\n}\n";
+        $provider = <<<JSON
+        {
+            "name": "stub",
+            "scripts": {"build": "vite build", "dev": "vite"},
+            "files": ["dist", "src"],
+            "private": true
+        }
+
+        JSON;
 
         yield 'absent consumer takes the provider document as it is' => [
             $provider,
@@ -40,9 +47,33 @@ final class JsonMergeStrategyProvider
         ];
         yield 'missing keys and list items are added with two-space indentation' => [
             $provider,
-            "{\n  \"name\": \"mine\",\n  \"scripts\": {\n    \"dev\": \"mine\"\n  },\n  \"files\": [\n    \"src\"\n  ]\n}\n",
-            "{\n  \"name\": \"mine\",\n  \"scripts\": {\n    \"dev\": \"mine\",\n    \"build\": \"vite build\"\n  },\n"
-            . "  \"files\": [\n    \"src\",\n    \"dist\"\n  ],\n  \"private\": true\n}\n",
+            <<<JSON
+            {
+              "name": "mine",
+              "scripts": {
+                "dev": "mine"
+              },
+              "files": [
+                "src"
+              ]
+            }
+
+            JSON,
+            <<<JSON
+            {
+              "name": "mine",
+              "scripts": {
+                "dev": "mine",
+                "build": "vite build"
+              },
+              "files": [
+                "src",
+                "dist"
+              ],
+              "private": true
+            }
+
+            JSON,
         ];
         yield 'tab indentation, CRLF and a missing final line ending are kept' => [
             '{"a": {"b": 1}, "c": 2}',
@@ -52,7 +83,14 @@ final class JsonMergeStrategyProvider
         yield 'single-line consumer is written with four spaces' => [
             '{"b": {"c": 1}}',
             '{"a": 1}',
-            "{\n    \"a\": 1,\n    \"b\": {\n        \"c\": 1\n    }\n}",
+            <<<JSON
+            {
+                "a": 1,
+                "b": {
+                    "c": 1
+                }
+            }
+            JSON,
         ];
         yield 'consumer wins a scalar, a null and a type mismatch' => [
             '{"a": 2, "b": {"x": 1}, "c": [1], "d": {"y": 1}, "e": 1}',
@@ -62,13 +100,45 @@ final class JsonMergeStrategyProvider
         yield 'list items are compared by value and type, and added once' => [
             '[1, "1", {"a": 1}, {"a": 1}, [1], 2, 2]',
             '["1", {"a": 1}]',
-            "[\n    \"1\",\n    {\n        \"a\": 1\n    },\n    1,\n    [\n        1\n    ],\n    2\n]",
+            <<<JSON
+            [
+                "1",
+                {
+                    "a": 1
+                },
+                1,
+                [
+                    1
+                ],
+                2
+            ]
+            JSON,
         ];
         yield 'slashes, Unicode, floats, empty containers and numeric keys are kept as written' => [
             '{"z": 1}',
-            "{\n  \"url\": \"https://a/b\",\n  \"n\": \"ñ\",\n  \"f\": 1.0,\n  \"o\": {},\n  \"l\": [],\n  \"7\": 7\n}\n",
-            "{\n  \"url\": \"https://a/b\",\n  \"n\": \"ñ\",\n  \"f\": 1.0,\n  \"o\": {},\n  \"l\": [],\n  \"7\": 7,\n"
-            . "  \"z\": 1\n}\n",
+            <<<JSON
+            {
+              "url": "https://a/b",
+              "n": "ñ",
+              "f": 1.0,
+              "o": {},
+              "l": [],
+              "7": 7
+            }
+
+            JSON,
+            <<<JSON
+            {
+              "url": "https://a/b",
+              "n": "ñ",
+              "f": 1.0,
+              "o": {},
+              "l": [],
+              "7": 7,
+              "z": 1
+            }
+
+            JSON,
         ];
         yield 'empty objects on both sides stay objects' => [
             '{"a": {}}',
@@ -78,10 +148,37 @@ final class JsonMergeStrategyProvider
         yield 'list objects are equal whatever the order of their keys, at any depth' => [
             '[{"b": 2, "a": {"y": 1, "x": [{"q": 1, "p": 2}]}}, {"a": 1}, [1, 2], {"0": 1, "1": 2}]',
             '[{"a": {"x": [{"p": 2, "q": 1}], "y": 1}, "b": 2}, [2, 1], [1, 2]]',
-            "[\n    {\n        \"a\": {\n            \"x\": [\n                {\n                    \"p\": 2,\n"
-            . "                    \"q\": 1\n                }\n            ],\n            \"y\": 1\n        },\n"
-            . "        \"b\": 2\n    },\n    [\n        2,\n        1\n    ],\n    [\n        1,\n        2\n    ],\n"
-            . "    {\n        \"a\": 1\n    },\n    {\n        \"0\": 1,\n        \"1\": 2\n    }\n]",
+            <<<JSON
+            [
+                {
+                    "a": {
+                        "x": [
+                            {
+                                "p": 2,
+                                "q": 1
+                            }
+                        ],
+                        "y": 1
+                    },
+                    "b": 2
+                },
+                [
+                    2,
+                    1
+                ],
+                [
+                    1,
+                    2
+                ],
+                {
+                    "a": 1
+                },
+                {
+                    "0": 1,
+                    "1": 2
+                }
+            ]
+            JSON,
         ];
         yield 'list items nested deeper than half the encoder limit are still told apart' => [
             '[' . str_repeat('{"a":', 260) . '2' . str_repeat('}', 260) . ']',
@@ -96,7 +193,13 @@ final class JsonMergeStrategyProvider
         yield 'empty-string key is merged like any other' => [
             '{"": {"a": 1}}',
             '{"": {}}',
-            "{\n    \"\": {\n        \"a\": 1\n    }\n}",
+            <<<JSON
+            {
+                "": {
+                    "a": 1
+                }
+            }
+            JSON,
         ];
     }
 
