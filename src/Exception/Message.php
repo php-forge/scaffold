@@ -370,6 +370,20 @@ enum Message: string
     case REGEX_FAILED = 'Regular expression failed: %s.';
 
     /**
+     * Error when what must go with a change of the root `composer.json` fails, and writing the file back as it was
+     * fails too.
+     */
+    case ROOT_MANIFEST_NOT_RESTORED = '%s %s The project manifest keeps the change, which the lock does not match; '
+        . 'restore it from version control before running the command again.';
+
+    /**
+     * Error when what must go with a change of the root `composer.json` fails, after the file was written back as it
+     * was.
+     */
+    case ROOT_MANIFEST_RESTORED = '%s Project manifest "%s" was written back as it was, so nothing changed; run the '
+        . 'command again once that is fixed.';
+
+    /**
      * Error when the root `composer.json` cannot be written.
      */
     case ROOT_MANIFEST_UNWRITABLE = 'Could not write project manifest "%s".';

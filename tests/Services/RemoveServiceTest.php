@@ -221,7 +221,8 @@ final class RemoveServiceTest
 
     /**
      * Ensures a provider is removed although its manifest cannot be loaded, without a report of contributions, and
-     * although it extends itself, which holds back no removal; the empty list that is left has nothing to sync.
+     * although it extends itself, which holds back no removal; the empty list that is left has nothing to sync, and a
+     * project without a lock is left without one.
      */
     #[DataSet(['p/broken', false], 'manifest that cannot be loaded')]
     #[DataSet(['p/self', true], 'provider that extends itself')]
@@ -250,6 +251,7 @@ final class RemoveServiceTest
                     ConsoleMessage::REMOVE_CONTRIBUTION_LEFT->getMessage('scripts.a', $package) . PHP_EOL,
                 ),
                 str_contains($out->stdoutBuffer, ConsoleMessage::SYNC_NO_ALLOWED_PACKAGES->getMessage() . PHP_EOL),
+                $project->lock()->exists(),
                 file_get_contents("{$this->tempDir}/composer.json"),
             ],
             [
@@ -257,6 +259,7 @@ final class RemoveServiceTest
                 '',
                 $reported,
                 true,
+                false,
                 <<<JSON
                 {
                     "scripts": {

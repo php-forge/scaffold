@@ -9,6 +9,7 @@ use PHPForge\Scaffold\Console\{ExitCode, Message, OutputWriter};
 use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
 use PHPForge\Scaffold\Manifest\{ManifestExpander, ManifestLoader, ManifestSchema};
 use PHPForge\Scaffold\Merge\{JsonMergeStrategy, MergeResult};
+use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use RuntimeException;
 use stdClass;
 use Throwable;
@@ -24,7 +25,8 @@ use function json_encode;
 /**
  * Adds an installed provider to a project: lists it in `extra.scaffold.allowed-packages`, merges what its manifest
  * contributes to the root `composer.json`, and scaffolds its files. The plan is shown first and applied with `--yes`.
- * Packages the provider requires are written to `composer.json` and named; installing them is left to Composer.
+ * Packages the provider requires are written to `composer.json` and named; installing them is left to Composer. What
+ * the merge writes is recorded in `scaffold-lock.json`, so `remove` can take it back.
  */
 final class AddService
 {
@@ -48,7 +50,8 @@ final class AddService
      * @param string $layer Layer of the provider to take, recorded in `extra.scaffold.layer`; an empty string keeps
      * the layer the project already selects, or none.
      *
-     * @throws RuntimeException when `composer.json` cannot be read, merged or written, or the lock cannot be read.
+     * @throws RuntimeException when `composer.json` cannot be read, merged or written, or the lock cannot be read or
+     * written.
      *
      * @return int `1` when the package is not installed, is already added with another layer, is not a provider, has
      * an invalid manifest or no such layer, extends a
@@ -120,6 +123,11 @@ final class AddService
         $root = RootManifest::read($context->projectRoot);
 
         $ours = $root->decode();
+
+        $lock = new LockFile($context->projectRoot);
+
+        // Read before `composer.json` is written, so a lock that cannot be read stops the add first.
+        $record = ContributionRecord::fromLock($lock->composer());
 
         // A package is required once: the section the project chose for it stays, and the provider's is left out.
         $elsewhere = self::elsewhere($ours, $theirs);
@@ -196,7 +204,24 @@ final class AddService
 
         $required = self::required($ours, $document);
 
-        if (!$root->propose($proposed->content, $confirmed, $out, $decorated, $required !== [])) {
+        // What the merge writes is recorded, so `remove` can take back what the project leaves unchanged; a write the
+        // lock cannot record is undone, or a later `add` would find nothing to add and the record would stay lost.
+        $record->record($package, $ours, $theirs);
+
+        $recorded = $record->toLock();
+
+        $commit = $recorded === null
+            ? null
+            : static function () use ($lock, $recorded): void {
+                $lock->write(
+                    [
+                        ...$lock->read(),
+                        'composer' => $recorded,
+                    ],
+                );
+            };
+
+        if (!$root->propose($proposed->content, $confirmed, $out, $decorated, $required !== [], $commit)) {
             return ExitCode::Ok->value;
         }
 

@@ -38,7 +38,8 @@ contribute, in the order they are applied; the last one is the recorded owner. `
 providers applied before; files already written become orphans. A run reports overrides once per pair of providers,
 counting only the override that decides each file in the end; `status` shows `<recorded> -> <next>` for a file that
 another provider ships now, which becomes its owner when a run or `reapply` writes the file. The lock records per file
-`hash` (the destination as scaffold last left it) and `stub-hash` (the provider source at that moment).
+`hash` (the destination as scaffold last left it) and `stub-hash` (the provider source at that moment), and under
+`composer` the values and list items `add` wrote into the root `composer.json`, with the providers that contribute them.
 
 Do not "fix" these intended behaviors:
 
@@ -70,8 +71,13 @@ Do not "fix" these intended behaviors:
   manifest key `composer` (sections `autoload`, `autoload-dev`, `config`, `extra`, `require`, `require-dev`, `scripts`;
   never `extra.scaffold`) without replacing a project value; it names each Composer plugin it would allow. Contributed
   requirements are written, never installed: `add` names the new packages and `composer update` is the next step; a
-  package the project already requires keeps its constraint and its section. `remove` unlists the provider and leaves
-  its contributions in `composer.json`, naming them. No Composer run applies `composer` contributions.
+  package the project already requires keeps its constraint and its section. `add` records what it wrote under the lock
+  key `composer`; `remove` unlists the provider and takes back what the project left as written and no other allowed
+  provider records or contributes (for a package, in either requirement section), drops a section or list `add` created
+  once it is empty, names a value the project changed and leaves it, and names `composer update <packages>` for
+  requirements it took back. It takes nothing back while another allowed provider cannot be read, nor for a provider
+  added before `0.6.0` (no record): it names those contributions. Switch a layer with `remove`, then `add --layer`. No
+  Composer run applies or takes back `composer` contributions.
 - `eject <file>` only previews without `--yes`; an ejected file stays on disk and in the lock, and no run writes it,
   even with `sync --force`, until `reapply <file> --force`.
 - `auto: false`, `composer --no-plugins` and a fresh `--no-dev` install (plugin in `require-dev`) write nothing.

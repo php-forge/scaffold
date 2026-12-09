@@ -9,10 +9,13 @@ use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Filesystem;
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
+use stdClass;
 
 use function array_diff_key;
 use function array_flip;
 use function array_key_exists;
+use function get_object_vars;
+use function in_array;
 use function is_array;
 use function is_file;
 use function is_string;
@@ -23,7 +26,8 @@ use function preg_match;
 use function rtrim;
 
 /**
- * Reads and writes `scaffold-lock.json`, which records the provider and hashes of every scaffolded file.
+ * Reads and writes `scaffold-lock.json`, which records the provider and hashes of every scaffolded file, and under
+ * `composer` what `add` wrote into the root `composer.json`.
  *
  * @phpstan-type LockEntry array{
  *   hash: string,
@@ -51,6 +55,14 @@ final class LockFile
         'source',
         'stub-hash',
     ];
+    /**
+     * Top-level keys that this class manages; {@see self::write()} carries the other ones over from disk.
+     */
+    private const array KEYS = [
+        'composer',
+        'files',
+        'providers',
+    ];
 
     /**
      * @var array{
@@ -59,6 +71,11 @@ final class LockFile
      * }|null Cached lock data to avoid redundant file reads. Set to `null` when the cache is invalidated.
      */
     private array|null $cache = null;
+    /**
+     * @var mixed Value of the top-level `composer` key, decoded with objects kept apart from lists so it is written back
+     * unchanged, or `null` when the lock has none.
+     */
+    private mixed $composer = null;
     /**
      * @var array<string, array<array-key, mixed>> Entry keys outside {@see self::ENTRY_KEYS} found in the lock on disk,
      * keyed by destination.
@@ -76,6 +93,20 @@ final class LockFile
      * @param string $projectRoot Absolute path to the project root that holds `scaffold-lock.json`.
      */
     public function __construct(private readonly string $projectRoot) {}
+
+    /**
+     * Returns the record of what `add` wrote into the root `composer.json`, as the top-level `composer` key holds it.
+     *
+     * @throws RuntimeException when the file exists but cannot be read or decoded as a JSON object.
+     *
+     * @return mixed Value of the key with objects kept apart from lists; `null` when the lock or the key is absent.
+     */
+    public function composer(): mixed
+    {
+        $this->read();
+
+        return $this->composer;
+    }
 
     /**
      * Returns `true` when `scaffold-lock.json` exists on disk.
@@ -148,11 +179,15 @@ final class LockFile
         $unknownKeys = [];
 
         foreach ($decoded as $key => $value) {
-            if (is_string($key) && $key !== 'providers' && $key !== 'files') {
+            if (is_string($key) && !in_array($key, self::KEYS, true)) {
                 $unknownKeys[$key] = $value;
             }
         }
 
+        // Decoded again with objects, so an empty object or one with numeric keys is written back as an object.
+        $exact = json_decode($content);
+
+        $this->composer = $exact instanceof stdClass ? get_object_vars($exact)['composer'] ?? null : null;
         $this->unknownKeys = $unknownKeys;
         $this->unknownEntryKeys = [];
 
@@ -180,9 +215,11 @@ final class LockFile
 
     /**
      * Writes lock data atomically with `providers` and `files` as objects sorted by key, carrying over unknown
-     * top-level keys and the unknown keys of entries still present in `$data`.
+     * top-level keys, the unknown keys of entries still present in `$data`, and the `composer` record unless `$data`
+     * gives one.
      *
-     * @param array<string, mixed> $data Lock data to persist.
+     * @param array<string, mixed> $data Lock data to persist; a `composer` key replaces the record, and `null` there
+     * takes it away.
      *
      * @throws RuntimeException when the data cannot be encoded, the existing lock cannot be read, or the file cannot
      * be written.
@@ -211,13 +248,19 @@ final class LockFile
             }
         }
 
+        $composer = array_key_exists('composer', $data) ? $data['composer'] : $this->composer;
+
         $payload = [
             'providers' => self::sortedMap($data['providers'] ?? []),
             'files' => self::sortedMap($files),
         ];
 
+        if ($composer !== null) {
+            $payload['composer'] = $composer;
+        }
+
         foreach ($data as $key => $value) {
-            if ($key !== 'providers' && $key !== 'files') {
+            if (!in_array($key, self::KEYS, true)) {
                 $payload[$key] = $value;
             }
         }
@@ -229,7 +272,10 @@ final class LockFile
         }
 
         try {
-            $json = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+            $json = json_encode(
+                $payload,
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR,
+            ) . "\n";
         } catch (JsonException $e) {
             throw new RuntimeException(
                 Message::LOCK_ENCODE_FAILED->getMessage($path, $e->getMessage()),
@@ -239,6 +285,9 @@ final class LockFile
         }
 
         Filesystem::writeAtomic($path, $json, Message::LOCK_UNWRITABLE->getMessage($path));
+
+        // A later write of this instance carries the record it has just written, not the one it read.
+        $this->composer = $composer;
     }
 
     /**

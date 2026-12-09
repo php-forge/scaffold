@@ -14,7 +14,7 @@ for the command list and `vendor/bin/scaffold <command> --help` for the options 
 | `sync`      | Applies every allowed provider outside Composer, as `composer install` would.                               |
 | `providers` | Lists the providers recorded in `scaffold-lock.json` with their file counts.                                |
 | `add`       | Lists an installed provider in `allowed-packages`, merges what it contributes to `composer.json` and syncs. |
-| `remove`    | Takes a provider out of `allowed-packages` and syncs; its files change owner or become orphans.             |
+| `remove`    | Takes a provider out of `allowed-packages`, takes back what `add` wrote for it, and syncs.                  |
 
 ## Project root and global options
 
@@ -398,9 +398,10 @@ and records it in `extra.scaffold.layer`:
 vendor/bin/scaffold add acme/starter-frontend --layer=bootstrap --yes
 ```
 
-A project takes one layer of a provider at a time. `add` with another layer of a provider that is already added stops
-and tells you to remove the provider first; `remove` takes the selection away with it and reports what the old layer
-leaves behind. Without `--layer`, `add` keeps the layer the project already selects.
+A project takes one layer of a provider at a time. `add` with another layer of a provider that is already added stops,
+changes nothing and tells you to remove the provider first; `remove` takes the selection away with it, and what the old
+layer contributed to `composer.json`, so the `add` that follows leaves one copy of each entry of the new layer and none
+of the old one. Without `--layer`, `add` keeps the layer the project already selects.
 
 `add` changes the root `composer.json` and nothing else until it syncs:
 
@@ -410,6 +411,8 @@ leaves behind. Without `--layer`, `add` keeps the layer the project already sele
 - What the provider declares under the manifest key [`composer`](providers.md#contributing-to-composerjson) is merged
   like the [`json`](modes.md#json) strategy: keys the project lacks are added, lists take the items they lack, and a
   value the project already has stays. The file keeps its indentation.
+- What the merge writes, and only that, is recorded under the key [`composer`](configuration.md#scaffold-lockjson) of
+  `scaffold-lock.json`, so [`remove`](#remove) can take it back. A value the project already held is not recorded.
 - Packages the provider contributes to `require` or `require-dev` are written, not installed. A package the project
   already requires stays where it is, with its constraint, also when the provider asks for it in the other section.
   After the sync `add` names the packages that are new, and the next step is yours:
@@ -449,6 +452,11 @@ $ vendor/bin/scaffold add acme/layer
 a provider that is not allowed, `allowed-packages` is not a list, or the sync fails. A provider that is already listed
 and contributes nothing new prints a notice and exits with `0`.
 
+When the record cannot be written to `scaffold-lock.json`, `add` writes `composer.json` back as it was, syncs nothing,
+reports the error on stderr and exits with `1`: nothing changed, so run it again once the lock can be written. Should
+writing `composer.json` back fail too, both errors are reported and the file keeps the change; restore it from version
+control. `remove` follows the same rule.
+
 ## remove
 
 ```text
@@ -456,22 +464,42 @@ vendor/bin/scaffold remove <package> [--yes]
 ```
 
 Takes a provider out of `extra.scaffold.allowed-packages`, with the layer the project took of it in
-`extra.scaffold.layer`. Without `--yes` it prints the plan and writes nothing; with `--yes` it writes `composer.json`
-and runs `sync`:
+`extra.scaffold.layer`, and takes back what `add` wrote for it into `composer.json`. Without `--yes` it prints the plan
+and writes nothing; with `--yes` it writes `composer.json`, updates the record in `scaffold-lock.json` and runs `sync`:
 
 - A file another allowed provider also ships goes back to that provider.
 - A file only the removed provider shipped becomes an orphan: it stays on disk, every run lists it, and
   `vendor/bin/scaffold prune --force` deletes the ones you did not edit.
 - When the removal leaves no allowed provider, the sync has nothing to apply and lists no orphan; run
   `vendor/bin/scaffold status` or `vendor/bin/scaffold prune` to see them.
-- What the provider contributed to `composer.json` is never edited. Each contributed value the project still holds is
-  named, for you to review:
-  `[scaffold] composer.json still holds "scripts.test", which "acme/layer" contributes; review it by hand.`
-- The package stays installed; run `composer remove <package>` when you no longer need it.
+- What `add` wrote for the provider into `composer.json`, as `scaffold-lock.json` records it, is taken back where the
+  project still holds it as it was written: a value goes with its key, a list item leaves its list, and a section or a
+  list that `add` created goes once it is empty. `composer.json` returns to what it was before the `add`, in the
+  formatting `add` writes; the diff of the plan shows every line that goes.
+- An entry stays while another allowed provider records it or contributes it too: the same item of the same list, any
+  value at the same key, or for a package a constraint in either `require` or `require-dev`. The lock records the entry
+  for that provider from then on, so removing the last one takes it back.
+- A value you changed stays and is named, for you to review:
+  `[scaffold] composer.json still holds "scripts.test", which "acme/layer" contributes; review it by hand.` A list item
+  you changed is yours: it stays, without a notice.
+- Nothing is taken back while another allowed provider is not installed or cannot be read, since it may need any of it;
+  each contributed value the project still holds is named instead.
+- A provider added before scaffold `0.6.0` has no record: its contributions stay, and each one the project still holds
+  is named.
+- A requirement taken back leaves its package installed, and `composer update --lock` would not uninstall it. The line
+  after the write is then `[scaffold] Updated composer.json.`, and the last line, on stderr, names the update to run. To
+  keep a package a provider required, give it a constraint of your own before you remove the provider.
+
+  ```text
+  [scaffold] composer.json no longer requires acme/runtime; run "composer update acme/runtime" so Composer uninstalls what nothing else requires.
+  ```
+
+- The package of the provider stays installed; run `composer remove <package>` when you no longer need it.
 
 `remove` exits with `1` when the package is not in `allowed-packages`, another allowed provider extends it (remove that
 one first), `composer.json` holds a number beyond the range PHP can represent (it could not be written back unchanged),
-or the sync fails.
+or the sync fails. When the record in `scaffold-lock.json` cannot be updated, `remove` writes `composer.json` back as it
+was and syncs nothing, as [`add`](#add) does, so the provider stays allowed and `remove` can run again.
 
 ## Typical workflow
 

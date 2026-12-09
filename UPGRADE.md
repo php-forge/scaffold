@@ -4,6 +4,35 @@ This file lists, for each release, the changes that need an action from you or t
 runs. Features that need neither are described in the [documentation](README.md#documentation) and the
 [changelog](CHANGELOG.md).
 
+## Upgrading from 0.5.x to 0.6.0
+
+### `remove` takes back what `add` wrote into composer.json
+
+In 0.5.1, `vendor/bin/scaffold remove` left every [`composer`](docs/providers.md#contributing-to-composerjson)
+contribution of the provider in the root `composer.json` and named it. A script that ran a file of the provider then
+failed once `prune` deleted the file:
+
+```text
+Could not open input file: docker/host-user.php
+```
+
+From 0.6.0, `add` records what it writes under a new key, [`composer`](docs/configuration.md#scaffold-lockjson), of
+`scaffold-lock.json`, and `remove` takes back what the project still holds as it was written, unless another allowed
+provider records or contributes it. A section or a list `add` created goes once it is empty. A value the project changed
+stays and is named, as every contribution was before. Run `remove` without `--yes` first: the plan shows each line that
+goes.
+
+A requirement taken back leaves its package installed. `remove` then prints `[scaffold] Updated composer.json.` instead
+of asking for `composer update --lock`, which would not uninstall it, and its last line names the `composer update` to
+run. To keep a package a provider required, give it a constraint of your own before the `remove`.
+
+A provider added with 0.5.1 or earlier has no record, so `remove` leaves its contributions and names them as before;
+take out by hand the ones you no longer need. Running `add` again does not record them, because `composer.json` already
+holds them.
+
+`scaffold-lock.json` keeps its format otherwise: `composer` is one more top-level key, written only after an `add` that
+contributes something, and 0.5.1 keeps it as a key it does not know.
+
 ## Upgrading from 0.4.x to 0.5.x
 
 No change is required: a project and a provider written for 0.4 behave the same on 0.5, and `scaffold-lock.json` keeps

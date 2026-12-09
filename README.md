@@ -43,7 +43,7 @@ Allow the plugin and install it with Composer:
 
 ```bash
 composer config allow-plugins.php-forge/scaffold true
-composer require --dev php-forge/scaffold:^0.5
+composer require --dev php-forge/scaffold:^0.6
 ```
 
 The [Installation Guide](https://github.com/php-forge/scaffold/blob/main/docs/installation.md) covers `--no-dev`
@@ -61,7 +61,7 @@ wins.
     "require-dev": {
         "php-forge/baseline": "^0.2",
         "php-forge/coding-standard": "^0.3",
-        "php-forge/scaffold": "^0.5"
+        "php-forge/scaffold": "^0.6"
     },
     "config": {
         "allow-plugins": {

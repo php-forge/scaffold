@@ -130,7 +130,9 @@ Rules that are checked before anything is written:
 - A layer cannot declare `layers`.
 
 Changing the selection changes what the provider ships: the files only the old layer shipped become orphans (see
-`prune`), and the files of the new layer are written on the next run.
+`prune`), and the files of the new layer are written on the next run. A selection changed by hand leaves the
+[`composer` contributions](#contributing-to-composerjson) of the old layer in `composer.json`; to switch them too, run
+`vendor/bin/scaffold remove <package> --yes`, then `add <package> --layer=<name> --yes`.
 
 ## Contributing to composer.json
 
@@ -164,8 +166,10 @@ allow, a script, an autoload rule.
   says so when the provider asks for another constraint or for the other section.
 - A contribution never replaces a value of the project. Keys the project lacks are added, lists take the items they
   lack, and for anything else the project value stays and `add` says so.
-- [`vendor/bin/scaffold remove`](console.md#remove) does not take the contributions back; it names the ones the project
-  still holds.
+- `add` records in `scaffold-lock.json` what it wrote, and [`vendor/bin/scaffold remove`](console.md#remove) takes back
+  what the project still holds as it was written and no other allowed provider records or contributes; a section or a
+  list `add` created goes once it is empty. A value the project changed stays and `remove` names it. Contributions of a
+  provider added before scaffold `0.6.0` are not recorded: `remove` names them and leaves them.
 
 ## External manifest
 
@@ -305,7 +309,7 @@ Install the provider into a scratch project through a path repository and run th
     "repositories": [{ "type": "path", "url": "../baseline", "options": { "symlink": false } }],
     "require-dev": {
         "php-forge/baseline": "@dev",
-        "php-forge/scaffold": "^0.5"
+        "php-forge/scaffold": "^0.6"
     },
     "config": {
         "allow-plugins": { "php-forge/scaffold": true }
