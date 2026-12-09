@@ -143,7 +143,8 @@ final class ManifestSchema
                 );
             }
 
-            $recommends = $body['recommended'] ?? false;
+            // an explicit `null` is a value of the wrong type, not an absent key.
+            $recommends = array_key_exists('recommended', $body) ? $body['recommended'] : false;
 
             if (!is_bool($recommends)) {
                 throw new RuntimeException(

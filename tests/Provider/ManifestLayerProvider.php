@@ -63,6 +63,19 @@ final class ManifestLayerProvider
             false,
             'Manifest layer "bootstrap" has a "recommended" that is not true or false.',
         ];
+        yield 'recommended is null' => [
+            [
+                'layers' => [
+                    'bootstrap' => [
+                        ...$layer,
+                        'recommended' => null,
+                    ],
+                ],
+            ],
+            'bootstrap',
+            false,
+            'Manifest layer "bootstrap" has a "recommended" that is not true or false.',
+        ];
         yield 'more than one recommended layer' => [
             [
                 'layers' => [
