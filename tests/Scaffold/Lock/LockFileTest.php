@@ -223,16 +223,18 @@ final class LockFileTest
                 'files' => array_map(
                     static fn(array $file): array => ['provider' => $file['provider']],
                     $files,
-                )
+                ),
             ],
         );
 
         Assert::same(
             [
                 array_map(
-                    static fn(array $file): string => $file['provider'], $files),
-                    $lock->read()['files'],
-                ],
+                    static fn(array $file): string => $file['provider'],
+                    $files
+                ),
+                $lock->read()['files'],
+            ],
             [
                 [
                     'a.txt' => 'p/a',
