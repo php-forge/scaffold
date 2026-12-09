@@ -109,6 +109,17 @@ final class MessageProvider
                 ['apache, nginx'],
                 'The provider ships its files through layers; select one of: apache, nginx.',
             ],
+            'MANIFEST_LAYER_RECOMMENDED_INVALID' => [
+                Message::MANIFEST_LAYER_RECOMMENDED_INVALID,
+                ['bootstrap'],
+                'Manifest layer "bootstrap" has a "recommended" that is not true or false.',
+            ],
+            'MANIFEST_LAYER_RECOMMENDED_MANY' => [
+                Message::MANIFEST_LAYER_RECOMMENDED_MANY,
+                ['bootstrap, plain'],
+                'Manifest "layers" recommends more than one layer (bootstrap, plain); a provider recommends at most '
+                . 'one.',
+            ],
             'MANIFEST_LAYER_SUMMARY_INVALID' => [
                 Message::MANIFEST_LAYER_SUMMARY_INVALID,
                 ['bootstrap'],

@@ -50,6 +50,40 @@ final class ManifestLayerProvider
             false,
             'Manifest layer "bootstrap" must be an object.',
         ];
+        yield 'recommended is not a boolean' => [
+            [
+                'layers' => [
+                    'bootstrap' => [
+                        ...$layer,
+                        'recommended' => 'yes',
+                    ],
+                ],
+            ],
+            'bootstrap',
+            false,
+            'Manifest layer "bootstrap" has a "recommended" that is not true or false.',
+        ];
+        yield 'more than one recommended layer' => [
+            [
+                'layers' => [
+                    'bootstrap' => [
+                        ...$layer,
+                        'recommended' => true,
+                    ],
+                    'inertia' => [
+                        ...$layer,
+                        'recommended' => false,
+                    ],
+                    'plain' => [
+                        ...$layer,
+                        'recommended' => true,
+                    ],
+                ],
+            ],
+            'inertia',
+            false,
+            'Manifest "layers" recommends more than one layer (bootstrap, plain); a provider recommends at most one.',
+        ];
         yield 'summary is not a string' => [
             [
                 'layers' => [
@@ -221,6 +255,7 @@ final class ManifestLayerProvider
         $layers = [
             'bootstrap' => [
                 'summary' => 'Bootstrap 6 views.',
+                'recommended' => true,
                 'requires-tools' => ['npm'],
                 'copy' => [
                     'css', [
@@ -238,7 +273,10 @@ final class ManifestLayerProvider
                 'merge' => ['.gitignore' => 'list'],
                 'composer' => ['scripts' => ['serve' => 'layer']],
             ],
-            'plain' => ['copy' => ['plain']],
+            'plain' => [
+                'recommended' => false,
+                'copy' => ['plain'],
+            ],
         ];
 
         yield 'provider without layers' => [

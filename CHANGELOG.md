@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.5.1 Under development
 
+- feat: a layer can be marked `recommended`, so a tool that offers the choice knows which one to preselect.
+
 ## 0.5.0 December 08, 2026
 
 - feat: a provider can ship `layers`; a project selects one per provider with `extra.scaffold.layer`.
