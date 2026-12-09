@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.5.1 Under development
+## 0.5.1 December 08, 2026
 
 - feat: a layer can be marked `recommended`, so a tool that offers the choice knows which one to preselect.
 
