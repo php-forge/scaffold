@@ -91,6 +91,7 @@ variant. Declare them under `layers`; each layer is a manifest of its own:
     "layers": {
         "bootstrap": {
             "summary": "Bootstrap 6 views, styles and scripts.",
+            "recommended": true,
             "requires-tools": ["npm"],
             "copy": ["layers/bootstrap"],
             "modes": { ".gitignore": "append" }
@@ -112,8 +113,10 @@ What the project gets is the body of the provider with the selected layer laid o
 
 - `copy`, `exclude`, `extends` and `remove` of the layer follow the ones of the provider.
 - An entry of `modes` or `merge`, or a section of `composer`, replaces the entry of the provider with the same name.
-- `summary` (a string) and `requires-tools` (a list of executable names) describe the layer to a tool that offers the
-  choice; scaffold checks their shape and does nothing else with them.
+- `summary` (a string), `requires-tools` (a list of executable names) and `recommended` (`true` or `false`) describe the
+  layer to a tool that offers the choice; scaffold checks their shape and does nothing else with them. A provider
+  recommends at most one layer, the one a chooser offers already selected; a project still gets a layer only by
+  selecting it.
 
 Rules that are checked before anything is written:
 

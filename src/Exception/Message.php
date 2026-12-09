@@ -195,6 +195,17 @@ enum Message: string
     case MANIFEST_LAYER_NONE = 'The project selects the layer "%s" of a provider that declares no layers.';
 
     /**
+     * Error when the `recommended` of a layer is not a boolean.
+     */
+    case MANIFEST_LAYER_RECOMMENDED_INVALID = 'Manifest layer "%s" has a "recommended" that is not true or false.';
+
+    /**
+     * Error when a provider recommends more than one of its layers.
+     */
+    case MANIFEST_LAYER_RECOMMENDED_MANY = 'Manifest "layers" recommends more than one layer (%s); a provider '
+        . 'recommends at most one.';
+
+    /**
      * Error when a provider ships files only through its layers and the project selects none.
      */
     case MANIFEST_LAYER_REQUIRED = 'The provider ships its files through layers; select one of: %s.';

@@ -18,9 +18,11 @@ use function array_is_list;
 use function array_key_exists;
 use function array_keys;
 use function array_replace;
+use function count;
 use function implode;
 use function in_array;
 use function is_array;
+use function is_bool;
 use function is_string;
 use function sort;
 
@@ -67,6 +69,7 @@ final class ManifestSchema
      * Keys of a layer that describe it to whoever offers the choice, and take no part in what it ships.
      */
     private const array LAYER_KEYS = [
+        'recommended',
         'requires-tools',
         'summary',
     ];
@@ -106,8 +109,9 @@ final class ManifestSchema
      * @param string|null $layer Layer the project selects, or `null` for none.
      * @param bool $inline Whether the consumer-side keys may share the block, as in {@see self::validate()}.
      *
-     * @throws RuntimeException when `layers` or a layer is malformed, a layer does not validate, the selected layer
-     * does not exist, or no layer is selected and the provider ships files only through its layers.
+     * @throws RuntimeException when `layers` or a layer is malformed, a layer does not validate, more than one layer
+     * is recommended, the selected layer does not exist, or no layer is selected and the provider ships files only
+     * through its layers.
      *
      * @return array<mixed> Raw manifest to pass to {@see self::validate()}.
      */
@@ -124,6 +128,7 @@ final class ManifestSchema
         }
 
         $resolved = [];
+        $recommended = [];
 
         foreach ($layers as $name => $body) {
             if (!is_array($body) || ($body !== [] && array_is_list($body))) {
@@ -136,6 +141,19 @@ final class ManifestSchema
                 throw new RuntimeException(
                     Message::MANIFEST_LAYER_SUMMARY_INVALID->getMessage($name),
                 );
+            }
+
+            // an explicit `null` is a value of the wrong type, not an absent key.
+            $recommends = array_key_exists('recommended', $body) ? $body['recommended'] : false;
+
+            if (!is_bool($recommends)) {
+                throw new RuntimeException(
+                    Message::MANIFEST_LAYER_RECOMMENDED_INVALID->getMessage($name),
+                );
+            }
+
+            if ($recommends) {
+                $recommended[] = $name;
             }
 
             $tools = $body['requires-tools'] ?? [];
@@ -153,6 +171,13 @@ final class ManifestSchema
             $resolved[$name] = self::overlay($raw, array_diff_key($body, array_flip(self::LAYER_KEYS)));
 
             $this->validate($resolved[$name], $inline);
+        }
+
+        // The recommended layer is what a chooser offers already selected, so a provider names at most one.
+        if (count($recommended) > 1) {
+            throw new RuntimeException(
+                Message::MANIFEST_LAYER_RECOMMENDED_MANY->getMessage(implode(', ', $recommended)),
+            );
         }
 
         if ($layer === null) {
