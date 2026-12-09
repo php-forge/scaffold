@@ -123,7 +123,7 @@ final class ContributionRecordProvider
             JSON,
             <<<JSON
             {
-                "created": [["autoload"]],
+                "created": [["autoload"], ["autoload", "psr-4"], ["autoload", "files"]],
                 "entries": [
                     {"path": ["autoload", "psr-4", "app/"], "value": "src/", "providers": ["p/a"]},
                     {"path": ["autoload", "files"], "item": "helpers.php", "providers": ["p/a"]}
@@ -401,7 +401,13 @@ final class ContributionRecordProvider
         yield 'containers the merge created go when taking back leaves them empty' => [
             <<<JSON
             {
-                "created": [["scripts"], ["extra", "tool"], ["config", "kept"]],
+                "created": [
+                    ["scripts"],
+                    ["scripts", "a"],
+                    ["extra", "tool"],
+                    ["extra", "tool", "options"],
+                    ["config", "kept"]
+                ],
                 "entries": [
                     {"path": ["scripts", "a"], "item": "x", "providers": ["p/a"]},
                     {"path": ["extra", "tool", "options", "level"], "value": 1, "providers": ["p/a"]},
@@ -471,6 +477,31 @@ final class ContributionRecordProvider
                 "entries": [
                     {"path": ["scripts", "a"], "item": "x", "providers": ["p/b"]},
                     {"path": ["scripts", "a"], "item": "z", "providers": ["p/c"]}
+                ]
+            }
+            JSON,
+        ];
+        yield 'container the project added inside a created one stays' => [
+            <<<JSON
+            {
+                "created": [["extra", "tool"]],
+                "entries": [
+                    {"path": ["extra", "tool", "level"], "value": 1, "providers": ["p/b"]},
+                    {"path": ["extra", "tool", "options", "flag"], "value": true, "providers": ["p/a"]}
+                ]
+            }
+            JSON,
+            '{"extra": {"tool": {"level": 1, "options": {"flag": true}}}}',
+            [
+                'p/b' => '{}',
+            ],
+            '{"extra": {"tool": {"level": 1, "options": {}}}}',
+            [],
+            <<<JSON
+            {
+                "created": [["extra", "tool"]],
+                "entries": [
+                    {"path": ["extra", "tool", "level"], "value": 1, "providers": ["p/b"]}
                 ]
             }
             JSON,

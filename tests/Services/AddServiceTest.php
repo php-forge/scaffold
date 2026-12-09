@@ -29,7 +29,10 @@ use function is_file;
 use function json_decode;
 use function json_encode;
 use function mkdir;
+use function rmdir;
 use function str_contains;
+use function str_ends_with;
+use function str_starts_with;
 use function strstr;
 
 /**
@@ -167,6 +170,66 @@ final class AddServiceTest
     }
 
     /**
+     * Ensures an add whose record cannot be written puts `composer.json` back as it was, claims no update, syncs
+     * nothing, and records the contributions when it runs again once the lock can be written.
+     */
+    public function addWhoseRecordCannotBeWrittenChangesNothingAndCanRunAgain(): void
+    {
+        $project = $this->project();
+
+        $lock = $project->lock()->getPath();
+
+        // A non-empty directory at the lock path reads as no lock and makes writing one fail.
+        mkdir("{$lock}/entry", 0o777, true);
+
+        $out = new BufferedOutputWriter();
+
+        $message = null;
+
+        try {
+            (new AddService())->run($project->context(), $out, 'p/layer', true);
+        } catch (RuntimeException $e) {
+            $message = $e->getMessage();
+        }
+
+        $failed = [
+            file_get_contents("{$this->tempDir}/composer.json"),
+            is_file("{$this->tempDir}/a.txt"),
+        ];
+
+        rmdir("{$lock}/entry");
+        rmdir($lock);
+
+        Assert::same(
+            [
+                str_starts_with((string) $message, Message::LOCK_UNWRITABLE->getMessage($lock)),
+                str_ends_with(
+                    (string) $message,
+                    Message::ROOT_MANIFEST_RESTORED->getMessage('', RootManifest::read($this->tempDir)->path),
+                ),
+                str_contains($out->stdoutBuffer, 'Updated composer.json'),
+                $failed,
+                (new AddService())->run($project->context(), new BufferedOutputWriter(), 'p/layer', true),
+                file_get_contents("{$this->tempDir}/composer.json"),
+                $project->lock()->composer() !== null,
+            ],
+            [
+                true,
+                true,
+                false,
+                [
+                    Fixture::json(self::ROOT),
+                    false,
+                ],
+                0,
+                Fixture::json(self::ROOT_WITH_LAYER),
+                true,
+            ],
+            'The failed add must leave the manifest as it was, and the next one must write and record it.',
+        );
+    }
+
+    /**
      * Ensures a provider cannot be listed when `allowed-packages` is not a list, which the merge leaves alone.
      */
     public function allowedPackagesThatIsNotAListIsAnError(): void
@@ -223,7 +286,7 @@ final class AddServiceTest
                     json_decode(
                         <<<JSON
                         {
-                            "created": [["autoload"]],
+                            "created": [["autoload"], ["autoload", "psr-4"]],
                             "entries": [
                                 {"path": ["config", "allow-plugins", "x/plugin"], "value": true, "providers": ["p/layer"]},
                                 {"path": ["config", "allow-plugins", "z/off"], "value": false, "providers": ["p/layer"]},

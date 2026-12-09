@@ -309,7 +309,7 @@ Install the provider into a scratch project through a path repository and run th
     "repositories": [{ "type": "path", "url": "../baseline", "options": { "symlink": false } }],
     "require-dev": {
         "php-forge/baseline": "@dev",
-        "php-forge/scaffold": "^0.5"
+        "php-forge/scaffold": "^0.6"
     },
     "config": {
         "allow-plugins": { "php-forge/scaffold": true }

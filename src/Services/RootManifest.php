@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Services;
 
+use Closure;
 use PHPForge\Diff\UnifiedDiffRenderer;
 use PHPForge\Scaffold\Config\{ProjectConfig, ProjectContext, VendorDirResolver};
 use PHPForge\Scaffold\Console\{DiffColorizer, Message, OutputWriter};
@@ -16,7 +17,8 @@ use function basename;
 
 /**
  * Represents the root `composer.json` of a project as the `add` and `remove` commands edit it: its content is shown
- * as a diff before anything is written, and written only when the change is confirmed.
+ * as a diff before anything is written, written only when the change is confirmed, and written back as it was when
+ * what must go with the change fails.
  */
 final readonly class RootManifest
 {
@@ -65,6 +67,9 @@ final readonly class RootManifest
      * Prints the diff between the content on disk and `$proposed`, then writes `$proposed` when `$confirmed`, or
      * tells how to confirm.
      *
+     * With `$commit`, the write stands only once `$commit` succeeds too: when it fails, the file is written back as it
+     * was read and the write is not reported, so the command changes nothing and can run again.
+     *
      * @param string $proposed Content the file would have.
      * @param bool $confirmed Whether to write the file; `false` only shows the plan.
      * @param OutputWriter $out Output sink.
@@ -72,8 +77,11 @@ final readonly class RootManifest
      * @param bool $requires Whether `$proposed` requires packages that are not installed yet, or no longer requires
      * packages that are, so the notice of the write does not ask for a lock refresh, which would install or uninstall
      * nothing.
+     * @param (Closure(): void)|null $commit Work that must succeed with the write, such as recording in the lock what
+     * the write contributes; `null` for none.
      *
-     * @throws RuntimeException when the file cannot be written.
+     * @throws RuntimeException when the file cannot be written, or `$commit` fails; the message then also tells whether
+     * the file is back as it was.
      *
      * @return bool `true` when the file was written, `false` when the change was only shown.
      */
@@ -83,6 +91,7 @@ final readonly class RootManifest
         OutputWriter $out,
         bool $decorated,
         bool $requires = false,
+        Closure|null $commit = null,
     ): bool {
         $name = basename($this->path);
 
@@ -105,6 +114,14 @@ final readonly class RootManifest
             $proposed,
             ExceptionMessage::ROOT_MANIFEST_UNWRITABLE->getMessage($this->path),
         );
+
+        if ($commit !== null) {
+            try {
+                $commit();
+            } catch (RuntimeException $e) {
+                throw $this->restore($e);
+            }
+        }
 
         $out->writeStdout(
             ($requires ? Message::ROOT_UPDATED_WITH_REQUIREMENTS : Message::ROOT_UPDATED)->getMessage($name),
@@ -129,6 +146,35 @@ final readonly class RootManifest
         return new self(
             $path,
             Filesystem::read($path, ExceptionMessage::CONFIG_MANIFEST_UNREADABLE->getMessage($path)),
+        );
+    }
+
+    /**
+     * Writes the file back as it was read, after `$failure` stopped the change written to it.
+     *
+     * @param RuntimeException $failure Error that stopped the change.
+     *
+     * @return RuntimeException Error that reports `$failure` and whether the file is back as it was, with the error of
+     * writing it back when that fails too.
+     */
+    private function restore(RuntimeException $failure): RuntimeException
+    {
+        try {
+            Filesystem::writeAtomic(
+                $this->path,
+                $this->content,
+                ExceptionMessage::ROOT_MANIFEST_UNWRITABLE->getMessage($this->path),
+            );
+        } catch (RuntimeException $e) {
+            return new RuntimeException(
+                ExceptionMessage::ROOT_MANIFEST_NOT_RESTORED->getMessage($failure->getMessage(), $e->getMessage()),
+                previous: $failure,
+            );
+        }
+
+        return new RuntimeException(
+            ExceptionMessage::ROOT_MANIFEST_RESTORED->getMessage($failure->getMessage(), $this->path),
+            previous: $failure,
         );
     }
 }

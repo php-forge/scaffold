@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Services;
 
 use PHPForge\Scaffold\Console\Message;
+use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
 use PHPForge\Scaffold\Merge\JsonMergeStrategy;
 use PHPForge\Scaffold\Scaffold\Lock\LockFile;
-use PHPForge\Scaffold\Services\{AddService, ContributionRecord, PruneService, RemoveService};
+use PHPForge\Scaffold\Services\{AddService, ContributionRecord, PruneService, RemoveService, RootManifest};
 use PHPForge\Scaffold\Tests\Provider\RemoveContributionsProvider;
-use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, InspectionProject, TempDirectoryTrait};
+use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, HookedOutputWriter, InspectionProject, TempDirectoryTrait};
+use RuntimeException;
 use stdClass;
 use Testo\Assert;
 use Testo\Codecov\Covers;
@@ -26,8 +28,12 @@ use function is_file;
 use function json_decode;
 use function json_encode;
 use function mkdir;
+use function rmdir;
 use function str_contains;
+use function str_ends_with;
+use function str_starts_with;
 use function strstr;
+use function unlink;
 
 /**
  * Unit tests for {@see RemoveService} taking back what {@see AddService} wrote into the root `composer.json` and the
@@ -244,6 +250,55 @@ final class RemoveContributionsTest
                 null,
             ],
             'No script may name the pruned file, and removing both providers must give back the manifest it had.',
+        );
+    }
+
+    /**
+     * Ensures an object the project added inside an object a provider created stays when another provider that wrote
+     * into it is removed, and when the provider that created the outer object is removed too.
+     */
+    public function containerTheProjectAddedInsideACreatedOneStays(): void
+    {
+        $project = $this->project()
+            ->installed(['p/base' => '1.0.0', 'p/a' => '1.0.0', 'p/b' => '1.0.0'])
+            ->provider('p/a', ['a.txt' => "a\n"], composer: ['extra' => ['tool' => ['level' => 1]]])
+            ->provider('p/b', ['b.txt' => "b\n"], composer: ['extra' => ['tool' => ['options' => ['flag' => true]]]]);
+
+        $add = new AddService();
+        $remove = new RemoveService();
+
+        $add->run($project->context(), new BufferedOutputWriter(), 'p/a', true);
+
+        $added = (string) file_get_contents("{$this->tempDir}/composer.json");
+
+        $project->file(
+            'composer.json',
+            JsonMergeStrategy::encodeLike(self::with(json_decode($added), ['extra', 'tool', 'options'], new stdClass()), $added),
+        );
+
+        $add->run($project->context(), new BufferedOutputWriter(), 'p/b', true);
+        $remove->run($project->context(), new BufferedOutputWriter(), 'p/b', true);
+
+        $tool = json_encode(JsonMergeStrategy::at(json_decode((string) file_get_contents("{$this->tempDir}/composer.json")), 'extra', 'tool'));
+
+        $remove->run($project->context(), new BufferedOutputWriter(), 'p/a', true);
+
+        Assert::same(
+            [
+                $tool,
+                json_encode(
+                    JsonMergeStrategy::at(
+                        json_decode((string) file_get_contents("{$this->tempDir}/composer.json")),
+                        'extra',
+                        'tool',
+                    ),
+                ),
+            ],
+            [
+                '{"level":1,"options":{}}',
+                '{"options":{}}',
+            ],
+            'The object the project added must stay through both removals.',
         );
     }
 
@@ -504,6 +559,70 @@ final class RemoveContributionsTest
                 null,
             ],
             'Every contribution must stay, be named once and leave the record.',
+        );
+    }
+
+    /**
+     * Ensures a remove whose record cannot be written puts `composer.json` back as it was, claims no update, syncs
+     * nothing, and takes the provider back when it runs again once the lock can be written.
+     */
+    public function removeWhoseRecordCannotBeWrittenChangesNothingAndCanRunAgain(): void
+    {
+        $project = $this->project();
+
+        (new AddService())->run($project->context(), new BufferedOutputWriter(), 'p/all', true);
+
+        $added = file_get_contents("{$this->tempDir}/composer.json");
+        $path = $project->lock()->getPath();
+        $lock = (string) file_get_contents($path);
+
+        // Once the plan is shown, a non-empty directory takes the place of the lock, so writing the record fails.
+        $out = new HookedOutputWriter(
+            '--- a/composer.json',
+            static function () use ($path): void {
+                unlink($path);
+                mkdir("{$path}/entry", 0o777, true);
+            },
+        );
+
+        $message = null;
+
+        try {
+            (new RemoveService())->run($project->context(), $out, 'p/all', true);
+        } catch (RuntimeException $e) {
+            $message = $e->getMessage();
+        }
+
+        $failed = file_get_contents("{$this->tempDir}/composer.json");
+
+        rmdir("{$path}/entry");
+        rmdir($path);
+
+        $project->file('scaffold-lock.json', $lock);
+
+        Assert::same(
+            [
+                str_starts_with((string) $message, ExceptionMessage::LOCK_UNWRITABLE->getMessage($path)),
+                str_ends_with(
+                    (string) $message,
+                    ExceptionMessage::ROOT_MANIFEST_RESTORED->getMessage('', RootManifest::read($this->tempDir)->path),
+                ),
+                str_contains($out->stdoutBuffer, 'Updated composer.json'),
+                $failed,
+                (new RemoveService())->run($project->context(), new BufferedOutputWriter(), 'p/all', true),
+                file_get_contents("{$this->tempDir}/composer.json"),
+                $project->lock()->composer(),
+            ],
+            [
+                true,
+                true,
+                false,
+                $added,
+                0,
+                self::ROOT,
+                null,
+            ],
+            'The failed remove must leave the manifest as it was, and the next one must take the provider back.',
         );
     }
 

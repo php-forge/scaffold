@@ -29,7 +29,8 @@ use function json_encode;
  *
  * An entry is a list item the merge appended, or a value it wrote at a key the project lacked, with the providers that
  * contribute it; a list or an object written whole is recorded as its items and the values inside it. The containers
- * the merge created are recorded too: one that taking back leaves empty goes, and one the project had stays.
+ * the merge created are recorded too, each by its own path: one that taking back leaves empty goes, and one the project
+ * had, or added inside a created one, stays.
  *
  * @phpstan-type Entry array{
  *   path: non-empty-list<string>,
@@ -275,14 +276,20 @@ final class ContributionRecord
     }
 
     /**
-     * Removes the container at `$path` when it is empty and the merge created it, and so on up to the document.
+     * Removes the container at `$path` when it is empty and the merge created it, and so on up to the document. A
+     * container is taken for created only when its own path is recorded, so one the project added inside a created
+     * container stays.
      *
      * @param stdClass $document Decoded `composer.json` of the project; changed in place.
      * @param list<string> $path Keys of the container.
      */
     private function dropEmpty(stdClass $document, array $path): void
     {
-        while ($path !== [] && !self::isFilled(JsonMergeStrategy::at($document, ...$path)) && $this->isCreated($path)) {
+        while (
+            $path !== []
+            && !self::isFilled(JsonMergeStrategy::at($document, ...$path))
+            && in_array($path, $this->created, true)
+        ) {
             $key = array_pop($path);
             $parent = JsonMergeStrategy::at($document, ...$path);
 
@@ -307,24 +314,6 @@ final class ContributionRecord
         $parent = JsonMergeStrategy::at($document, ...$path);
 
         return $parent instanceof stdClass && array_key_exists($key, get_object_vars($parent));
-    }
-
-    /**
-     * Returns whether the merge created the container at `$path` or one that holds it.
-     *
-     * @param list<string> $path Keys of the container.
-     *
-     * @return bool `true` when a recorded container holds `$path` or is it, `false` otherwise.
-     */
-    private function isCreated(array $path): bool
-    {
-        foreach ($this->created as $container) {
-            if (self::within($path, $container)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
@@ -388,11 +377,6 @@ final class ContributionRecord
                 $at = [...$path, (string) $key];
 
                 if (!array_key_exists($key, $own)) {
-                    // The value is written whole at a key the project lacks, so a list or an object there is new.
-                    if (self::isFilled($value) && !in_array($at, $this->created, true)) {
-                        $this->created[] = $at;
-                    }
-
                     $this->written($provider, $value, $at);
                 } elseif (is_array($own[$key]) && is_array($value)) {
                     $present = array_map(JsonMergeStrategy::signature(...), $own[$key]);
@@ -551,7 +535,8 @@ final class ContributionRecord
 
     /**
      * Records a value the merge wrote whole at `$path`: the items of a list, the values inside an object, or the value
-     * itself when it is neither or is empty.
+     * itself when it is neither or is empty. Every list and object with something in it, at any depth, is recorded as
+     * a container the merge created.
      *
      * @param string $provider Composer package name of the provider.
      * @param mixed $value Decoded value.
@@ -560,6 +545,10 @@ final class ContributionRecord
     private function written(string $provider, mixed $value, array $path): void
     {
         $fields = $value instanceof stdClass ? get_object_vars($value) : [];
+
+        if (self::isFilled($value) && !in_array($path, $this->created, true)) {
+            $this->created[] = $path;
+        }
 
         if (is_array($value) && $value !== []) {
             foreach ($value as $item) {

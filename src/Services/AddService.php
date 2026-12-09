@@ -204,20 +204,25 @@ final class AddService
 
         $required = self::required($ours, $document);
 
-        if (!$root->propose($proposed->content, $confirmed, $out, $decorated, $required !== [])) {
-            return ExitCode::Ok->value;
-        }
-
-        // What the merge wrote is recorded, so `remove` can take back what the project leaves unchanged.
+        // What the merge writes is recorded, so `remove` can take back what the project leaves unchanged; a write the
+        // lock cannot record is undone, or a later `add` would find nothing to add and the record would stay lost.
         $record->record($package, $ours, $theirs);
 
-        if ($record->toLock() !== null) {
-            $lock->write(
-                [
-                    ...$lock->read(),
-                    'composer' => $record->toLock(),
-                ],
-            );
+        $recorded = $record->toLock();
+
+        $commit = $recorded === null
+            ? null
+            : static function () use ($lock, $recorded): void {
+                $lock->write(
+                    [
+                        ...$lock->read(),
+                        'composer' => $recorded,
+                    ],
+                );
+            };
+
+        if (!$root->propose($proposed->content, $confirmed, $out, $decorated, $required !== [], $commit)) {
+            return ExitCode::Ok->value;
         }
 
         $exitCode = (new SyncService())->run($root->contextAfterWrite($context), $out);

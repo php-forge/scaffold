@@ -126,13 +126,16 @@ final class RemoveService
 
         $proposed = JsonMergeStrategy::encodeLike($document, $root->content);
 
-        if (!$root->propose($proposed, $confirmed, $out, $decorated, $released !== [])) {
-            return ExitCode::Ok->value;
-        }
+        // The entries taken back, and the ones of the provider that stay in the project, leave the record. A write the
+        // lock cannot follow is undone, or the provider would be unlisted with its entries still recorded and unsynced.
+        $commit = $lock->composer() === null
+            ? null
+            : static function () use ($lock, $record): void {
+                $lock->write([...$lock->read(), 'composer' => $record->toLock()]);
+            };
 
-        // The entries taken back, and the ones of the provider that stay in the project, leave the record.
-        if ($lock->composer() !== null) {
-            $lock->write([...$lock->read(), 'composer' => $record->toLock()]);
+        if (!$root->propose($proposed, $confirmed, $out, $decorated, $released !== [], $commit)) {
+            return ExitCode::Ok->value;
         }
 
         $exitCode = (new SyncService())->run($root->contextAfterWrite($context), $out);

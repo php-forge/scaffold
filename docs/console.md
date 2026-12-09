@@ -452,6 +452,11 @@ $ vendor/bin/scaffold add acme/layer
 a provider that is not allowed, `allowed-packages` is not a list, or the sync fails. A provider that is already listed
 and contributes nothing new prints a notice and exits with `0`.
 
+When the record cannot be written to `scaffold-lock.json`, `add` writes `composer.json` back as it was, syncs nothing,
+reports the error on stderr and exits with `1`: nothing changed, so run it again once the lock can be written. Should
+writing `composer.json` back fail too, both errors are reported and the file keeps the change; restore it from version
+control. `remove` follows the same rule.
+
 ## remove
 
 ```text
@@ -493,7 +498,8 @@ and writes nothing; with `--yes` it writes `composer.json`, updates the record i
 
 `remove` exits with `1` when the package is not in `allowed-packages`, another allowed provider extends it (remove that
 one first), `composer.json` holds a number beyond the range PHP can represent (it could not be written back unchanged),
-or the sync fails.
+or the sync fails. When the record in `scaffold-lock.json` cannot be updated, `remove` writes `composer.json` back as it
+was and syncs nothing, as [`add`](#add) does, so the provider stays allowed and `remove` can run again.
 
 ## Typical workflow
 

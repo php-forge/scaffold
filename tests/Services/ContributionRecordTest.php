@@ -145,7 +145,7 @@ final class ContributionRecordTest
             self::normalize(
                 <<<JSON
                 {
-                    "created": [["scripts"]],
+                    "created": [["scripts"], ["scripts", "a"]],
                     "entries": [
                         {"path": ["scripts", "a"], "item": "x", "providers": ["p/a", "p/b"]},
                         {"path": ["scripts", "b"], "value": "y", "providers": ["p/a", "p/b"]}
