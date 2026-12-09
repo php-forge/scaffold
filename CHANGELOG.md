@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.6.1 Under development
+
 ## 0.6.0 December 09, 2026
 
 - fix!: `remove` takes back what `add` wrote into `composer.json` and the project left unchanged, as `scaffold-lock.json` now records it.
