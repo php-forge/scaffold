@@ -33,6 +33,8 @@ holds them.
 `scaffold-lock.json` keeps its format otherwise: `composer` is one more top-level key, written only after an `add` that
 contributes something, and 0.5.1 keeps it as a key it does not know.
 
+Raise the constraint to `^0.6` and run `composer update php-forge/scaffold`.
+
 ## Upgrading from 0.4.x to 0.5.x
 
 No change is required: a project and a provider written for 0.4 behave the same on 0.5, and `scaffold-lock.json` keeps
