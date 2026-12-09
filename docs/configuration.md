@@ -140,8 +140,9 @@ the project takes of it:
 ## scaffold-lock.json
 
 Every run that applies files writes `scaffold-lock.json` at the project root. It records which provider owns each file,
-how it was written, and the hashes that scaffold compares against on the next run. Commit it: `status`, `diff`, `prune`
-and the user-modified detection of every clone and CI job read it.
+how it was written, and the hashes that scaffold compares against on the next run; `add` adds what it wrote into the
+root `composer.json`. Commit it: `status`, `diff`, `prune`, `remove` and the user-modified detection of every clone and
+CI job read it.
 
 Excerpt from a project that installed `php-forge/baseline` and `php-forge/coding-standard` with an existing `ecs.php`:
 
@@ -204,9 +205,48 @@ Excerpt from a project that installed `php-forge/baseline` and `php-forge/coding
 | `ejected`   | `true` after `vendor/bin/scaffold eject <file> --yes`: no run writes the file until `reapply <file> --force`.           |
 | `adopted`   | `true` for a `preserve` file that existed before scaffold tracked it.                                                   |
 
+`composer` records what [`add`](console.md#add) wrote into the root `composer.json`, so [`remove`](console.md#remove)
+can take it back. It is present once an `add` wrote a contribution, and goes when the last recorded entry does. Excerpt,
+with its short lists on one line, after `add acme/runtime --yes` in a project whose `post-install-cmd` already held a
+script of its own:
+
+```json
+{
+    "composer": {
+        "created": [["scripts", "post-update-cmd"]],
+        "entries": [
+            {
+                "path": ["scripts", "post-install-cmd"],
+                "item": "@php docker/host-user.php",
+                "providers": ["acme/runtime"]
+            },
+            {
+                "path": ["scripts", "post-update-cmd"],
+                "item": "@php docker/host-user.php",
+                "providers": ["acme/runtime"]
+            },
+            {
+                "path": ["require", "acme/server"],
+                "value": "^1.0",
+                "providers": ["acme/runtime"]
+            }
+        ]
+    }
+}
+```
+
+| Key                   | Meaning                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `created`             | Paths of the sections and lists `add` created; `remove` takes away the ones it leaves empty.                  |
+| `entries[].path`      | Keys from the top of `composer.json` to the value, or to the list that holds the item.                        |
+| `entries[].item`      | Item `add` appended to that list.                                                                             |
+| `entries[].value`     | Value `add` wrote at a key the project lacked. A list or an object is recorded as its items and its keys.     |
+| `entries[].providers` | Providers that contribute the entry; `remove` takes it back with the last one, unless the project changed it. |
+
 The file is written atomically with `providers` and `files` sorted by key and a trailing newline, so diffs stay small.
-Keys that scaffold does not know are kept. A lock with Git conflict markers is rejected with a message that names them;
-resolve the conflict and run Composer again.
+Keys that scaffold does not know are kept. A lock without `composer`, as `0.5.1` and earlier write it, is read as a
+project whose contributions are not recorded. A lock with Git conflict markers is rejected with a message that names
+them; resolve the conflict and run Composer again.
 
 ## Composer events
 

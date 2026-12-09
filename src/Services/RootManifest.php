@@ -69,8 +69,9 @@ final readonly class RootManifest
      * @param bool $confirmed Whether to write the file; `false` only shows the plan.
      * @param OutputWriter $out Output sink.
      * @param bool $decorated Whether to wrap the diff lines in ANSI color escape codes.
-     * @param bool $requires Whether `$proposed` requires packages that are not installed yet, so the notice of the
-     * write does not ask for a lock refresh that would install nothing.
+     * @param bool $requires Whether `$proposed` requires packages that are not installed yet, or no longer requires
+     * packages that are, so the notice of the write does not ask for a lock refresh, which would install or uninstall
+     * nothing.
      *
      * @throws RuntimeException when the file cannot be written.
      *

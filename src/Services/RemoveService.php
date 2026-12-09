@@ -13,20 +13,20 @@ use RuntimeException;
 use stdClass;
 use Throwable;
 
+use function array_diff;
 use function array_filter;
-use function array_intersect;
-use function array_key_exists;
-use function array_map;
+use function array_unique;
 use function array_values;
 use function get_object_vars;
+use function implode;
 use function in_array;
 use function is_array;
-use function json_encode;
 
 /**
  * Removes a provider from a project: takes it out of `extra.scaffold.allowed-packages` and syncs, so its files change
- * owner or become orphans. What it contributed to the root `composer.json` is reported, never edited. The plan is
- * shown first and applied with `--yes`.
+ * owner or become orphans. What `add` wrote for it into the root `composer.json` is taken back when the project has
+ * not changed it and no other provider contributes it; what stays is named, and so are the packages it no longer
+ * requires: uninstalling them is left to Composer. The plan is shown first and applied with `--yes`.
  */
 final class RemoveService
 {
@@ -40,7 +40,7 @@ final class RemoveService
      * @param bool $confirmed Whether to write `composer.json` and sync; `false` only shows the plan.
      * @param bool $decorated Whether to wrap the diff lines in ANSI color escape codes.
      *
-     * @throws RuntimeException when `composer.json` cannot be read or written, or the lock cannot be read.
+     * @throws RuntimeException when `composer.json` or the lock cannot be read or written.
      *
      * @return int `1` when the package is not allowed, another allowed provider extends it, or the sync fails; `0`
      * otherwise, also for a plan.
@@ -99,35 +99,70 @@ final class RemoveService
             }
         }
 
-        foreach (self::present($document, self::contributed($loader, $manifests[$package] ?? null), '') as $path) {
+        $lock = new LockFile($context->projectRoot);
+
+        $record = ContributionRecord::fromLock($lock->composer());
+
+        $required = self::required($document);
+
+        $named = [];
+
+        // The project configuration read the package from the list, so the document is an object.
+        if ($document instanceof stdClass) {
+            $named = [
+                ...$record->takeBack($package, $document, self::remaining($context, $loader, $manifests, $package)),
+                ...$record->held($document, self::contributed($loader, $manifests[$package] ?? null)),
+            ];
+        }
+
+        foreach (array_unique($named) as $path) {
             $out->writeStdout(
                 Message::REMOVE_CONTRIBUTION_LEFT->getMessage($path, $package),
             );
         }
 
-        if (!$root->propose(JsonMergeStrategy::encodeLike($document, $root->content), $confirmed, $out, $decorated)) {
+        // A requirement taken back leaves its package installed until Composer updates it; a lock refresh does not.
+        $released = array_diff($required, self::required($document));
+
+        $proposed = JsonMergeStrategy::encodeLike($document, $root->content);
+
+        if (!$root->propose($proposed, $confirmed, $out, $decorated, $released !== [])) {
             return ExitCode::Ok->value;
         }
 
-        return (new SyncService())->run($root->contextAfterWrite($context), $out);
+        // The entries taken back, and the ones of the provider that stay in the project, leave the record.
+        if ($lock->composer() !== null) {
+            $lock->write([...$lock->read(), 'composer' => $record->toLock()]);
+        }
+
+        $exitCode = (new SyncService())->run($root->contextAfterWrite($context), $out);
+
+        if ($released !== []) {
+            $out->writeStderr(
+                Message::REMOVE_REQUIREMENTS_RELEASED->getMessage(implode(', ', $released), implode(' ', $released)),
+            );
+        }
+
+        return $exitCode;
     }
 
     /**
-     * Returns what the provider contributes to the root `composer.json`, or nothing when its files cannot be read.
+     * Returns what the provider contributes to the root `composer.json`.
      *
      * @param ManifestLoader $loader Loader of the provider files.
      * @param array{ProviderManifest, string, string|null}|null $provider Manifest and root of the provider, or `null` when its
      * manifest did not load.
      *
-     * @return stdClass Contributions keyed by section; empty when the manifest did not load or cannot be read again.
+     * @return stdClass|null Contributions keyed by section; `null` when the manifest did not load or cannot be read
+     * again.
      */
-    private static function contributed(ManifestLoader $loader, array|null $provider): stdClass
+    private static function contributed(ManifestLoader $loader, array|null $provider): stdClass|null
     {
         try {
-            return $provider === null ? new stdClass() : $loader->contributions(...$provider);
+            return $provider === null ? null : $loader->contributions(...$provider);
         } catch (Throwable) {
             // A provider file with a number that cannot be read exactly contributes nothing that can be compared.
-            return new stdClass();
+            return null;
         }
     }
 
@@ -167,44 +202,53 @@ final class RemoveService
     }
 
     /**
-     * Returns the paths of the values the provider contributes that the project still holds: an equal value, or a
-     * list with any of the contributed items.
+     * Returns what every other provider the project allows contributes, so the entries they need stay.
      *
-     * @param mixed $ours Decoded value of the project.
-     * @param mixed $theirs Decoded value the provider contributes.
-     * @param string $path Dotted path of both values; empty for the document.
+     * @param ProjectContext $context Project the provider is removed from.
+     * @param ManifestLoader $loader Loader of the provider files.
+     * @param array<string, array{ProviderManifest, string, string|null}> $manifests Manifest and root of each provider
+     * that loads, keyed by its name.
+     * @param string $package Composer package name of the provider that is removed.
      *
-     * @return list<string> Dotted paths of the contributed values, in the order the provider declares them.
+     * @return array<string, stdClass|null> Contributions keyed by provider name, in `allowed-packages` order; `null`
+     * for a provider that is not installed or cannot be read.
      */
-    private static function present(mixed $ours, mixed $theirs, string $path): array
-    {
-        if (is_array($ours) && is_array($theirs)) {
-            $own = array_map(JsonMergeStrategy::signature(...), $ours);
+    private static function remaining(
+        ProjectContext $context,
+        ManifestLoader $loader,
+        array $manifests,
+        string $package,
+    ): array {
+        $remaining = [];
 
-            // A list is reported when it holds any item the provider contributes, whatever the order of its keys.
-            return array_intersect($own, array_map(JsonMergeStrategy::signature(...), $theirs)) === []
-                ? []
-                : [$path];
-        }
-
-        if (!$ours instanceof stdClass || !$theirs instanceof stdClass) {
-            // Another value is the project's own, not the contribution.
-            return $path !== '' && json_encode($ours) === json_encode($theirs) ? [$path] : [];
-        }
-
-        $own = get_object_vars($ours);
-
-        $paths = [];
-
-        foreach (get_object_vars($theirs) as $key => $value) {
-            if (array_key_exists($key, $own)) {
-                $paths = [
-                    ...$paths,
-                    ...self::present($own[$key], $value, $path === '' ? (string) $key : "{$path}.{$key}"),
-                ];
+        foreach ($context->config->allowedPackages as $name) {
+            if ($name !== $package) {
+                $remaining[$name] = self::contributed($loader, $manifests[$name] ?? null);
             }
         }
 
-        return $paths;
+        return $remaining;
+    }
+
+    /**
+     * Returns the packages the document requires.
+     *
+     * @param mixed $document Decoded `composer.json`.
+     *
+     * @return list<string> Package names of `require`, then of `require-dev`.
+     */
+    private static function required(mixed $document): array
+    {
+        $names = [];
+
+        foreach (['require', 'require-dev'] as $section) {
+            $requirements = JsonMergeStrategy::at($document, $section);
+
+            foreach ($requirements instanceof stdClass ? get_object_vars($requirements) : [] as $name => $_) {
+                $names[] = (string) $name;
+            }
+        }
+
+        return $names;
     }
 }

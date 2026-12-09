@@ -490,6 +490,14 @@ final class ConsoleMessageProvider
                 ['p/a'],
                 '[scaffold] "p/a" is not in extra.scaffold.allowed-packages.',
             ],
+            'REMOVE_REQUIREMENTS_RELEASED' => [
+                [
+                    'x/a, x/b',
+                    'x/a x/b',
+                ],
+                '[scaffold] composer.json no longer requires x/a, x/b; run "composer update x/a x/b" so Composer '
+                . 'uninstalls what nothing else requires.',
+            ],
             'ROOT_CONFIRMATION_REQUIRED' => [
                 [],
                 '[scaffold] Nothing was written. Run with --yes to apply this change.',

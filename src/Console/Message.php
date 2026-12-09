@@ -442,6 +442,13 @@ enum Message: string
     case REMOVE_NOT_ALLOWED = '[scaffold] "%s" is not in extra.scaffold.allowed-packages.';
 
     /**
+     * Notice after the sync for the packages the removed provider required that `composer.json` no longer requires,
+     * which a lock refresh leaves installed.
+     */
+    case REMOVE_REQUIREMENTS_RELEASED = '[scaffold] composer.json no longer requires %s; run "composer update %s" so '
+        . 'Composer uninstalls what nothing else requires.';
+
+    /**
      * Notice after the plan of a change to the root `composer.json` that was not confirmed.
      */
     case ROOT_CONFIRMATION_REQUIRED = '[scaffold] Nothing was written. Run with --yes to apply this change.';
@@ -452,8 +459,8 @@ enum Message: string
     case ROOT_UPDATED = '[scaffold] Updated %s; run "composer update --lock" so composer.lock matches it.';
 
     /**
-     * Notice after the root `composer.json` was written with packages that are not installed yet, so refreshing the
-     * lock alone is not the next step.
+     * Notice after the root `composer.json` was written with packages that are not installed yet, or without packages
+     * that are, so refreshing the lock alone is not the next step.
      */
     case ROOT_UPDATED_WITH_REQUIREMENTS = '[scaffold] Updated %s.';
 

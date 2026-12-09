@@ -19,6 +19,7 @@ use function array_map;
 use function file_get_contents;
 use function file_put_contents;
 use function glob;
+use function json_encode;
 use function mkdir;
 use function preg_match;
 use function preg_quote;
@@ -37,13 +38,127 @@ final class LockFileTest
 {
     use TempDirectoryTrait;
 
+    /**
+     * Ensures the `composer` record is read with objects kept apart from lists and written back unchanged by a write
+     * that does not name it, ahead of the unknown top-level keys.
+     */
+    public function composerRecordIsCarriedOverExactlyByAWriteThatDoesNotNameIt(): void
+    {
+        $lock = new LockFile($this->tempDir);
+
+        file_put_contents(
+            $lock->getPath(),
+            <<<JSON
+            {
+                "version": 2,
+                "composer": {"empty": {}, "labels": {"0": "a"}, "count": 1.0},
+                "providers": {},
+                "files": {}
+            }
+            JSON,
+        );
+
+        $read = $lock->read();
+        $record = $lock->composer();
+
+        $lock->write($read);
+
+        Assert::same(
+            [
+                $read,
+                json_encode($record, JSON_PRESERVE_ZERO_FRACTION),
+            ],
+            [
+                [
+                    'providers' => [],
+                    'files' => [],
+                ],
+                '{"empty":{},"labels":{"0":"a"},"count":1.0}',
+            ],
+            'Record must stay out of the lock data and keep its objects and fractions.',
+        );
+        FileAssert::contentSame(
+            $lock->getPath(),
+            <<<JSON
+            {
+                "providers": {},
+                "files": {},
+                "composer": {
+                    "empty": {},
+                    "labels": {
+                        "0": "a"
+                    },
+                    "count": 1.0
+                },
+                "version": 2
+            }
+
+            JSON,
+            'Record must follow the maps unchanged, and the unknown key must follow it.',
+        );
+    }
+
+    /**
+     * Ensures a write that names the `composer` record replaces it, a later write of the same instance keeps the one
+     * written, and `null` takes it away.
+     */
+    public function composerRecordIsReplacedByAWriteThatNamesItAndTakenAwayByNull(): void
+    {
+        $lock = new LockFile($this->tempDir);
+
+        $missing = $lock->composer();
+
+        $lock->write(
+            [
+                'providers' => [],
+                'files' => [],
+                'composer' => (object) ['entries' => []],
+            ],
+        );
+        $lock->write(
+            [
+                'providers' => [],
+                'files' => [],
+            ],
+        );
+
+        $kept = (string) file_get_contents($lock->getPath());
+
+        $lock->write(
+            [
+                'providers' => [],
+                'files' => [],
+                'composer' => null,
+            ]
+        );
+
+        Assert::same(
+            [
+                $missing,
+                $kept,
+                (new LockFile($this->tempDir))->composer(),
+            ],
+            [
+                null,
+                "{\n    \"providers\": {},\n    \"files\": {},\n    \"composer\": {\n        \"entries\": []\n    }\n}\n",
+                null,
+            ],
+            'Record must be absent at first, kept by the second write and taken away by the third.',
+        );
+    }
+
     public function existsOnlyAfterWrite(): void
     {
         $lock = new LockFile($this->tempDir);
 
         $before = $lock->exists();
 
-        $lock->write(['providers' => [], 'files' => []]);
+        $lock->write(
+            [
+                'providers' => [],
+                'files' => [],
+            ],
+        );
 
         Assert::same(
             [$before, $lock->exists()],
@@ -55,7 +170,10 @@ final class LockFileTest
     public function getPathJoinsProjectRootWithOneSeparator(): void
     {
         Assert::same(
-            [(new LockFile($this->tempDir))->getPath(), (new LockFile('/tmp/project/'))->getPath()],
+            [
+                (new LockFile($this->tempDir))->getPath(),
+                (new LockFile('/tmp/project/'))->getPath(),
+            ],
             [
                 $this->tempDir . DIRECTORY_SEPARATOR . 'scaffold-lock.json',
                 '/tmp/project' . DIRECTORY_SEPARATOR . 'scaffold-lock.json',
@@ -99,13 +217,22 @@ final class LockFileTest
 
         $files = $lock->read()['files'];
 
-        $lock->write(['providers' => [], 'files' => array_map(
-            static fn(array $file): array => ['provider' => $file['provider']],
-            $files,
-        )]);
+        $lock->write(
+            [
+                'providers' => [],
+                'files' => array_map(
+                    static fn(array $file): array => ['provider' => $file['provider']],
+                    $files,
+                )
+            ],
+        );
 
         Assert::same(
-            [array_map(static fn(array $file): string => $file['provider'], $files), $lock->read()['files']],
+            [
+                array_map(
+                    static fn(array $file): string => $file['provider'], $files),
+                    $lock->read()['files'],
+                ],
             [
                 [
                     'a.txt' => 'p/a',
@@ -117,13 +244,34 @@ final class LockFileTest
                     'assets/a\\b.txt' => 'p/i',
                 ],
                 [
-                    '/etc//x' => ['provider' => 'p/g', 'future' => 'p/g'],
-                    123 => ['provider' => 'p/h', 'future' => 'p/h'],
-                    'a.txt' => ['provider' => 'p/a', 'future' => 'p/a'],
-                    'assets/a\\b.txt' => ['provider' => 'p/i', 'future' => 'p/i'],
-                    'c.txt' => ['provider' => 'p/c', 'future' => 'p/c'],
-                    'd.txt' => ['provider' => 'p/f', 'future' => 'p/f'],
-                    'docs/b.md' => ['provider' => 'p/b', 'future' => 'p/b'],
+                    '/etc//x' => [
+                        'provider' => 'p/g',
+                        'future' => 'p/g',
+                    ],
+                    123 => [
+                        'provider' => 'p/h',
+                        'future' => 'p/h',
+                    ],
+                    'a.txt' => [
+                        'provider' => 'p/a',
+                        'future' => 'p/a',
+                    ],
+                    'assets/a\\b.txt' => [
+                        'provider' => 'p/i',
+                        'future' => 'p/i',
+                    ],
+                    'c.txt' => [
+                        'provider' => 'p/c',
+                        'future' => 'p/c',
+                    ],
+                    'd.txt' => [
+                        'provider' => 'p/f',
+                        'future' => 'p/f',
+                    ],
+                    'docs/b.md' => [
+                        'provider' => 'p/b',
+                        'future' => 'p/b',
+                    ],
                 ],
             ],
             'Every entry must be keyed by its canonical destination and keep the unknown keys of the entry kept.',
@@ -138,7 +286,11 @@ final class LockFileTest
             [
                 'providers' => [],
                 'files' => [
-                    'a.txt' => ['hash' => 'sha256:abc', 'provider' => 'pkg/a', 'source' => 'stubs/a.txt', 'mode' => 'replace'],
+                    'a.txt' => [
+                        'hash' => 'sha256:abc',
+                        'provider' => 'pkg/a',
+                        'source' => 'stubs/a.txt',
+                        'mode' => 'replace'],
                 ],
             ],
         );
@@ -165,7 +317,15 @@ final class LockFileTest
 
         $lock = new LockFile($this->tempDir);
 
-        $lock->write(['providers' => [], 'files' => [0 => $entry, 1 => $entry]]);
+        $lock->write(
+            [
+                'providers' => [],
+                'files' => [
+                    0 => $entry,
+                    1 => $entry,
+                ],
+            ],
+        );
 
         Assert::true(
             str_contains((string) file_get_contents($lock->getPath()), '"0": {'),
@@ -192,7 +352,11 @@ final class LockFileTest
         $data = [
             'providers' => ['pkg/name' => ['path' => '/vendor/pkg/name']],
             'files' => [
-                'config/params.php' => ['hash' => 'sha256:abc', 'provider' => 'pkg/name', 'mode' => 'preserve'],
+                'config/params.php' => [
+                    'hash' => 'sha256:abc',
+                    'provider' => 'pkg/name',
+                    'mode' => 'preserve',
+                ],
             ],
         ];
 
@@ -218,7 +382,12 @@ final class LockFileTest
             )
             ->withCode(0);
 
-        $lock->write(['providers' => ["bad\xB1name" => []], 'files' => []]);
+        $lock->write(
+            [
+                'providers' => ["bad\xB1name" => []],
+                'files' => [],
+            ],
+        );
     }
 
     #[DataProvider(LockFileProvider::class . '::invalidContents')]
@@ -257,7 +426,11 @@ final class LockFileTest
             ->withMessage(
                 Message::FILESYSTEM_FAILED->getMessage(
                     Message::LOCK_UNREADABLE->getMessage($path),
-                    PhpMessageHelper::warning('file_get_contents', $path, 'Failed to open stream: Permission denied'),
+                    PhpMessageHelper::warning(
+                        'file_get_contents',
+                        $path,
+                        'Failed to open stream: Permission denied',
+                    ),
                 ),
             );
 
@@ -276,7 +449,12 @@ final class LockFileTest
         $message = null;
 
         try {
-            $lock->write(['providers' => [], 'files' => []]);
+            $lock->write(
+                [
+                    'providers' => [],
+                    'files' => [],
+                ],
+            );
         } catch (RuntimeException $e) {
             $message = $e->getMessage();
         }
@@ -334,7 +512,12 @@ final class LockFileTest
         );
 
         $lock->read();
-        $lock->write(['providers' => [], 'files' => ['./a.txt' => ['provider' => 'p/b']]]);
+        $lock->write(
+            [
+                'providers' => [],
+                'files' => ['./a.txt' => ['provider' => 'p/b']],
+            ],
+        );
 
         Assert::same(
             $lock->read()['files'],
@@ -347,7 +530,12 @@ final class LockFileTest
     {
         $lock = new LockFile($this->tempDir);
 
-        $lock->write(['providers' => [], 'files' => []]);
+        $lock->write(
+            [
+                'providers' => [],
+                'files' => [],
+            ],
+        );
 
         FileAssert::contentSame(
             $lock->getPath(),
@@ -366,7 +554,13 @@ final class LockFileTest
     {
         $lock = new LockFile($this->tempDir);
 
-        $lock->write(['providers' => 'not-a-map', 'files' => [], 'version' => 2]);
+        $lock->write(
+            [
+                'providers' => 'not-a-map',
+                'files' => [],
+                'version' => 2,
+            ],
+        );
 
         FileAssert::contentSame(
             $lock->getPath(),
@@ -497,10 +691,22 @@ final class LockFileTest
         $lock->write(
             [
                 'providers' => [
-                    'p/b' => ['version' => '1.0.0', 'path' => 'vendor/p/b'],
-                    'p/a' => ['version' => '2.0.0', 'path' => 'vendor/p/a'],
+                    'p/b' => [
+                        'version' => '1.0.0',
+                        'path' => 'vendor/p/b',
+                    ],
+                    'p/a' => [
+                        'version' => '2.0.0',
+                        'path' => 'vendor/p/a',
+                    ],
                 ],
-                'files' => ['b.txt' => $entry, 'B.txt' => $entry, '.a' => $entry, '10' => $entry, '9' => $entry],
+                'files' => [
+                    'b.txt' => $entry,
+                    'B.txt' => $entry,
+                    '.a' => $entry,
+                    '10' => $entry,
+                    '9' => $entry,
+                ],
             ],
         );
 

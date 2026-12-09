@@ -13,8 +13,10 @@ use PHPForge\Scaffold\Tests\Support\{
     ExpectedSummary,
     Fixture,
     InspectionProject,
+    PhpMessageHelper,
     TempDirectoryTrait,
 };
+use RuntimeException;
 use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Data\DataProvider;
@@ -25,6 +27,7 @@ use function file_get_contents;
 use function is_array;
 use function is_file;
 use function json_decode;
+use function json_encode;
 use function mkdir;
 use function str_contains;
 use function strstr;
@@ -141,6 +144,29 @@ final class AddServiceTest
     }
 
     /**
+     * Ensures an add that writes no contribution and no file leaves no lock behind.
+     */
+    public function addThatRecordsAndSyncsNothingWritesNoLock(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->file('composer.json', '{"extra": {"scaffold": {"allowed-packages": [], "ignore": ["i.txt"]}}}')
+            ->installed(['p/ignored' => '1.0.0'])
+            ->provider('p/ignored', ['i.txt' => "i\n"]);
+
+        Assert::same(
+            [
+                (new AddService())->run($project->context(), new BufferedOutputWriter(), 'p/ignored', true),
+                $project->lock()->exists(),
+            ],
+            [
+                0,
+                false,
+            ],
+            'The provider must be added without creating the lock.',
+        );
+    }
+
+    /**
      * Ensures a provider cannot be listed when `allowed-packages` is not a list, which the merge leaves alone.
      */
     public function allowedPackagesThatIsNotAListIsAnError(): void
@@ -163,6 +189,54 @@ final class AddServiceTest
                 $root,
             ],
             'The provider cannot be listed and nothing may be written.',
+        );
+    }
+
+    /**
+     * Ensures a confirmed add records in the lock what it wrote into `composer.json`, and nothing the project already
+     * held, keeps the entries the lock has for the files, and that a plan records nothing.
+     */
+    public function confirmedAddRecordsWhatItWroteIntoTheManifest(): void
+    {
+        $project = $this->project();
+
+        (new SyncService())->run($project->context(), new BufferedOutputWriter());
+
+        $project->file('b.txt', "mine\n");
+
+        (new AddService())->run($project->context(), new BufferedOutputWriter(), 'p/layer');
+
+        $planned = $project->lock()->composer();
+
+        (new AddService())->run($project->context(), new BufferedOutputWriter(), 'p/layer', true);
+
+        Assert::same(
+            [
+                $planned,
+                file_get_contents("{$this->tempDir}/b.txt"),
+                json_encode($project->lock()->composer(), JSON_UNESCAPED_SLASHES),
+            ],
+            [
+                null,
+                "mine\n",
+                json_encode(
+                    json_decode(
+                        <<<JSON
+                        {
+                            "created": [["autoload"]],
+                            "entries": [
+                                {"path": ["config", "allow-plugins", "x/plugin"], "value": true, "providers": ["p/layer"]},
+                                {"path": ["config", "allow-plugins", "z/off"], "value": false, "providers": ["p/layer"]},
+                                {"path": ["scripts", "test"], "value": "phpunit", "providers": ["p/layer"]},
+                                {"path": ["autoload", "psr-4", "app\\\\"], "value": "src/", "providers": ["p/layer"]}
+                            ]
+                        }
+                        JSON,
+                    ),
+                    JSON_UNESCAPED_SLASHES,
+                ),
+            ],
+            'Only the values the add wrote may be recorded, once it is confirmed, and an edited file must stay edited.',
         );
     }
 
@@ -637,6 +711,37 @@ final class AddServiceTest
                 ConsoleMessage::ADD_REQUIREMENTS_ADDED->getMessage('x/worker, x/debug') . PHP_EOL,
             ],
             'The layer section must replace the provider section, and the packages must be named after the sync.',
+        );
+    }
+
+    /**
+     * Ensures a lock that cannot be read stops the add before `composer.json` is written.
+     */
+    public function throwRuntimeExceptionWhenTheLockCannotBeRead(): void
+    {
+        $project = $this->project()->file('scaffold-lock.json', '{broken');
+
+        $message = null;
+
+        try {
+            (new AddService())->run($project->context(), new BufferedOutputWriter(), 'p/layer', true);
+        } catch (RuntimeException $e) {
+            $message = $e->getMessage();
+        }
+
+        Assert::same(
+            [
+                $message,
+                file_get_contents("{$this->tempDir}/composer.json"),
+            ],
+            [
+                Message::LOCK_INVALID_JSON->getMessage(
+                    $project->lock()->getPath(),
+                    PhpMessageHelper::jsonError('{broken'),
+                ),
+                Fixture::json(self::ROOT),
+            ],
+            'The add must fail on the lock and leave the manifest as it is.',
         );
     }
 
