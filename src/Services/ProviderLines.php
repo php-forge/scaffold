@@ -37,8 +37,8 @@ final class ProviderLines
      *
      * @throws RuntimeException when a file or a stub cannot be read, or a merge strategy rejects a document.
      *
-     * @return array<string, array{string, string}> Content now and content after the change, keyed by the absolute
-     * path of each file that changes.
+     * @return array<array-key, array{string, string}> Content now and content after the change, keyed by the
+     * destination of each file that changes, as `scaffold-lock.json` records it.
      */
     public static function changes(ExpectedState $current, ExpectedState $next, string $provider, string $projectRoot): array
     {
@@ -101,7 +101,7 @@ final class ProviderLines
             }
 
             if ($content !== $before) {
-                $changes[$path] = [$before, $content];
+                $changes[$destination] = [$before, $content];
             }
         }
 

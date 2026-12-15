@@ -31,28 +31,103 @@ final class ProviderLinesTest
         $root = $this->tempDir;
 
         (new InspectionProject($root))
-            ->file('vendor/p/a/old.txt', "/old/\n")
-            ->file('vendor/p/a/new.txt', "/new/\n")
-            ->file('vendor/p/a/head.txt', "// head\n")
-            ->file('vendor/p/b/kept.txt', "/kept/\n")
-            ->file('replace.txt', "replace\n")
-            ->file('other.txt', "/old/\n")
-            ->file('orphan.txt', "/old/\n")
-            ->file('.gitignore', "/kept/\n\n/old/\n")
-            ->file('mode.txt', "/mine/\n\n/old/\n")
-            ->file('prepend.txt', "// head\n<?php\n")
-            ->file('head.php', "<?php\necho 1;\n")
-            ->file('untracked.txt', "/mine/\n\n/old/\n")
-            ->file('ejected.txt', "/mine/\n\n/old/\n")
-            ->track('replace.txt', 'p/a')
-            ->track('other.txt', 'p/b', 'append')
-            ->track('missing.txt', 'p/a', 'append')
-            ->track('orphan.txt', 'p/a', 'append')
-            ->track('.gitignore', 'p/b', 'append')
-            ->track('mode.txt', 'p/a', 'append')
-            ->track('prepend.txt', 'p/a', 'prepend')
-            ->track('head.php', 'p/a', 'prepend')
-            ->track('ejected.txt', 'p/a', 'append', ['ejected' => true]);
+            ->file(
+                'vendor/p/a/old.txt',
+                "/old/\n",
+            )
+            ->file(
+                'vendor/p/a/new.txt',
+                "/new/\n",
+            )
+            ->file(
+                'vendor/p/a/head.txt',
+                "// head\n",
+            )
+            ->file(
+                'vendor/p/b/kept.txt',
+                "/kept/\n",
+            )
+            ->file(
+                'replace.txt',
+                "replace\n",
+            )
+            ->file(
+                'other.txt',
+                "/old/\n",
+            )
+            ->file(
+                'orphan.txt',
+                "/old/\n",
+            )
+            ->file(
+                '.gitignore',
+                "/kept/\n\n/old/\n",
+            )
+            ->file(
+                'mode.txt',
+                "/mine/\n\n/old/\n",
+            )
+            ->file(
+                'prepend.txt',
+                "// head\n<?php\n",
+            )
+            ->file(
+                'head.php',
+                "<?php\necho 1;\n",
+            )
+            ->file(
+                'untracked.txt',
+                "/mine/\n\n/old/\n",
+            )
+            ->file(
+                'ejected.txt',
+                "/mine/\n\n/old/\n",
+            )
+            ->track(
+                'replace.txt',
+                'p/a',
+            )
+            ->track(
+                'other.txt',
+                'p/b',
+                'append',
+            )
+            ->track(
+                'missing.txt',
+                'p/a',
+                'append',
+            )
+            ->track(
+                'orphan.txt',
+                'p/a',
+                'append',
+            )
+            ->track(
+                '.gitignore',
+                'p/b',
+                'append',
+            )
+            ->track(
+                'mode.txt',
+                'p/a',
+                'append',
+            )
+            ->track(
+                'prepend.txt',
+                'p/a',
+                'prepend',
+            )
+            ->track(
+                'head.php',
+                'p/a',
+                'prepend',
+            )
+            ->track(
+                'ejected.txt',
+                'p/a',
+                'append',
+                ['ejected' => true],
+            );
 
         $own = static fn(
             string $destination,
@@ -123,10 +198,22 @@ final class ProviderLinesTest
         Assert::same(
             ProviderLines::changes($current, $next, 'p/a', $root),
             [
-                "{$root}/.gitignore" => ["/kept/\n\n/old/\n", "/kept/\n\n/new/\n"],
-                "{$root}/mode.txt" => ["/mine/\n\n/old/\n", "/mine/\n"],
-                "{$root}/prepend.txt" => ["// head\n<?php\n", "<?php\n"],
-                "{$root}/head.php" => ["<?php\necho 1;\n", "// head\n<?php\necho 1;\n"],
+                '.gitignore' => [
+                    "/kept/\n\n/old/\n",
+                    "/kept/\n\n/new/\n",
+                ],
+                'mode.txt' => [
+                    "/mine/\n\n/old/\n",
+                    "/mine/\n",
+                ],
+                'prepend.txt' => [
+                    "// head\n<?php\n",
+                    "<?php\n",
+                ],
+                'head.php' => [
+                    "<?php\necho 1;\n",
+                    "// head\n<?php\necho 1;\n",
+                ],
             ],
             'Only the files the provider adds to and still ships must change, each as the next state leaves it.',
         );

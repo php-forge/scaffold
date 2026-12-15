@@ -14,7 +14,6 @@ use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Test;
 
-use function chmod;
 use function clearstatcache;
 use function file_get_contents;
 use function file_put_contents;
@@ -86,22 +85,18 @@ final class RootManifestTest
         );
     }
 
-    public function otherFilesShowTheirDiffAndAreWrittenBackWhenTheCommitFails(): void
+    public function otherFilesKeepTheirPermissionsWhenWrittenAndWrittenBack(): void
     {
         $root = $this->root();
 
         $file = "{$this->tempDir}/.gitignore";
 
         file_put_contents($file, "/vendor/\n/old/\n");
-        chmod($file, 0o751);
 
-        $plan = new BufferedOutputWriter();
-        $files = [$file => ["/vendor/\n/old/\n", "/vendor/\n"]];
+        $this->restrictFileAccess($file, 0o751);
 
-        $root->propose(self::PROPOSED, false, $plan, false, false, null, $files);
-
-        $caught = null;
         $written = null;
+        $failed = null;
 
         try {
             $root->propose(
@@ -115,6 +110,48 @@ final class RootManifestTest
 
                     $written = fileperms($file) & 0o777;
 
+                    throw new RuntimeException('Could not record.');
+                },
+                ['.gitignore' => ["/vendor/\n/old/\n", "/vendor/\n"]],
+            );
+        } catch (RuntimeException $e) {
+            $failed = $e->getPrevious()?->getMessage();
+        }
+
+        clearstatcache();
+
+        Assert::same(
+            [$written, $failed, fileperms($file) & 0o777],
+            [0o751, 'Could not record.', 0o751],
+            'The file must keep its permissions when written and when written back.',
+        );
+    }
+
+    public function otherFilesShowTheirDiffAndAreWrittenBackWhenTheCommitFails(): void
+    {
+        $root = $this->root();
+
+        mkdir("{$this->tempDir}/config");
+
+        $file = "{$this->tempDir}/config/.gitignore";
+
+        file_put_contents($file, "/vendor/\n/old/\n");
+
+        $plan = new BufferedOutputWriter();
+        $files = ['config/.gitignore' => ["/vendor/\n/old/\n", "/vendor/\n"]];
+
+        $root->propose(self::PROPOSED, false, $plan, false, false, null, $files);
+
+        $caught = null;
+
+        try {
+            $root->propose(
+                self::PROPOSED,
+                true,
+                new BufferedOutputWriter(),
+                false,
+                false,
+                static function () use ($file): void {
                     throw new RuntimeException((string) file_get_contents($file));
                 },
                 $files,
@@ -125,24 +162,20 @@ final class RootManifestTest
 
         Assert::same(
             [
-                str_contains($plan->stdoutBuffer, "--- a/.gitignore\n+++ b/.gitignore"),
+                str_contains($plan->stdoutBuffer, "--- a/config/.gitignore\n+++ b/config/.gitignore"),
                 str_contains($plan->stdoutBuffer, '-/old/'),
                 $caught,
-                $written,
                 file_get_contents($file),
-                fileperms($file) & 0o777,
                 file_get_contents($root->path),
             ],
             [
                 true,
                 true,
                 "/vendor/\n",
-                0o751,
                 "/vendor/\n/old/\n",
-                0o751,
                 self::BEFORE,
             ],
-            'The plan must show the other file, written in place before the work and written back on failure.',
+            'The plan must show the other file, written before the work and written back on failure.',
         );
     }
 
@@ -163,8 +196,8 @@ final class RootManifestTest
             $lock,
             null,
             [
-                "{$this->tempDir}/.gitignore" => ['old', "/vendor/\n"],
-                "{$this->tempDir}/untracked.txt" => ['old', 'new'],
+                '.gitignore' => ['old', "/vendor/\n"],
+                'untracked.txt' => ['old', 'new'],
             ],
         );
 

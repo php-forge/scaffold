@@ -11,16 +11,13 @@ use PHPForge\Scaffold\Console\{DiffColorizer, Message, OutputWriter};
 use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
 use PHPForge\Scaffold\Filesystem;
 use PHPForge\Scaffold\Merge\JsonMergeStrategy;
-use PHPForge\Scaffold\Scaffold\ExpectedState;
+use PHPForge\Scaffold\Scaffold\{ExpectedState, PathResolver};
 use PHPForge\Scaffold\Scaffold\Lock\{Hasher, LockFile};
 use RuntimeException;
 use stdClass;
 
 use function basename;
-use function dirname;
 use function json_decode;
-use function strlen;
-use function substr;
 
 use const JSON_THROW_ON_ERROR;
 
@@ -36,8 +33,10 @@ final readonly class RootManifest
      *
      * @param string $path Absolute path to the root `composer.json`.
      * @param string $content Content of the file.
+     * @param string $projectRoot Absolute path to the project root, which the other files the change rewrites are
+     * relative to.
      */
-    private function __construct(public string $path, public string $content) {}
+    private function __construct(public string $path, public string $content, public string $projectRoot) {}
 
     /**
      * Returns the error of the first allowed provider that fails in `$next` and not in `$current`, such as selected
@@ -110,9 +109,9 @@ final readonly class RootManifest
      * nothing.
      * @param (Closure(): void)|null $commit Work that must succeed with the write, such as recording in the lock what
      * the write contributes; `null` for none.
-     * @param array<string, array{string, string}> $files Other files of the project the change rewrites: their content
-     * now and after the change, keyed by absolute path; their diffs follow the one of this file, and they are written
-     * before `$commit` runs, and written back with this file when it fails.
+     * @param array<array-key, array{string, string}> $files Other files of the project the change rewrites: their
+     * content now and after the change, keyed by destination as `scaffold-lock.json` records it; their diffs follow the
+     * one of this file, and they are written before `$commit` runs, and written back with this file when it fails.
      *
      * @throws RuntimeException when the file cannot be written, or `$commit` fails; the message then also tells whether
      * the file is back as it was.
@@ -129,16 +128,13 @@ final readonly class RootManifest
         array $files = [],
     ): bool {
         $name = basename($this->path);
-        $root = dirname($this->path);
 
         $renderer = new UnifiedDiffRenderer();
 
         $diff = $renderer->render($this->content, $proposed, "a/{$name}", "b/{$name}");
 
-        foreach ($files as $path => [$before, $after]) {
-            $relative = substr($path, strlen($root) + 1);
-
-            $diff .= $renderer->render($before, $after, "a/{$relative}", "b/{$relative}");
+        foreach ($files as $destination => [$before, $after]) {
+            $diff .= $renderer->render($before, $after, "a/{$destination}", "b/{$destination}");
         }
 
         $out->writeStdout(
@@ -161,7 +157,9 @@ final readonly class RootManifest
 
         try {
             // Written in place, as a run writes an `append` or `prepend` file, so each one keeps its permissions.
-            foreach ($files as $path => [, $after]) {
+            foreach ($files as $destination => [, $after]) {
+                $path = PathResolver::destination($this->projectRoot, (string) $destination);
+
                 Filesystem::write($path, $after, ExceptionMessage::MODE_WRITE_FAILED->getMessage($path));
             }
 
@@ -195,6 +193,7 @@ final readonly class RootManifest
         return new self(
             $path,
             Filesystem::read($path, ExceptionMessage::CONFIG_MANIFEST_UNREADABLE->getMessage($path)),
+            $projectRoot,
         );
     }
 
@@ -204,8 +203,8 @@ final readonly class RootManifest
      *
      * @param LockFile $lock Lock of the project.
      * @param stdClass|null $recorded Record of the contributions, as {@see ContributionRecord::toLock()} returns it.
-     * @param array<string, array{string, string}> $files Other files the change rewrites, as {@see self::propose()}
-     * takes them.
+     * @param array<array-key, array{string, string}> $files Other files the change rewrites, as
+     * {@see self::propose()} takes them.
      *
      * @return (Closure(): void)|null Work to pass to {@see self::propose()}; `null` when the lock has nothing to record.
      */
@@ -217,11 +216,8 @@ final readonly class RootManifest
 
         return static function () use ($lock, $recorded, $files): void {
             $data = [...$lock->read(), 'composer' => $recorded];
-            $root = dirname($lock->getPath());
 
-            foreach ($files as $path => [, $after]) {
-                $destination = substr($path, strlen($root) + 1);
-
+            foreach ($files as $destination => [, $after]) {
                 if (isset($data['files'][$destination])) {
                     $data['files'][$destination]['hash'] = Hasher::content($after);
                 }
@@ -267,8 +263,8 @@ final readonly class RootManifest
      * Writes the file back as it was read, and the other files the change rewrote, after `$failure` stopped the change.
      *
      * @param RuntimeException $failure Error that stopped the change.
-     * @param array<string, array{string, string}> $files Other files the change rewrote, as {@see self::propose()}
-     * takes them.
+     * @param array<array-key, array{string, string}> $files Other files the change rewrote, as
+     * {@see self::propose()} takes them.
      *
      * @return RuntimeException Error that reports `$failure` and whether the file is back as it was, with the error of
      * writing it back when that fails too.
@@ -276,7 +272,9 @@ final readonly class RootManifest
     private function restore(RuntimeException $failure, array $files = []): RuntimeException
     {
         try {
-            foreach ($files as $path => [$before]) {
+            foreach ($files as $destination => [$before]) {
+                $path = PathResolver::destination($this->projectRoot, (string) $destination);
+
                 Filesystem::write($path, $before, ExceptionMessage::MODE_WRITE_FAILED->getMessage($path));
             }
 

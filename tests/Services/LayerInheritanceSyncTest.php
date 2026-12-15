@@ -104,13 +104,19 @@ final class LayerInheritanceSyncTest
     {
         $project = $this->project();
 
-        $project->file('composer.json', self::root(['p/child'], ['p/child' => ['a', 'b']]));
+        $project->file(
+            'composer.json',
+            self::root(['p/child'], ['p/child' => ['a', 'b']]),
+        );
 
         $out = new BufferedOutputWriter();
 
         Assert::same(
             [
-                (new SyncService())->run($project->context(), $out),
+                (new SyncService())->run(
+                    $project->context(),
+                    $out,
+                ),
                 ExpectedState::build($project->context(), [])->hasFailed('p/child'),
                 $out->stderrBuffer === self::collision('p/child', 'a', 'b', '.gitignore'),
                 ExpectedState::build($project->context(), [])->reason('p/base'),
@@ -143,7 +149,10 @@ final class LayerInheritanceSyncTest
     ): void {
         $project = $this->project();
 
-        $project->file('composer.json', self::root($allowed, ['p/child' => $layers]));
+        $project->file(
+            'composer.json',
+            self::root($allowed, ['p/child' => $layers]),
+        );
 
         $failure = self::collision('p/child', $first, $second, $destination);
 
@@ -153,9 +162,15 @@ final class LayerInheritanceSyncTest
         $prune = new BufferedOutputWriter();
 
         $results = [
-            (new SyncService())->run($project->context(), $sync),
+            (new SyncService())->run(
+                $project->context(),
+                $sync,
+            ),
             $sync->stderrBuffer === $failure,
-            (new StatusService())->run($project->context(), $status),
+            (new StatusService())->run(
+                $project->context(),
+                $status,
+            ),
             $status->stderrBuffer === $failure,
             (new DiffService())->run($project->context(), $diff),
             $diff->stderrBuffer === $failure,
@@ -170,11 +185,24 @@ final class LayerInheritanceSyncTest
             self::root([...$allowed, 'p/solo'], ['p/child' => $layers, 'p/solo' => ['k', 'm']]),
         );
 
-        $results[] = ExpectedState::build($project->context(), [])->mapping('.gitignore')?->providerName;
+        $results[] = ExpectedState::build($project->context(), [])
+            ->mapping('.gitignore')
+            ?->providerName;
 
         Assert::same(
             $results,
-            [1, true, 0, true, 0, true, 1, true, null, 'p/solo'],
+            [
+                1,
+                true,
+                0,
+                true,
+                0,
+                true,
+                1,
+                true,
+                null,
+                'p/solo',
+            ],
             'Every command must report the failed provider, and the providers after it must still apply.',
         );
     }
@@ -194,9 +222,16 @@ final class LayerInheritanceSyncTest
     ): void {
         $project = $this->project();
 
-        $project->file('composer.json', self::root(['p/base', 'p/child'], ['p/child' => $layers]));
+        $project
+            ->file(
+                'composer.json',
+                self::root(['p/base', 'p/child'], ['p/child' => $layers]),
+            );
 
-        $first = (new SyncService())->run($project->context(), new BufferedOutputWriter());
+        $first = (new SyncService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+        );
 
         $lock = (string) file_get_contents($project->lock()->getPath());
 
@@ -206,10 +241,20 @@ final class LayerInheritanceSyncTest
                 file_get_contents("{$this->tempDir}/.gitignore"),
                 file_get_contents("{$this->tempDir}/README.md"),
                 $project->lock()->read()['files']['.gitignore']['provider'] ?? null,
-                (new SyncService())->run($project->context(), new BufferedOutputWriter()),
+                (new SyncService())->run(
+                    $project->context(),
+                    new BufferedOutputWriter(),
+                ),
                 file_get_contents($project->lock()->getPath()) === $lock,
             ],
-            [0, $ignored, $readme, 'p/child', 0, true],
+            [
+                0,
+                $ignored,
+                $readme,
+                'p/child',
+                0,
+                true,
+            ],
             'The stubs must follow the base in declaration order, and a second run must leave the lock as it is.',
         );
     }
@@ -222,13 +267,19 @@ final class LayerInheritanceSyncTest
     {
         $project = $this->project();
 
-        $project->file('composer.json', self::root(['p/base', 'p/solo'], ['p/solo' => ['n', 'o']]));
+        $project->file(
+            'composer.json',
+            self::root(['p/base', 'p/solo'], ['p/solo' => ['n', 'o']]),
+        );
 
         $out = new BufferedOutputWriter();
 
         Assert::same(
             [
-                (new SyncService())->run($project->context(), $out),
+                (new SyncService())->run(
+                    $project->context(),
+                    $out,
+                ),
                 $out->stderrBuffer,
             ],
             [
@@ -347,8 +398,14 @@ final class LayerInheritanceSyncTest
 
         foreach (['a', 'b', 'c', 'd'] as $name) {
             $project
-                ->file("vendor/p/child/layers/{$name}/.gitignore", "/{$name}/\n")
-                ->file("vendor/p/child/layers/{$name}/README.md", "# {$name}\n");
+                ->file(
+                    "vendor/p/child/layers/{$name}/.gitignore",
+                    "/{$name}/\n",
+                )
+                ->file(
+                    "vendor/p/child/layers/{$name}/README.md",
+                    "# {$name}\n",
+                );
         }
 
         $shared = [
@@ -362,16 +419,28 @@ final class LayerInheritanceSyncTest
         ];
 
         foreach ($shared as $name => $file) {
-            $project->file("vendor/p/child/layers/{$name}/{$file}", "{$name}\n");
+            $project->file(
+                "vendor/p/child/layers/{$name}/{$file}",
+                "{$name}\n",
+            );
         }
 
         foreach (['k', 'l', 'm'] as $name) {
-            $project->file("vendor/p/solo/layers/{$name}/.gitignore", "/{$name}/\n");
+            $project->file(
+                "vendor/p/solo/layers/{$name}/.gitignore",
+                "/{$name}/\n",
+            );
         }
 
         $project
-            ->file('vendor/p/solo/layers/n/notes.txt', "n\n")
-            ->file('vendor/p/solo/layers/o/notes.txt', "o\n");
+            ->file(
+                'vendor/p/solo/layers/n/notes.txt',
+                "n\n",
+            )
+            ->file(
+                'vendor/p/solo/layers/o/notes.txt',
+                "o\n",
+            );
 
         return $project;
     }

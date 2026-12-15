@@ -31,6 +31,7 @@ use function str_contains;
 use function str_ends_with;
 use function str_starts_with;
 use function strlen;
+use function strtr;
 use function substr;
 use function unlink;
 
@@ -612,7 +613,7 @@ final class LayerSelectionRoutesTest
     }
 
     /**
-     * Returns every file of a project outside `vendor`, keyed by its relative path.
+     * Returns every file of a project outside `vendor`, keyed by its relative path with `/` as separator.
      *
      * @return array<string, false|string>
      */
@@ -626,10 +627,8 @@ final class LayerSelectionRoutesTest
 
         /** @var SplFileInfo $file */
         foreach ($iterator as $file) {
-            $path = substr(
-                $file->getPathname(),
-                strlen($project->root) + 1,
-            );
+            // The iterator joins with the native separator, so a key reads the same on every platform with `/`.
+            $path = strtr(substr($file->getPathname(), strlen($project->root) + 1), '\\', '/');
 
             if (!str_starts_with($path, 'vendor/')) {
                 $files[$path] = file_get_contents($file->getPathname());
