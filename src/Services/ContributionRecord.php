@@ -8,9 +8,7 @@ use PHPForge\Scaffold\Merge\JsonMergeStrategy;
 use stdClass;
 
 use function array_filter;
-use function array_intersect;
 use function array_key_exists;
-use function array_keys;
 use function array_map;
 use function array_pop;
 use function array_slice;
@@ -22,15 +20,18 @@ use function in_array;
 use function is_array;
 use function is_string;
 use function json_encode;
+use function strcspn;
+use function substr;
 
 /**
  * Represents what `add` wrote into the root `composer.json`, as the key `composer` of `scaffold-lock.json` records it,
  * so `remove` takes back what the project has not changed.
  *
  * An entry is a list item the merge appended, or a value it wrote at a key the project lacked, with the providers that
- * contribute it; a list or an object written whole is recorded as its items and the values inside it. The containers
- * the merge created are recorded too, each by its own path: one that taking back leaves empty goes, and one the project
- * had, or added inside a created one, stays.
+ * contribute it: a package name, or for a layer of a project that takes several layers of one provider, the package and
+ * the layer joined by `#`. A list or an object written whole is recorded as its items and the values inside it. The
+ * containers the merge created are recorded too, each by its own path: one that taking back leaves empty goes, and one
+ * the project had, or added inside a created one, stays.
  *
  * @phpstan-type Entry array{
  *   path: non-empty-list<string>,
@@ -153,6 +154,20 @@ final class ContributionRecord
     }
 
     /**
+     * Returns the name under which an entry that a layer contributes is recorded, when the project takes several layers
+     * of its provider.
+     *
+     * @param string $provider Composer package name of the provider.
+     * @param int|string $layer Layer name.
+     *
+     * @return string Package name and layer name joined by `#`.
+     */
+    public static function owner(string $provider, int|string $layer): string
+    {
+        return "{$provider}#{$layer}";
+    }
+
+    /**
      * Records for `$provider` what merging `$theirs` into `$ours` writes, as {@see JsonMergeStrategy} merges: the keys
      * the project lacks, and the list items it lacks.
      *
@@ -166,13 +181,13 @@ final class ContributionRecord
     }
 
     /**
-     * Takes out of `$document` what the record holds for `$provider` and the project has not changed, and forgets the
-     * provider.
+     * Takes out of `$document` what the record holds for `$provider` and its layers and the project has not changed,
+     * and forgets the provider.
      *
-     * An entry that providers in `$remaining` record stays, recorded for them; one that a provider in `$remaining`
-     * contributes stays, recorded for the first such provider. A value the project changed stays and is named, and so
-     * is every entry the project still holds when a provider in `$remaining` cannot be read, since it may need anything.
-     * A container that taking back leaves empty goes when the merge created it.
+     * An entry that providers in `$remaining`, or their layers, record stays, recorded for them; one that a provider in
+     * `$remaining` contributes stays, recorded for the first such provider. A value the project changed stays and is
+     * named, and so is every entry the project still holds when a provider in `$remaining` cannot be read, since it may
+     * need anything. A container that taking back leaves empty goes when the merge created it.
      *
      * @param string $provider Composer package name of the provider to take back.
      * @param stdClass $document Decoded `composer.json` of the project; changed in place.
@@ -189,7 +204,8 @@ final class ContributionRecord
         $named = [];
 
         foreach ($this->entries as $entry) {
-            if (!in_array($provider, $entry['providers'], true)) {
+            // An entry of one of its layers is the provider's too.
+            if (!in_array($provider, array_map(self::package(...), $entry['providers']), true)) {
                 $entries[] = $entry;
 
                 continue;
@@ -204,18 +220,77 @@ final class ContributionRecord
             }
         }
 
-        $this->entries = $entries;
+        $this->keep($entries);
 
-        // A container that holds no entry anymore is the project's.
-        $this->created = array_values(
-            array_filter(
-                $this->created,
-                static fn(array $container): bool => array_filter(
-                    $entries,
-                    static fn(array $entry): bool => self::within($entry['path'], $container),
-                ) !== [],
-            ),
-        );
+        return $named;
+    }
+
+    /**
+     * Takes out of `$document` what the record holds for one layer of `$provider` and the project has not changed.
+     *
+     * An entry recorded for the layer leaves its record, and so does one recorded for the provider itself, by a
+     * selection of one layer or before the project took several, unless the provider with the layers the project keeps
+     * still contributes it: the record cannot tell which part of the provider wrote it. One that other names still
+     * record stays, recorded for them; one that the provider with the kept layers, or a provider in `$remaining`,
+     * contributes stays, recorded for the first of them. The rest is taken back as {@see self::takeBack()} does.
+     *
+     * @param string $provider Composer package name of the provider.
+     * @param string $layer Layer of the provider the project drops.
+     * @param stdClass $document Decoded `composer.json` of the project; changed in place.
+     * @param stdClass $kept Decoded contributions of the provider with the layers the project keeps, keyed by section.
+     * @param array<string, stdClass|null> $remaining Contributions of every other provider the project allows, keyed by
+     * name; `null` for one whose contributions cannot be read.
+     *
+     * @return list<string> Dotted paths of the values the project still holds, in the order of the record.
+     */
+    public function takeBackLayer(
+        string $provider,
+        string $layer,
+        stdClass $document,
+        stdClass $kept,
+        array $remaining,
+    ): array {
+        $apply = !in_array(null, $remaining, true);
+
+        // What the provider still contributes with the layers that stay is recorded for the provider itself.
+        $remaining = [
+            $provider => $kept,
+            ...$remaining,
+        ];
+
+        $owner = self::owner($provider, $layer);
+
+        $entries = [];
+        $named = [];
+
+        foreach ($this->entries as $entry) {
+            $providers = array_values(
+                array_filter(
+                    $entry['providers'],
+                    static fn(string $name): bool => $name !== $owner
+                        && ($name !== $provider || self::contributes($kept, $entry)),
+                ),
+            );
+
+            if ($providers === $entry['providers']) {
+                $entries[] = $entry;
+
+                continue;
+            }
+
+            $providers = $providers === [] ? self::contributor($entry, $remaining) : $providers;
+
+            if ($providers !== []) {
+                $entries[] = [
+                    ...$entry,
+                    'providers' => $providers,
+                ];
+            } elseif (!$this->undo($document, $entry, $apply)) {
+                $named[] = implode('.', $entry['path']);
+            }
+        }
+
+        $this->keep($entries);
 
         return $named;
     }
@@ -273,6 +348,54 @@ final class ContributionRecord
             'value' => $value,
             'providers' => [$provider],
         ];
+    }
+
+    /**
+     * Returns whether `$contributions` contribute an entry: the same item in the same list, or any value at the same
+     * key. A package is required once, so contributions that ask for it in the other requirement section contribute it
+     * too.
+     *
+     * @param mixed $contributions Decoded contributions, keyed by section; `null` contributes nothing.
+     * @param Entry $entry Recorded entry.
+     *
+     * @return bool `true` when the contributions hold the entry, `false` otherwise.
+     */
+    private static function contributes(mixed $contributions, array $entry): bool
+    {
+        $path = $entry['path'];
+        $other = self::REQUIREMENTS[$path[0]] ?? null;
+
+        if ($entry['item']) {
+            $held = JsonMergeStrategy::at($contributions, ...$path);
+
+            return is_array($held) && in_array(
+                JsonMergeStrategy::signature($entry['value']),
+                array_map(JsonMergeStrategy::signature(...), $held),
+                true,
+            );
+        }
+
+        return self::exists($contributions, $path)
+            || ($other !== null && self::exists($contributions, [$other, ...array_slice($path, 1)]));
+    }
+
+    /**
+     * Returns the first provider of `$remaining` that contributes an entry.
+     *
+     * @param Entry $entry Recorded entry.
+     * @param array<string, stdClass|null> $remaining Contributions keyed by provider name.
+     *
+     * @return list<string> Name of that provider; empty when none does.
+     */
+    private static function contributor(array $entry, array $remaining): array
+    {
+        foreach ($remaining as $name => $contributions) {
+            if (self::contributes($contributions, $entry)) {
+                return [$name];
+            }
+        }
+
+        return [];
     }
 
     /**
@@ -343,6 +466,27 @@ final class ContributionRecord
     }
 
     /**
+     * Replaces the entries of the record, and forgets the containers that hold none of them anymore.
+     *
+     * @param list<Entry> $entries Entries that stay recorded.
+     */
+    private function keep(array $entries): void
+    {
+        $this->entries = $entries;
+
+        // A container that holds no entry anymore is the project's.
+        $this->created = array_values(
+            array_filter(
+                $this->created,
+                static fn(array $container): bool => array_filter(
+                    $entries,
+                    static fn(array $entry): bool => self::within($entry['path'], $container),
+                ) !== [],
+            ),
+        );
+    }
+
+    /**
      * Returns whether the entry records `$value` at `$path`.
      *
      * @param Entry $entry Recorded entry.
@@ -394,45 +538,39 @@ final class ContributionRecord
     }
 
     /**
-     * Returns the providers of `$remaining` that keep an entry: the ones it records, or else the first one that
-     * contributes it, the same item in the same list or any value at the same key. A package is required once, so a
-     * provider that asks for it in the other requirement section contributes it too.
+     * Returns the providers of `$remaining` that keep an entry: the names it records of them, or else the first one
+     * that contributes it.
      *
      * @param Entry $entry Entry of the provider that is taken back.
      * @param array<string, stdClass|null> $remaining Contributions of the providers the project still allows, keyed by
      * name; `null` for one whose contributions cannot be read.
      *
-     * @return list<string> Names of the providers that keep the entry; empty when none does.
+     * @return list<string> Names that keep the entry, as recorded; empty when none does.
      */
     private static function others(array $entry, array $remaining): array
     {
-        $recorded = array_values(array_intersect($entry['providers'], array_keys($remaining)));
+        $recorded = array_values(
+            array_filter(
+                $entry['providers'],
+                static fn(string $name): bool => array_key_exists(self::package($name), $remaining),
+            ),
+        );
 
-        if ($recorded !== []) {
-            return $recorded;
-        }
+        return $recorded !== []
+            ? $recorded
+            : self::contributor($entry, $remaining);
+    }
 
-        $path = $entry['path'];
-        $other = self::REQUIREMENTS[$path[0]] ?? null;
-
-        foreach ($remaining as $name => $contributions) {
-            $held = JsonMergeStrategy::at($contributions, ...$path);
-
-            $contributes = $entry['item']
-                ? is_array($held) && in_array(
-                    JsonMergeStrategy::signature($entry['value']),
-                    array_map(JsonMergeStrategy::signature(...), $held),
-                    true,
-                )
-                : self::exists($contributions, $path)
-                    || ($other !== null && self::exists($contributions, [$other, ...array_slice($path, 1)]));
-
-            if ($contributes) {
-                return [$name];
-            }
-        }
-
-        return [];
+    /**
+     * Returns the package name of a name an entry records.
+     *
+     * @param string $name Package name, or package name and layer name joined by `#`.
+     *
+     * @return string Package name.
+     */
+    private static function package(string $name): string
+    {
+        return substr($name, 0, strcspn($name, '#'));
     }
 
     /**
@@ -467,6 +605,7 @@ final class ContributionRecord
     private function undo(stdClass $document, array $entry, bool $apply): bool
     {
         $path = $entry['path'];
+
         $key = array_pop($path);
 
         $parent = JsonMergeStrategy::at($document, ...$path);

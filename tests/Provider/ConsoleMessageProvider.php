@@ -62,6 +62,32 @@ final class ConsoleMessageProvider
                 '[scaffold] "p/layer" extends "p/base", which is not in extra.scaffold.allowed-packages; run '
                 . '"vendor/bin/scaffold add p/base" first.',
             ],
+            'ADD_LAYER_GROUP_TAKEN' => [
+                [
+                    'p/runtime',
+                    'nginx',
+                    'runtime',
+                    'p/runtime',
+                    'nginx',
+                    'apache',
+                ],
+                '[scaffold] "p/runtime" already takes the layer "nginx" of the group "runtime"; run '
+                . '"vendor/bin/scaffold remove p/runtime --layer=nginx --yes" first to take the layer "apache".',
+            ],
+            'ADD_LAYER_GROUP_TAKEN_PROVIDER' => [
+                [
+                    'p/runtime',
+                    'nginx',
+                    'runtime',
+                    'p/runtime',
+                    'p/runtime',
+                    '--layer=vscode --layer=frankenphp',
+                    'frankenphp',
+                ],
+                '[scaffold] "p/runtime" already takes the layer "nginx" of the group "runtime", which the project cannot '
+                . 'drop alone; run "vendor/bin/scaffold remove p/runtime --yes", then "vendor/bin/scaffold add p/runtime '
+                . '--layer=vscode --layer=frankenphp --yes" to take the layer "frankenphp".',
+            ],
             'ADD_LAYER_TAKEN' => [
                 [
                     'p/a',
@@ -485,6 +511,37 @@ final class ConsoleMessageProvider
                     'p/layer',
                 ],
                 '[scaffold] "p/base" is extended by "p/layer"; run "vendor/bin/scaffold remove p/layer" first.',
+            ],
+            'REMOVE_LAYER_EMPTY' => [
+                ['p/runtime'],
+                '[scaffold] The option "--layer" needs the name of a layer; leave it out to remove the provider '
+                . '"p/runtime".',
+            ],
+            'REMOVE_LAYER_LAST' => [
+                [
+                    'p/runtime',
+                    'nginx',
+                    'p/runtime',
+                ],
+                '[scaffold] "p/runtime" ships its files only through layers and "nginx" is the only one the project '
+                . 'takes; run "vendor/bin/scaffold remove p/runtime" to remove the provider.',
+            ],
+            'REMOVE_LAYER_NOT_SELECTED' => [
+                [
+                    'apache',
+                    'p/runtime',
+                ],
+                '[scaffold] The project takes no layer "apache" of "p/runtime".',
+            ],
+            'REMOVE_LAYER_REQUIRED' => [
+                [
+                    'vscode',
+                    'runtime',
+                    'p/runtime',
+                    'vscode',
+                ],
+                '[scaffold] The layer "vscode" requires a layer of the group "runtime"; run "vendor/bin/scaffold '
+                . 'remove p/runtime --layer=vscode" first.',
             ],
             'REMOVE_NOT_ALLOWED' => [
                 ['p/a'],

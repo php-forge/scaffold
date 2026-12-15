@@ -103,11 +103,23 @@ final class AddServiceTest
         $solo = new BufferedOutputWriter();
         $off = new BufferedOutputWriter();
 
-        (new AddService())->run($project->context(), $solo, 'p/solo', true);
+        (new AddService())->run(
+            $project->context(),
+            $solo,
+            'p/solo',
+            true,
+        );
 
-        $project->file('composer.json', "{\n    \"extra\": {}\n}\n");
+        $project->file(
+            'composer.json',
+            "{\n    \"extra\": {}\n}\n",
+        );
 
-        (new AddService())->run($project->context(), $off, 'p/off');
+        (new AddService())->run(
+            $project->context(),
+            $off,
+            'p/off',
+        );
 
         Assert::same(
             [
@@ -141,7 +153,16 @@ final class AddServiceTest
                     '+            "x/off": false',
                 ),
             ],
-            ["s\n", true, false, false, true, true, false, true],
+            [
+                "s\n",
+                true,
+                false,
+                false,
+                true,
+                true,
+                false,
+                true,
+            ],
             'The section must be created, and only a plugin that would be allowed may be announced.',
         );
     }
@@ -152,13 +173,24 @@ final class AddServiceTest
     public function addThatRecordsAndSyncsNothingWritesNoLock(): void
     {
         $project = (new InspectionProject($this->tempDir))
-            ->file('composer.json', '{"extra": {"scaffold": {"allowed-packages": [], "ignore": ["i.txt"]}}}')
+            ->file(
+                'composer.json',
+                '{"extra": {"scaffold": {"allowed-packages": [], "ignore": ["i.txt"]}}}',
+            )
             ->installed(['p/ignored' => '1.0.0'])
-            ->provider('p/ignored', ['i.txt' => "i\n"]);
+            ->provider(
+                'p/ignored',
+                ['i.txt' => "i\n"],
+            );
 
         Assert::same(
             [
-                (new AddService())->run($project->context(), new BufferedOutputWriter(), 'p/ignored', true),
+                (new AddService())->run(
+                    $project->context(),
+                    new BufferedOutputWriter(),
+                    'p/ignored',
+                    true,
+                ),
                 $project->lock()->exists(),
             ],
             [
@@ -202,14 +234,25 @@ final class AddServiceTest
 
         Assert::same(
             [
-                str_starts_with((string) $message, Message::LOCK_UNWRITABLE->getMessage($lock)),
+                str_starts_with(
+                    (string) $message,
+                    Message::LOCK_UNWRITABLE->getMessage($lock),
+                ),
                 str_ends_with(
                     (string) $message,
                     Message::ROOT_MANIFEST_RESTORED->getMessage('', RootManifest::read($this->tempDir)->path),
                 ),
-                str_contains($out->stdoutBuffer, 'Updated composer.json'),
+                str_contains(
+                    $out->stdoutBuffer,
+                    'Updated composer.json',
+                ),
                 $failed,
-                (new AddService())->run($project->context(), new BufferedOutputWriter(), 'p/layer', true),
+                (new AddService())->run(
+                    $project->context(),
+                    new BufferedOutputWriter(),
+                    'p/layer',
+                    true,
+                ),
                 file_get_contents("{$this->tempDir}/composer.json"),
                 $project->lock()->composer() !== null,
             ],
@@ -242,7 +285,12 @@ final class AddServiceTest
 
         Assert::same(
             [
-                (new AddService())->run($project->context(), $out, 'p/base', true),
+                (new AddService())->run(
+                    $project->context(),
+                    $out,
+                    'p/base',
+                    true,
+                ),
                 $out->stderrBuffer,
                 file_get_contents("{$this->tempDir}/composer.json"),
             ],
@@ -263,21 +311,41 @@ final class AddServiceTest
     {
         $project = $this->project();
 
-        (new SyncService())->run($project->context(), new BufferedOutputWriter());
+        (new SyncService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+        );
 
-        $project->file('b.txt', "mine\n");
+        $project->file(
+            'b.txt',
+            "mine\n",
+        );
 
-        (new AddService())->run($project->context(), new BufferedOutputWriter(), 'p/layer');
+        (new AddService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/layer',
+        );
 
-        $planned = $project->lock()->composer();
+        $planned = $project
+            ->lock()
+            ->composer();
 
-        (new AddService())->run($project->context(), new BufferedOutputWriter(), 'p/layer', true);
+        (new AddService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/layer',
+            true,
+        );
 
         Assert::same(
             [
                 $planned,
                 file_get_contents("{$this->tempDir}/b.txt"),
-                json_encode($project->lock()->composer(), JSON_UNESCAPED_SLASHES),
+                json_encode(
+                    $project->lock()->composer(),
+                    JSON_UNESCAPED_SLASHES,
+                ),
             ],
             [
                 null,
@@ -313,7 +381,12 @@ final class AddServiceTest
 
         $out = new BufferedOutputWriter();
 
-        $exitCode = (new AddService())->run($project->context(), $out, 'p/layer', true);
+        $exitCode = (new AddService())->run(
+            $project->context(),
+            $out,
+            'p/layer',
+            true,
+        );
 
         $added = [
             file_get_contents("{$this->tempDir}/a.txt"),
@@ -325,9 +398,15 @@ final class AddServiceTest
 
         $fresh = $this
             ->project("{$this->tempDir}/fresh")
-            ->file('composer.json', Fixture::json(self::ROOT_WITH_LAYER));
+            ->file(
+                'composer.json',
+                Fixture::json(self::ROOT_WITH_LAYER),
+            );
 
-        (new SyncService())->run($fresh->context(), new BufferedOutputWriter());
+        (new SyncService())->run(
+            $fresh->context(),
+            new BufferedOutputWriter(),
+        );
 
         Assert::same(
             [
@@ -360,7 +439,10 @@ final class AddServiceTest
     public function contributionsKeepTheirTypesAndTheSyncUsesTheCurrentInstallation(): void
     {
         $project = $this->project()
-            ->provider('p/typed', ['t.txt' => "t\n"])
+            ->provider(
+                'p/typed',
+                ['t.txt' => "t\n"],
+            )
             ->file(
                 'vendor/p/typed/composer.json',
                 <<<JSON
@@ -383,14 +465,22 @@ final class AddServiceTest
                 }
                 JSON,
             )
-            ->file('composer.json', '{"extra": {"scaffold": {"allowed-packages": []}}}')
+            ->file(
+                'composer.json',
+                '{"extra": {"scaffold": {"allowed-packages": []}}}',
+            )
             ->installed(['p/typed' => '1.0.0']);
 
         $out = new BufferedOutputWriter();
 
         Assert::same(
             [
-                (new AddService())->run($project->context(), $out, 'p/typed', true),
+                (new AddService())->run(
+                    $project->context(),
+                    $out,
+                    'p/typed',
+                    true,
+                ),
                 $out->stderrBuffer,
                 file_get_contents("{$this->tempDir}/composer.json"),
                 file_get_contents("{$this->tempDir}/t.txt"),
@@ -430,15 +520,36 @@ final class AddServiceTest
     #[DataSet(['p/missing', 'not installed'], 'not installed')]
     #[DataSet(['p/plain', 'no manifest'], 'no manifest')]
     #[DataSet(['p/broken', 'invalid manifest'], 'invalid manifest')]
+    #[DataSet(['p/listed', 'invalid layers'], 'invalid layers')]
     #[DataSet(['p/bigint', 'number'], 'contributes a number beyond the native range')]
     #[DataSet(['p/orphan', 'extends'], 'extends a provider that is not allowed')]
     public function packageThatCannotBeAddedIsRejected(string $package, string $case): void
     {
         $project = $this->project()
-            ->file('vendor/p/plain/composer.json', '{"name": "p/plain"}')
-            ->file('vendor/p/broken/composer.json', '{"extra": {"scaffold": {"copy": "nope"}}}')
-            ->provider('p/orphan', ['o.txt' => "o\n"], extends: ['p/orphan', 'p/absent'])
-            ->provider('p/bigint', ['n.txt' => "n\n"])
+            ->file(
+                'vendor/p/plain/composer.json',
+                '{"name": "p/plain"}',
+            )
+            ->file(
+                'vendor/p/broken/composer.json',
+                '{"extra": {"scaffold": {"copy": "nope"}}}',
+            )
+            ->file(
+                'vendor/p/listed/composer.json',
+                '{"extra": {"scaffold": {"layers": ["nope"]}}}',
+            )
+            ->provider(
+                'p/orphan',
+                ['o.txt' => "o\n"],
+                extends: [
+                    'p/orphan',
+                    'p/absent',
+                ],
+            )
+            ->provider(
+                'p/bigint',
+                ['n.txt' => "n\n"],
+            )
             ->file(
                 'vendor/p/bigint/composer.json',
                 <<<JSON
@@ -457,6 +568,7 @@ final class AddServiceTest
                     'p/base' => '1.0.0',
                     'p/plain' => '1.0.0',
                     'p/broken' => '1.0.0',
+                    'p/listed' => '1.0.0',
                     'p/orphan' => '1.0.0',
                     'p/bigint' => '1.0.0',
                 ],
@@ -471,6 +583,10 @@ final class AddServiceTest
                 'p/broken',
                 Message::MANIFEST_COPY_MISSING->getMessage(),
             ),
+            'invalid layers' => Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
+                'p/listed',
+                Message::MANIFEST_LAYERS_NOT_OBJECT->getMessage(),
+            ),
             'number' => Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
                 'p/bigint',
                 Message::MERGE_JSON_NUMBER_UNSUPPORTED->getMessage(),
@@ -480,7 +596,12 @@ final class AddServiceTest
 
         Assert::same(
             [
-                (new AddService())->run($project->context(), $out, $package, true),
+                (new AddService())->run(
+                    $project->context(),
+                    $out,
+                    $package,
+                    true,
+                ),
                 $out->stderrBuffer,
                 $out->stdoutBuffer,
                 file_get_contents("{$this->tempDir}/composer.json"),
@@ -504,7 +625,12 @@ final class AddServiceTest
     {
         $out = new BufferedOutputWriter();
 
-        (new AddService())->run($this->project()->context(), $out, 'p/layer', decorated: $decorated);
+        (new AddService())->run(
+            $this->project()->context(),
+            $out,
+            'p/layer',
+            decorated: $decorated,
+        );
 
         Assert::same(
             str_contains($out->stdoutBuffer, "\e["),
@@ -542,18 +668,39 @@ final class AddServiceTest
                 'p/many',
                 ['m.txt' => "m\n"],
                 composer: [
-                    'config' => ['allow-plugins' => ['x/one' => true, 'x/two' => true]],
-                    'scripts' => ['a' => 'theirs', 'b' => 'theirs', 'c' => 'same', 'd' => ['e' => 2, 'f' => 3]],
+                    'config' => [
+                        'allow-plugins' => [
+                            'x/one' => true,
+                            'x/two' => true,
+                        ],
+                    ],
+                    'scripts' => [
+                        'a' => 'theirs',
+                        'b' => 'theirs',
+                        'c' => 'same',
+                        'd' => [
+                            'e' => 2,
+                            'f' => 3,
+                        ],
+                    ],
                 ],
             )
             ->installed(['p/many' => '1.0.0']);
 
         $out = new BufferedOutputWriter();
 
-        (new AddService())->run($project->context(), $out, 'p/many');
+        (new AddService())->run(
+            $project->context(),
+            $out,
+            'p/many',
+        );
 
         Assert::same(
-            strstr($out->stdoutBuffer, '--- a/composer.json', true),
+            strstr(
+                $out->stdoutBuffer,
+                '--- a/composer.json',
+                true,
+            ),
             ConsoleMessage::ADD_PLUGIN->getMessage('p/many', 'x/one') . PHP_EOL
             . ConsoleMessage::ADD_PLUGIN->getMessage('p/many', 'x/two') . PHP_EOL
             . ConsoleMessage::ADD_VALUE_KEPT->getMessage('scripts.a', 'p/many') . PHP_EOL
@@ -569,17 +716,34 @@ final class AddServiceTest
     public function planOfAProviderWithRequirementsAsksForNoComposerRun(): void
     {
         $project = (new InspectionProject($this->tempDir))
-            ->file('composer.json', '{"extra": {}}')
+            ->file(
+                'composer.json',
+                '{"extra": {}}',
+            )
             ->installed(['p/req' => '1.0.0'])
-            ->provider('p/req', ['r.txt' => "r\n"], composer: ['require' => ['x/n' => '^1.0']]);
+            ->provider(
+                'p/req',
+                ['r.txt' => "r\n"],
+                composer: ['require' => ['x/n' => '^1.0']],
+            );
 
         $out = new BufferedOutputWriter();
 
         Assert::same(
             [
-                (new AddService())->run($project->context(), $out, 'p/req'),
-                str_contains($out->stdoutBuffer, '+        "x/n": "^1.0"'),
-                str_contains($out->stdoutBuffer, 'composer update'),
+                (new AddService())->run(
+                    $project->context(),
+                    $out,
+                    'p/req',
+                ),
+                str_contains(
+                    $out->stdoutBuffer,
+                    '+        "x/n": "^1.0"',
+                ),
+                str_contains(
+                    $out->stdoutBuffer,
+                    'composer update',
+                ),
                 file_get_contents("{$this->tempDir}/composer.json"),
             ],
             [
@@ -604,7 +768,11 @@ final class AddServiceTest
 
         Assert::same(
             [
-                (new AddService())->run($project->context(), $out, 'p/layer'),
+                (new AddService())->run(
+                    $project->context(),
+                    $out,
+                    'p/layer',
+                ),
                 $out->stdoutBuffer,
                 $out->stderrBuffer,
                 file_get_contents("{$this->tempDir}/composer.json"),
@@ -629,13 +797,20 @@ final class AddServiceTest
      */
     public function providerAlreadyAddedChangesNothing(): void
     {
-        $project = $this->project()->file('composer.json', Fixture::json(self::ROOT_WITH_LAYER));
+        $project = $this
+            ->project()
+            ->file('composer.json', Fixture::json(self::ROOT_WITH_LAYER));
 
         $out = new BufferedOutputWriter();
 
         Assert::same(
             [
-                (new AddService())->run($project->context(), $out, 'p/layer', true),
+                (new AddService())->run(
+                    $project->context(),
+                    $out,
+                    'p/layer',
+                    true,
+                ),
                 $out->stdoutBuffer,
                 file_get_contents("{$this->tempDir}/composer.json"),
                 $project->lock()->exists(),
@@ -674,7 +849,12 @@ final class AddServiceTest
 
         $out = new BufferedOutputWriter();
 
-        $exitCode = (new AddService())->run($project->context(), $out, 'p/req', true);
+        $exitCode = (new AddService())->run(
+            $project->context(),
+            $out,
+            'p/req',
+            true,
+        );
 
         $manifest = json_decode(
             (string) file_get_contents("{$this->tempDir}/composer.json"),
@@ -752,7 +932,14 @@ final class AddServiceTest
         $out = new BufferedOutputWriter();
 
         $exitCode = (new AddService())
-            ->run($project->context(), $out, 'p/runtime', true, false, 'worker');
+            ->run(
+                $project->context(),
+                $out,
+                'p/runtime',
+                true,
+                false,
+                ['worker'],
+            );
 
         $manifest = json_decode(
             (string) file_get_contents("{$this->tempDir}/composer.json"),
@@ -787,7 +974,12 @@ final class AddServiceTest
         $message = null;
 
         try {
-            (new AddService())->run($project->context(), new BufferedOutputWriter(), 'p/layer', true);
+            (new AddService())->run(
+                $project->context(),
+                new BufferedOutputWriter(),
+                'p/layer',
+                true,
+            );
         } catch (RuntimeException $e) {
             $message = $e->getMessage();
         }
@@ -814,9 +1006,23 @@ final class AddServiceTest
     private function project(string|null $root = null): InspectionProject
     {
         return (new InspectionProject($root ?? $this->tempDir))
-            ->file('composer.json', Fixture::json(self::ROOT))
-            ->installed(['p/base' => '1.0.0', 'p/layer' => '1.0.0'])
-            ->provider('p/base', ['a.txt' => "base\n", 'b.txt' => "b\n"])
+            ->file(
+                'composer.json',
+                Fixture::json(self::ROOT),
+            )
+            ->installed(
+                [
+                    'p/base' => '1.0.0',
+                    'p/layer' => '1.0.0',
+                ],
+            )
+            ->provider(
+                'p/base',
+                [
+                    'a.txt' => "base\n",
+                    'b.txt' => "b\n",
+                ],
+            )
             ->provider(
                 'p/layer',
                 ['a.txt' => "layer\n"],

@@ -98,7 +98,7 @@ final readonly class ExpectedState
                     $provider->installPath ?? throw new LogicException(
                         Message::PROVIDER_INSTALL_PATH_MISSING->getMessage($name),
                     ),
-                    $context->config->layer($name),
+                    $context->config->layers($name),
                 );
             } catch (Throwable $e) {
                 $reasons[$name] = $e->getMessage();

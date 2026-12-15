@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.6.1 Under development
 
+- feat: a provider can put its layers in groups with `group`; a project takes one layer of each, as a list in `extra.scaffold.layer`.
+
 ## 0.6.0 December 09, 2026
 
 - fix!: `remove` takes back what `add` wrote into `composer.json` and the project left unchanged, as `scaffold-lock.json` now records it.

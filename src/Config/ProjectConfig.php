@@ -10,6 +10,10 @@ use PHPForge\Scaffold\Filesystem;
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
+use function array_filter;
+use function array_is_list;
+use function array_unique;
+use function array_values;
 use function in_array;
 use function is_array;
 use function is_file;
@@ -31,8 +35,8 @@ final readonly class ProjectConfig
      * @param string|null $vendorDir Non-empty `config.vendor-dir` as written in `composer.json`, or `null` when unset.
      * @param list<string> $ignore Destination paths or glob patterns the project takes from no provider, with forward
      * slashes.
-     * @param array<string, string> $layers Layer the project selects of each provider that ships layers, keyed by
-     * package name.
+     * @param array<string, non-empty-list<string>> $layers Layers the project selects of each provider that ships
+     * layers, keyed by package name, each name once.
      */
     public function __construct(
         public array $allowedPackages = [],
@@ -144,9 +148,11 @@ final readonly class ProjectConfig
 
         if (is_array($rawLayers)) {
             foreach ($rawLayers as $package => $layer) {
-                // a project selects one layer of a provider, by name; anything else selects none.
-                if (is_string($package) && is_string($layer) && $layer !== '') {
-                    $layers[$package] = $layer;
+                $names = is_string($layer) ? [$layer] : $layer;
+
+                // a project selects layers of a provider by name, one or a list of them; anything else selects none.
+                if (is_string($package) && self::isNames($names)) {
+                    $layers[$package] = array_values(array_unique($names));
                 }
             }
         }
@@ -167,14 +173,32 @@ final readonly class ProjectConfig
     }
 
     /**
-     * Returns the layer the project selects of a provider.
+     * Returns the layers the project selects of a provider.
      *
      * @param string $packageName Package name of the provider.
      *
-     * @return string|null Name of the layer, or `null` when the project selects none of that provider.
+     * @return list<string> Names of the layers in the order the project lists them, each once; empty when the project
+     * selects none of that provider.
      */
-    public function layer(string $packageName): string|null
+    public function layers(string $packageName): array
     {
-        return $this->layers[$packageName] ?? null;
+        return $this->layers[$packageName] ?? [];
+    }
+
+    /**
+     * Returns whether `$value` is a non-empty list of non-empty strings.
+     *
+     * @param mixed $value Raw selection of one provider.
+     *
+     * @return bool `true` when every entry names a layer, `false` otherwise.
+     *
+     * @phpstan-assert-if-true non-empty-list<non-empty-string> $value
+     */
+    private static function isNames(mixed $value): bool
+    {
+        return is_array($value)
+            && $value !== []
+            && array_is_list($value)
+            && array_filter($value, static fn(mixed $name): bool => !is_string($name) || $name === '') === [];
     }
 }

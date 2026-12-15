@@ -398,6 +398,81 @@ final class RemoveServiceTest
     }
 
     /**
+     * Ensures a layer of a provider known only to the lock is dropped from the path the lock records for it when the
+     * installed packages are unknown, as the provider itself is.
+     */
+    public function providerKnownOnlyToTheLockDropsALayer(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->file(
+                'composer.json',
+                '{"extra": {"scaffold": {"allowed-packages": ["p/l"], "layer": {"p/l": ["x", "y"]}}}}',
+            )
+            ->file(
+                'vendor/custom/l/composer.json',
+                <<<JSON
+                {
+                    "name": "p/l",
+                    "extra": {
+                        "scaffold": {
+                            "layers": {
+                                "x": {"group": "one", "copy": [{"from": "x.txt", "to": "x.txt"}]},
+                                "y": {"group": "two", "copy": [{"from": "y.txt", "to": "y.txt"}]}
+                            }
+                        }
+                    }
+                }
+                JSON,
+            )
+            ->file('vendor/custom/l/x.txt', "x\n")
+            ->file('vendor/custom/l/y.txt', "y\n")
+            ->file(
+                'scaffold-lock.json',
+                <<<JSON
+                {
+                    "providers": {
+                        "p/l": {"version": "1.0.0", "path": "vendor/custom/l"}
+                    },
+                    "files": {}
+                }
+                JSON,
+            );
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            [
+                (new RemoveService())->run(
+                    $project->context(),
+                    $out,
+                    'p/l',
+                    true,
+                    false,
+                    'y',
+                ),
+                $out->stderrBuffer,
+                json_decode(
+                    (string) file_get_contents("{$this->tempDir}/composer.json"),
+                    true,
+                ),
+            ],
+            [
+                0,
+                '',
+                [
+                    'extra' => [
+                        'scaffold' => [
+                            'allowed-packages' => ['p/l'],
+                            'layer' => ['p/l' => 'x'],
+                        ],
+                    ],
+                ],
+            ],
+            'The layer must leave the selection, and the provider must be read through its recorded path.',
+        );
+    }
+
+    /**
      * Ensures a provider that is not allowed, or that another allowed provider extends, is not removed.
      */
     #[DataSet(['p/other', 'not allowed'], 'not allowed')]

@@ -55,7 +55,10 @@ final class RemoveContributionsTest
     private const array CONTRIBUTIONS = [
         'autoload' => ['psr-4' => ['app\\' => 'src/']],
         'autoload-dev' => ['psr-4' => ['app\\tests\\' => 'tests/']],
-        'config' => ['allow-plugins' => ['x/plugin' => true], 'sort-packages' => true],
+        'config' => [
+            'allow-plugins' => ['x/plugin' => true],
+            'sort-packages' => true,
+        ],
         'extra' => ['tool' => ['level' => 1]],
         'require' => ['x/run' => '^1.0'],
         'require-dev' => ['x/dev' => '^2.0'],
@@ -172,9 +175,18 @@ final class RemoveContributionsTest
                 }
                 JSON,
             )
-            ->file('vendor/p/runtime/layers/shared/host-user.php', "<?php\n")
-            ->file('vendor/p/runtime/layers/nginx/compose.yaml', "nginx\n")
-            ->file('vendor/p/runtime/layers/road-runner/compose.yaml', "road-runner\n")
+            ->file(
+                'vendor/p/runtime/layers/shared/host-user.php',
+                "<?php\n",
+            )
+            ->file(
+                'vendor/p/runtime/layers/nginx/compose.yaml',
+                "nginx\n",
+            )
+            ->file(
+                'vendor/p/runtime/layers/road-runner/compose.yaml',
+                "road-runner\n"
+            )
             ->file(
                 'vendor/p/frontend/composer.json',
                 <<<JSON
@@ -209,18 +221,50 @@ final class RemoveContributionsTest
         $remove = new RemoveService();
         $prune = new PruneService();
 
-        $add->run($project->context(), new BufferedOutputWriter(), 'p/runtime', true, false, 'nginx');
-        $add->run($project->context(), new BufferedOutputWriter(), 'p/frontend', true, false, 'inertia-react');
+        $add->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/runtime',
+            true,
+            false,
+            ['nginx'],
+        );
+        $add->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/frontend',
+            true,
+            false,
+            ['inertia-react'],
+        );
 
         $added = self::scripts($this->tempDir);
 
-        $remove->run($project->context(), new BufferedOutputWriter(), 'p/runtime', true);
-        $prune->run($project->context(), new BufferedOutputWriter(), true);
+        $remove->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/runtime',
+            true,
+        );
+        $prune->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            true,
+        );
 
         $removed = (string) file_get_contents("{$this->tempDir}/composer.json");
 
-        $remove->run($project->context(), new BufferedOutputWriter(), 'p/frontend', true);
-        $prune->run($project->context(), new BufferedOutputWriter(), true);
+        $remove->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/frontend',
+            true,
+        );
+        $prune->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            true,
+        );
 
         Assert::same(
             [
@@ -267,21 +311,58 @@ final class RemoveContributionsTest
         $add = new AddService();
         $remove = new RemoveService();
 
-        $add->run($project->context(), new BufferedOutputWriter(), 'p/a', true);
+        $add->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/a',
+            true,
+        );
 
         $added = (string) file_get_contents("{$this->tempDir}/composer.json");
 
         $project->file(
             'composer.json',
-            JsonMergeStrategy::encodeLike(self::with(json_decode($added), ['extra', 'tool', 'options'], new stdClass()), $added),
+            JsonMergeStrategy::encodeLike(
+                self::with(
+                    json_decode($added),
+                    [
+                        'extra',
+                        'tool',
+                        'options',
+                    ],
+                    new stdClass(),
+                ),
+                $added,
+            ),
         );
 
-        $add->run($project->context(), new BufferedOutputWriter(), 'p/b', true);
-        $remove->run($project->context(), new BufferedOutputWriter(), 'p/b', true);
+        $add->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/b',
+            true,
+        );
+        $remove->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/b',
+            true,
+        );
 
-        $tool = json_encode(JsonMergeStrategy::at(json_decode((string) file_get_contents("{$this->tempDir}/composer.json")), 'extra', 'tool'));
+        $tool = json_encode(
+            JsonMergeStrategy::at(
+                json_decode((string) file_get_contents("{$this->tempDir}/composer.json")),
+                'extra',
+                'tool',
+            ),
+        );
 
-        $remove->run($project->context(), new BufferedOutputWriter(), 'p/a', true);
+        $remove->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/a',
+            true,
+        );
 
         Assert::same(
             [
@@ -313,13 +394,21 @@ final class RemoveContributionsTest
     {
         $project = $this->project();
 
-        (new AddService())->run($project->context(), new BufferedOutputWriter(), 'p/all', true);
+        (new AddService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/all',
+            true,
+        );
 
         $added = (string) file_get_contents("{$this->tempDir}/composer.json");
 
         $project->file(
             'composer.json',
-            JsonMergeStrategy::encodeLike(self::with(json_decode($added), $path, $value), $added),
+            JsonMergeStrategy::encodeLike(
+                self::with(json_decode($added), $path, $value),
+                $added,
+            ),
         );
 
         $out = new BufferedOutputWriter();
@@ -348,7 +437,12 @@ final class RemoveContributionsTest
     {
         $project = $this->project();
 
-        (new AddService())->run($project->context(), new BufferedOutputWriter(), 'p/all', true);
+        (new AddService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/all',
+            true,
+        );
 
         $added = (string) file_get_contents("{$this->tempDir}/composer.json");
         $lock = (string) file_get_contents($project->lock()->getPath());
@@ -356,7 +450,11 @@ final class RemoveContributionsTest
         $plan = new BufferedOutputWriter();
         $out = new BufferedOutputWriter();
 
-        (new RemoveService())->run($project->context(), $plan, 'p/all');
+        (new RemoveService())->run(
+            $project->context(),
+            $plan,
+            'p/all',
+        );
 
         $planned = [
             (string) file_get_contents("{$this->tempDir}/composer.json"),
@@ -365,7 +463,12 @@ final class RemoveContributionsTest
 
         Assert::same(
             [
-                (new RemoveService())->run($project->context(), $out, 'p/all', true),
+                (new RemoveService())->run(
+                    $project->context(),
+                    $out,
+                    'p/all',
+                    true,
+                ),
                 $planned,
                 str_contains($plan->stdoutBuffer, '-        "x/run": "^1.0"'),
                 str_contains($plan->stderrBuffer, 'composer update'),
@@ -380,7 +483,10 @@ final class RemoveContributionsTest
             ],
             [
                 0,
-                [$added, $lock],
+                [
+                    $added,
+                    $lock,
+                ],
                 true,
                 false,
                 false,
@@ -412,21 +518,49 @@ final class RemoveContributionsTest
                     'p/b' => '1.0.0',
                 ],
             )
-            ->provider('p/a', ['a.txt' => "a\n"], composer: $shared)
-            ->provider('p/b', ['b.txt' => "b\n"], composer: $shared);
+            ->provider(
+                'p/a',
+                ['a.txt' => "a\n"],
+                composer: $shared,
+            )
+            ->provider(
+                'p/b',
+                ['b.txt' => "b\n"],
+                composer: $shared,
+            );
 
         $add = new AddService();
 
-        $add->run($project->context(), new BufferedOutputWriter(), 'p/a', true);
-        $add->run($project->context(), new BufferedOutputWriter(), 'p/b', true);
+        $add->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/a',
+            true,
+        );
+        $add->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/b',
+            true,
+        );
 
-        (new RemoveService())->run($project->context(), new BufferedOutputWriter(), 'p/a', true);
+        (new RemoveService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/a',
+            true,
+        );
 
         $sections = $this->sections('require', 'scripts');
 
         $record = ContributionRecord::fromLock($project->lock()->composer())->toLock();
 
-        (new RemoveService())->run($project->context(), new BufferedOutputWriter(), 'p/b', true);
+        (new RemoveService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/b',
+            true,
+        );
 
         Assert::same(
             [
@@ -466,7 +600,12 @@ final class RemoveContributionsTest
     {
         $project = $this->project();
 
-        (new AddService())->run($project->context(), new BufferedOutputWriter(), 'p/all', true);
+        (new AddService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/all',
+            true,
+        );
 
         // A lock written by `0.5.1` has no `composer` key.
         $lock = new LockFile($this->tempDir);
@@ -482,7 +621,12 @@ final class RemoveContributionsTest
 
         $out = new BufferedOutputWriter();
 
-        (new RemoveService())->run($project->context(), $out, 'p/all', true);
+        (new RemoveService())->run(
+            $project->context(),
+            $out,
+            'p/all',
+            true,
+        );
 
         Assert::same(
             [
@@ -521,15 +665,28 @@ final class RemoveContributionsTest
     {
         $project = $this->project();
 
-        (new AddService())->run($project->context(), new BufferedOutputWriter(), 'p/all', true);
+        (new AddService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/all',
+            true,
+        );
 
         $added = $this->sections('require', 'scripts', 'config');
 
-        $project->file('vendor/p/base/composer.json', '{broken');
+        $project->file(
+            'vendor/p/base/composer.json',
+            '{broken',
+        );
 
         $out = new BufferedOutputWriter();
 
-        (new RemoveService())->run($project->context(), $out, 'p/all', true);
+        (new RemoveService())->run(
+            $project->context(),
+            $out,
+            'p/all',
+            true,
+        );
 
         Assert::same(
             [
@@ -570,7 +727,12 @@ final class RemoveContributionsTest
     {
         $project = $this->project();
 
-        (new AddService())->run($project->context(), new BufferedOutputWriter(), 'p/all', true);
+        (new AddService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/all',
+            true,
+        );
 
         $added = file_get_contents("{$this->tempDir}/composer.json");
         $path = $project->lock()->getPath();
@@ -588,7 +750,12 @@ final class RemoveContributionsTest
         $message = null;
 
         try {
-            (new RemoveService())->run($project->context(), $out, 'p/all', true);
+            (new RemoveService())->run(
+                $project->context(),
+                $out,
+                'p/all',
+                true,
+            );
         } catch (RuntimeException $e) {
             $message = $e->getMessage();
         }
@@ -602,14 +769,25 @@ final class RemoveContributionsTest
 
         Assert::same(
             [
-                str_starts_with((string) $message, ExceptionMessage::LOCK_UNWRITABLE->getMessage($path)),
+                str_starts_with(
+                    (string) $message,
+                    ExceptionMessage::LOCK_UNWRITABLE->getMessage($path),
+                ),
                 str_ends_with(
                     (string) $message,
                     ExceptionMessage::ROOT_MANIFEST_RESTORED->getMessage('', RootManifest::read($this->tempDir)->path),
                 ),
-                str_contains($out->stdoutBuffer, 'Updated composer.json'),
+                str_contains(
+                    $out->stdoutBuffer,
+                    'Updated composer.json',
+                ),
                 $failed,
-                (new RemoveService())->run($project->context(), new BufferedOutputWriter(), 'p/all', true),
+                (new RemoveService())->run(
+                    $project->context(),
+                    new BufferedOutputWriter(),
+                    'p/all',
+                    true,
+                ),
                 file_get_contents("{$this->tempDir}/composer.json"),
                 $project->lock()->composer(),
             ],
@@ -633,8 +811,18 @@ final class RemoveContributionsTest
     {
         $project = $this->project();
 
-        (new AddService())->run($project->context(), new BufferedOutputWriter(), 'p/all', true);
-        (new RemoveService())->run($project->context(), new BufferedOutputWriter(), 'p/all', true);
+        (new AddService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/all',
+            true,
+        );
+        (new RemoveService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/all',
+            true,
+        );
 
         $removed = [
             file_get_contents("{$this->tempDir}/composer.json"),
@@ -645,7 +833,12 @@ final class RemoveContributionsTest
 
         Assert::same(
             [
-                (new RemoveService())->run($project->context(), $out, 'p/all', true),
+                (new RemoveService())->run(
+                    $project->context(),
+                    $out,
+                    'p/all',
+                    true,
+                ),
                 $out->stderrBuffer,
                 file_get_contents("{$this->tempDir}/composer.json"),
                 file_get_contents($project->lock()->getPath()),
@@ -720,18 +913,44 @@ final class RemoveContributionsTest
         $add = new AddService();
         $taken = new BufferedOutputWriter();
 
-        $add->run($project->context(), new BufferedOutputWriter(), 'p/frontend', true, false, 'bootstrap');
+        $add->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/frontend',
+            true,
+            false,
+            ['bootstrap'],
+        );
 
         $bootstrap = file_get_contents("{$this->tempDir}/composer.json");
 
-        $takenCode = $add->run($project->context(), $taken, 'p/frontend', true, false, 'inertia-vue');
+        $takenCode = $add->run($project->context(), $taken, 'p/frontend', true, false, ['inertia-vue']);
 
         $refused = file_get_contents("{$this->tempDir}/composer.json");
 
-        (new RemoveService())->run($project->context(), new BufferedOutputWriter(), 'p/frontend', true);
+        (new RemoveService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/frontend',
+            true,
+        );
 
-        $add->run($project->context(), new BufferedOutputWriter(), 'p/frontend', true, false, 'inertia-vue');
-        $add->run($fresh->context(), new BufferedOutputWriter(), 'p/frontend', true, false, 'inertia-vue');
+        $add->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/frontend',
+            true,
+            false,
+            ['inertia-vue'],
+        );
+        $add->run(
+            $fresh->context(),
+            new BufferedOutputWriter(),
+            'p/frontend',
+            true,
+            false,
+            ['inertia-vue']
+        );
 
         Assert::same(
             [
@@ -765,8 +984,15 @@ final class RemoveContributionsTest
                     'p/all' => '1.0.0',
                 ],
             )
-            ->provider('p/base', ['base.txt' => "base\n"])
-            ->provider('p/all', ['all.txt' => "all\n"], composer: self::CONTRIBUTIONS);
+            ->provider(
+                'p/base',
+                ['base.txt' => "base\n"],
+            )
+            ->provider(
+                'p/all',
+                ['all.txt' => "all\n"],
+                composer: self::CONTRIBUTIONS,
+            );
     }
 
     /**

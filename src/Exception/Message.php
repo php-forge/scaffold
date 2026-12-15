@@ -185,9 +185,48 @@ enum Message: string
     case MANIFEST_KEY_UNKNOWN = 'Manifest contains unknown key "%s". Allowed keys: %s.';
 
     /**
+     * Error when two selected layers ship the same destination and do not both add to it.
+     */
+    case MANIFEST_LAYER_COLLISION = 'The layers "%s" and "%s" both ship "%s"; two layers ship one file only when both '
+        . 'add to it in the "append" or "prepend" mode.';
+
+    /**
+     * Error when two selected layers contribute different values at one key of the root `composer.json`.
+     */
+    case MANIFEST_LAYER_COMPOSER_CONFLICT = 'The layers "%s" and "%s" contribute different values to "%s" of '
+        . 'composer.json.';
+
+    /**
+     * Error when the `group` of a layer is not a non-empty string.
+     */
+    case MANIFEST_LAYER_GROUP_INVALID = 'Manifest layer "%s" has a "group" that is not a non-empty string.';
+
+    /**
+     * Error when the project selects two layers of one group.
+     */
+    case MANIFEST_LAYER_GROUP_MANY = 'The project selects the layers "%s" and "%s" of the group "%s"; select at most '
+        . 'one layer of a group.';
+
+    /**
+     * Error when a selected layer requires a group of which the project selects no layer.
+     */
+    case MANIFEST_LAYER_GROUP_MISSING = 'The layer "%s" requires a layer of the group "%s"; select one of: %s.';
+
+    /**
+     * Error when a layer requires a group that no layer of the provider declares.
+     */
+    case MANIFEST_LAYER_GROUP_UNKNOWN = 'Manifest layer "%s" requires the group "%s", which no layer declares.';
+
+    /**
      * Error when a layer of a manifest is not an object.
      */
     case MANIFEST_LAYER_INVALID = 'Manifest layer "%s" must be an object.';
+
+    /**
+     * Error when two selected layers give one pattern of `modes` or `merge` different values.
+     */
+    case MANIFEST_LAYER_MAP_CONFLICT = 'The layers "%s" and "%s" declare different values for the pattern "%s" of '
+        . '"%s".';
 
     /**
      * Error when the project selects a layer of a provider that declares none.
@@ -206,9 +245,28 @@ enum Message: string
         . 'recommends at most one.';
 
     /**
+     * Error when a provider recommends more than one layer of a group.
+     */
+    case MANIFEST_LAYER_RECOMMENDED_MANY_GROUP = 'Manifest "layers" recommends more than one layer of the group "%s" '
+        . '(%s); a group recommends at most one.';
+
+    /**
      * Error when a provider ships files only through its layers and the project selects none.
      */
     case MANIFEST_LAYER_REQUIRED = 'The provider ships its files through layers; select one of: %s.';
+
+    /**
+     * Error when one selected layer requires a package in `require` of the root `composer.json` and another one in
+     * `require-dev`.
+     */
+    case MANIFEST_LAYER_REQUIREMENT_CONFLICT = 'The layers "%s" and "%s" require "%s" in "require" and in "require-dev" '
+        . 'of composer.json; a package is required in one section.';
+
+    /**
+     * Error when the `requires-groups` of a layer is not a list of non-empty strings.
+     */
+    case MANIFEST_LAYER_REQUIRES_INVALID = 'Manifest layer "%s" has a "requires-groups" that is not a list of group '
+        . 'names.';
 
     /**
      * Error when the `summary` of a layer is not a string.
@@ -220,6 +278,12 @@ enum Message: string
      */
     case MANIFEST_LAYER_TOOLS_INVALID = 'Manifest layer "%s" has a "requires-tools" that is not a list of executable '
         . 'names.';
+
+    /**
+     * Error when the project selects two layers that declare no group.
+     */
+    case MANIFEST_LAYER_UNGROUPED_MANY = 'The project selects the layers "%s" and "%s", which declare no group; select '
+        . 'at most one layer without a group.';
 
     /**
      * Error when the project selects a layer the provider does not declare.

@@ -61,7 +61,14 @@ final class LayerSyncTest
 
         Assert::same(
             [
-                (new AddService())->run($project->context(), $out, 'p/frontend', true, false, 'plain'),
+                (new AddService())->run(
+                    $project->context(),
+                    $out,
+                    'p/frontend',
+                    true,
+                    false,
+                    ['plain'],
+                ),
                 $out->stdoutBuffer,
             ],
             [
@@ -100,18 +107,40 @@ final class LayerSyncTest
         $plan = new BufferedOutputWriter();
         $taken = new BufferedOutputWriter();
 
-        $planCode = (new AddService())
-            ->run($project->context(), $plan, 'p/frontend', false, false, 'plain');
-        $addCode = (new AddService())
-            ->run($project->context(), new BufferedOutputWriter(), 'p/frontend', true, false, 'plain');
+        $planCode = (new AddService())->run(
+            $project->context(),
+            $plan,
+            'p/frontend',
+            false,
+            false,
+            ['plain'],
+        );
+        $addCode = (new AddService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/frontend',
+            true,
+            false,
+            ['plain'],
+        );
 
         $added = self::scaffold($this->tempDir);
 
         $again = new BufferedOutputWriter();
-        $sameCode = (new AddService())
-            ->run($project->context(), $again, 'p/frontend', true);
-        $takenCode = (new AddService())
-            ->run($project->context(), $taken, 'p/frontend', true, false, 'bootstrap');
+        $sameCode = (new AddService())->run(
+            $project->context(),
+            $again,
+            'p/frontend',
+            true,
+        );
+        $takenCode = (new AddService())->run(
+            $project->context(),
+            $taken,
+            'p/frontend',
+            true,
+            false,
+            ['bootstrap'],
+        );
 
         Assert::same(
             [
@@ -161,13 +190,21 @@ final class LayerSyncTest
             'File of the layer must be written.',
         );
 
-        (new RemoveService())
-            ->run($project->context(), new BufferedOutputWriter(), 'p/frontend', true);
+        (new RemoveService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/frontend',
+            true,
+        );
 
         $removed = self::scaffold($this->tempDir);
 
-        (new RemoveService())
-            ->run($project->context(), new BufferedOutputWriter(), 'p/other', true);
+        (new RemoveService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+            'p/other',
+            true,
+        );
 
         Assert::same(
             [
@@ -207,7 +244,14 @@ final class LayerSyncTest
 
         Assert::same(
             [
-                (new AddService())->run($project->context(), $out, 'p/frontend', true, false, 'plain'),
+                (new AddService())->run(
+                    $project->context(),
+                    $out,
+                    'p/frontend',
+                    true,
+                    false,
+                    ['plain'],
+                ),
                 $out->stderrBuffer,
                 self::scaffold($this->tempDir),
             ],
@@ -265,8 +309,14 @@ final class LayerSyncTest
                     JSON,
                 );
 
-                $code = (new AddService())
-                    ->run($project->context(), new BufferedOutputWriter(), 'p/frontend', true, false, 'plain');
+                $code = (new AddService())->run(
+                    $project->context(),
+                    new BufferedOutputWriter(),
+                    'p/frontend',
+                    true,
+                    false,
+                    ['plain'],
+                );
 
                 $results[] = [
                     $code,
@@ -280,10 +330,10 @@ final class LayerSyncTest
             [
                 [0, ['p/frontend' => 'plain']],
                 [0, ['p/frontend' => 'plain']],
-                [0, ['p/frontend' => 'plain']],
+                [1, ['p/frontend' => ['bootstrap']]],
                 [0, ['p/frontend' => 'plain']],
             ],
-            'An empty or list selection, of the provider or of the whole key, must give way to the layer asked for.',
+            'An empty selection or a list for the whole key must give way; a list for the provider selects its layers.',
         );
         FileAssert::contentSame(
             "{$this->tempDir}/plain.css",
@@ -304,17 +354,17 @@ final class LayerSyncTest
             [
                 json_encode(
                     $loader->contributions(
-                        $loader->manifestFromPath('p/frontend', $root, 'bootstrap'),
+                        $loader->manifestFromPath('p/frontend', $root, ['bootstrap']),
                         $root,
-                        'bootstrap',
+                        ['bootstrap'],
                     ),
                     JSON_THROW_ON_ERROR,
                 ),
                 json_encode(
                     $loader->contributions(
-                        $loader->manifestFromPath('p/frontend', $root, 'plain'),
+                        $loader->manifestFromPath('p/frontend', $root, ['plain']),
                         $root,
-                        'plain',
+                        ['plain'],
                     ),
                     JSON_THROW_ON_ERROR,
                 ),
@@ -359,8 +409,13 @@ final class LayerSyncTest
 
         Assert::same(
             [
-                (new SyncService())->run($project->context(), $out),
-                $loader->manifestFromPath('p/plain', "{$this->tempDir}/vendor/p/plain")->mappings,
+                (new SyncService())->run(
+                    $project->context(),
+                    $out,
+                ),
+                $loader
+                    ->manifestFromPath('p/plain', "{$this->tempDir}/vendor/p/plain")
+                    ->mappings,
             ],
             [
                 1,
@@ -379,7 +434,10 @@ final class LayerSyncTest
         $project = $this->project('bootstrap');
 
         Assert::same(
-            (new SyncService())->run($project->context(), new BufferedOutputWriter()),
+            (new SyncService())->run(
+                $project->context(),
+                new BufferedOutputWriter(),
+            ),
             0,
             "Exit code must be '0'.",
         );
@@ -407,7 +465,10 @@ final class LayerSyncTest
 
         $out = new BufferedOutputWriter();
 
-        (new SyncService())->run($project->context(), $out);
+        (new SyncService())->run(
+            $project->context(),
+            $out,
+        );
 
         FileAssert::contentSame(
             "{$this->tempDir}/plain.css",
@@ -424,7 +485,10 @@ final class LayerSyncTest
         $failed = new BufferedOutputWriter();
 
         Assert::same(
-            (new SyncService())->run($project->context(), $failed),
+            (new SyncService())->run(
+                $project->context(),
+                $failed,
+            ),
             1,
             "A layer the provider does not have must fail the run with '1'.",
         );
@@ -439,15 +503,26 @@ final class LayerSyncTest
     {
         $project = $this->project('bootstrap');
 
-        (new SyncService())->run($project->context(), new BufferedOutputWriter());
+        (new SyncService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+        );
 
         $status = new BufferedOutputWriter();
         $remove = new BufferedOutputWriter();
 
         Assert::same(
             [
-                (new StatusService())->run($project->context(), $status, exitCode: true),
-                (new RemoveService())->run($project->context(), $remove, 'p/frontend'),
+                (new StatusService())->run(
+                    $project->context(),
+                    $status,
+                    exitCode: true,
+                ),
+                (new RemoveService())->run(
+                    $project->context(),
+                    $remove,
+                    'p/frontend',
+                ),
             ],
             [
                 0,
@@ -517,9 +592,18 @@ final class LayerSyncTest
                     JSON_THROW_ON_ERROR,
                 ),
             )
-            ->file('vendor/p/frontend/stubs/shared.txt', "shared\n")
-            ->file('vendor/p/frontend/layers/bootstrap/site.css', "bootstrap\n")
-            ->file('vendor/p/frontend/layers/plain/plain.css', "plain\n");
+            ->file(
+                'vendor/p/frontend/stubs/shared.txt',
+                "shared\n",
+            )
+            ->file(
+                'vendor/p/frontend/layers/bootstrap/site.css',
+                "bootstrap\n",
+            )
+            ->file(
+                'vendor/p/frontend/layers/plain/plain.css',
+                "plain\n",
+            );
     }
 
     /**

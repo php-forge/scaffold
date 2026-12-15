@@ -14,7 +14,7 @@ for the command list and `vendor/bin/scaffold <command> --help` for the options 
 | `sync`      | Applies every allowed provider outside Composer, as `composer install` would.                               |
 | `providers` | Lists the providers recorded in `scaffold-lock.json` with their file counts.                                |
 | `add`       | Lists an installed provider in `allowed-packages`, merges what it contributes to `composer.json` and syncs. |
-| `remove`    | Takes a provider out of `allowed-packages`, takes back what `add` wrote for it, and syncs.                  |
+| `remove`    | Takes a provider, or one of its layers, out of the project, takes back what `add` wrote for it, and syncs.  |
 
 ## Project root and global options
 
@@ -380,7 +380,7 @@ php-forge/coding-standard  2
 ## add
 
 ```text
-vendor/bin/scaffold add <package> [--layer=<name>] [--yes]
+vendor/bin/scaffold add <package> [--layer=<name>]... [--yes]
 ```
 
 Adds a provider that Composer already installed. Require it first; `add` never runs Composer:
@@ -401,7 +401,30 @@ vendor/bin/scaffold add acme/starter-frontend --layer=bootstrap --yes
 A project takes one layer of a provider at a time. `add` with another layer of a provider that is already added stops,
 changes nothing and tells you to remove the provider first; `remove` takes the selection away with it, and what the old
 layer contributed to `composer.json`, so the `add` that follows leaves one copy of each entry of the new layer and none
-of the old one. Without `--layer`, `add` keeps the layer the project already selects.
+of the old one. Without `--layer`, `add` keeps the layers the project already selects.
+
+For a provider whose layers are in [groups](providers.md#groups-one-layer-of-each), the project takes at most one layer
+of each group. Repeat `--layer` to take several at once, or run `add` again to take a layer of another group; the layers
+the project already takes stay:
+
+```bash
+vendor/bin/scaffold add acme/starter-runtime --layer=nginx --layer=vscode --yes
+vendor/bin/scaffold add acme/starter-runtime --layer=xdebug --yes
+```
+
+- One selected layer is written as its name, several as a list in the order the provider declares them:
+  `"acme/starter-runtime": ["nginx", "vscode", "xdebug"]`. A list of the same layers in another order is left as it is.
+- Asking again for a layer the project takes adds nothing:
+  `[scaffold] "acme/starter-runtime" is already allowed and composer.json holds what it contributes.`
+- Another layer of a group the project already takes stops, changes nothing and names commands that succeed. When the
+  old layer can be dropped alone, they drop it first:
+  `[scaffold] "acme/starter-runtime" already takes the layer "nginx" of the group "runtime"; run "vendor/bin/scaffold remove acme/starter-runtime --layer=nginx --yes" first to take the layer "frankenphp".`
+  When another selected layer requires the group, or the old layer is the only one of a provider that ships files only
+  through its layers, they remove the provider and add it again with the whole selection:
+  `[scaffold] "acme/starter-runtime" already takes the layer "nginx" of the group "runtime", which the project cannot drop alone; run "vendor/bin/scaffold remove acme/starter-runtime --yes", then "vendor/bin/scaffold add acme/starter-runtime --layer=frankenphp --layer=vscode --layer=xdebug --yes" to take the layer "frankenphp".`
+  Switching a layer of a group takes these steps; see [`remove`](#remove).
+- With several layers, what each layer writes into `composer.json` is recorded for that layer, so dropping it takes back
+  only its entries.
 
 `add` changes the root `composer.json` and nothing else until it syncs:
 
@@ -448,9 +471,11 @@ $ vendor/bin/scaffold add acme/layer
   lock refresh would install nothing, and the last line of the command asks for `composer update` instead. Contributions
   to `autoload`, `scripts` or `config` take effect on the next Composer run.
 
-`add` exits with `1` when the package is not installed, declares no scaffold manifest, has an invalid manifest, extends
-a provider that is not allowed, `allowed-packages` is not a list, or the sync fails. A provider that is already listed
-and contributes nothing new prints a notice and exits with `0`.
+`add` exits with `1` when the package is not installed, declares no scaffold manifest, has an invalid manifest, the
+project already takes another layer of the group of a layer asked for, the selection breaks a rule of the
+[layers](providers.md#layers-several-variants-in-one-provider), it extends a provider that is not allowed,
+`allowed-packages` is not a list, or the sync fails. A provider that is already listed and contributes nothing new
+prints a notice and exits with `0`.
 
 When the record cannot be written to `scaffold-lock.json`, `add` writes `composer.json` back as it was, syncs nothing,
 reports the error on stderr and exits with `1`: nothing changed, so run it again once the lock can be written. Should
@@ -460,7 +485,7 @@ control. `remove` follows the same rule.
 ## remove
 
 ```text
-vendor/bin/scaffold remove <package> [--yes]
+vendor/bin/scaffold remove <package> [--layer=<name>] [--yes]
 ```
 
 Takes a provider out of `extra.scaffold.allowed-packages`, with the layer the project took of it in
@@ -496,10 +521,60 @@ and writes nothing; with `--yes` it writes `composer.json`, updates the record i
 
 - The package of the provider stays installed; run `composer remove <package>` when you no longer need it.
 
+With `--layer`, `remove` drops one layer of a provider that ships
+[layers](providers.md#layers-several-variants-in-one-provider), in groups or not, and keeps the provider:
+
+```bash
+vendor/bin/scaffold remove acme/starter-runtime --layer=vscode --yes
+```
+
+- The layer leaves `extra.scaffold.layer`; one layer left is written as its name, and no layer left takes the selection
+  away. The sync then treats the files only that layer shipped as orphans, as above.
+- A file the layer added to in the `append` or `prepend` mode keeps the lines the layer added, because those modes never
+  remove lines (see [Several providers, one file](modes.md#several-providers-one-file)). Delete by hand the ones that no
+  remaining layer or provider ships; a line that another one still ships comes back on the next run.
+- What `add` recorded for the layer is taken back by the rules above. An entry recorded for the provider itself, as
+  `add` records what one selected layer writes, is taken back too, unless the provider with the layers that stay, or
+  another allowed provider, still contributes it; a value you changed stays and is named.
+- A value the layer gave to a key that the provider also declares stays, since the provider still contributes that key,
+  and the provider entries the layer replaced are not written. Run `vendor/bin/scaffold add <package> --yes` afterwards:
+  it adds the entries the project lacks and names the value it keeps, for example
+  `[scaffold] composer.json keeps its own "scripts.build"; the value "acme/starter-runtime" contributes is not taken.`
+- It refuses, and changes nothing, when another layer the project takes requires the group of the layer, when the
+  project does not take the layer, and when the layer is the only one of a provider that ships files only through its
+  layers:
+
+  ```text
+  [scaffold] The layer "vscode" requires a layer of the group "runtime"; run "vendor/bin/scaffold remove acme/starter-runtime --layer=vscode" first.
+  [scaffold] The project takes no layer "phpstorm" of "acme/starter-runtime".
+  [scaffold] "acme/starter-runtime" ships its files only through layers and "nginx" is the only one the project takes; run "vendor/bin/scaffold remove acme/starter-runtime" to remove the provider.
+  ```
+
+To take another layer of a group, run what `add` names. When the layer the project takes can be dropped alone, drop it,
+then add the new one:
+
+```bash
+vendor/bin/scaffold remove acme/starter-runtime --layer=nginx --yes
+vendor/bin/scaffold add acme/starter-runtime --layer=frankenphp --yes
+```
+
+When another selected layer requires its group, as `vscode` and `xdebug` require `runtime`, or it is the only layer of a
+provider that ships files only through its layers, remove the provider, which takes back what every layer contributed,
+and add it again with the whole new selection in one `add`:
+
+```bash
+vendor/bin/scaffold remove acme/starter-runtime --yes
+vendor/bin/scaffold add acme/starter-runtime --layer=frankenphp --layer=vscode --layer=xdebug --yes
+```
+
+Removing the provider is refused while another allowed provider extends it; remove that one first. The files only the
+old layers shipped become orphans, and the lines they added to an `append` or `prepend` file stay.
+
 `remove` exits with `1` when the package is not in `allowed-packages`, another allowed provider extends it (remove that
-one first), `composer.json` holds a number beyond the range PHP can represent (it could not be written back unchanged),
-or the sync fails. When the record in `scaffold-lock.json` cannot be updated, `remove` writes `composer.json` back as it
-was and syncs nothing, as [`add`](#add) does, so the provider stays allowed and `remove` can run again.
+one first), a layer cannot be dropped as listed above or the manifest of its provider cannot be loaded, `composer.json`
+holds a number beyond the range PHP can represent (it could not be written back unchanged), or the sync fails. When the
+record in `scaffold-lock.json` cannot be updated, `remove` writes `composer.json` back as it was and syncs nothing, as
+[`add`](#add) does, so the provider stays allowed and `remove` can run again.
 
 ## Typical workflow
 

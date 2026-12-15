@@ -69,7 +69,9 @@ final class ManifestSchema
      * Keys of a layer that describe it to whoever offers the choice, and take no part in what it ships.
      */
     private const array LAYER_KEYS = [
+        'group',
         'recommended',
+        'requires-groups',
         'requires-tools',
         'summary',
     ];
@@ -97,108 +99,142 @@ final class ManifestSchema
     ];
 
     /**
-     * Returns the manifest a project gets from a provider: the body of the provider with its selected layer laid
-     * over it, and without the `layers` key.
-     *
-     * A project selects at most one layer of a provider. The lists of the layer (`copy`, `exclude`, `extends`,
-     * `remove`) follow the ones of the provider; an entry of its maps (`modes`, `merge`, a `composer` section)
-     * replaces the entry of the provider with the same name. The shape of every layer is validated, selected or not;
-     * whether the paths of a layer exist is checked only for the selected one, when it is expanded.
+     * Returns the layers a provider declares, after validating every one of them.
      *
      * @param array<mixed> $raw Raw manifest array.
-     * @param string|null $layer Layer the project selects, or `null` for none.
      * @param bool $inline Whether the consumer-side keys may share the block, as in {@see self::validate()}.
      *
-     * @throws RuntimeException when `layers` or a layer is malformed, a layer does not validate, more than one layer
-     * is recommended, the selected layer does not exist, or no layer is selected and the provider ships files only
+     * @throws RuntimeException when `layers` or a layer is malformed, a layer does not validate, a group recommends
+     * more than one layer, or a layer requires a group that no layer declares.
+     *
+     * @return ProviderLayers Group of each layer, the groups each one requires, and whether the provider ships files
+     * only through its layers.
+     */
+    public function layers(array $raw, bool $inline = false): ProviderLayers
+    {
+        return $this->check($raw, $inline)['layers'];
+    }
+
+    /**
+     * Returns the manifest a project gets from a provider: the body of the provider with its selected layers laid
+     * over it in declaration order, and without the `layers` key.
+     *
+     * The lists of a layer (`copy`, `exclude`, `extends`, `remove`) follow the ones laid before it; an entry of its
+     * maps (`modes`, `merge`, a `composer` section) replaces the entry with the same name, a `modes` or `merge` entry
+     * whatever the spelling of its pattern, where the first spelling a body declares counts. Two selected layers that
+     * declare one pattern of `modes` or `merge` must give it the same value. The shape of every layer is validated,
+     * selected or not; whether the paths of a layer exist is checked only when the selection is expanded.
+     *
+     * @param array<mixed> $raw Raw manifest array.
+     * @param list<string> $layers Layers the project selects, in any order; empty for none.
+     * @param bool $inline Whether the consumer-side keys may share the block, as in {@see self::validate()}.
+     *
+     * @throws RuntimeException when the layers do not validate as in {@see self::layers()}, a selected layer does not
+     * exist, two selected layers share a group or give one pattern of `modes` or `merge` different values, a selected
+     * layer requires a group of which none is selected, or no layer is selected and the provider ships files only
      * through its layers.
      *
      * @return array<mixed> Raw manifest to pass to {@see self::validate()}.
      */
-    public function resolve(array $raw, string|null $layer, bool $inline = false): array
+    public function resolve(array $raw, array $layers, bool $inline = false): array
     {
-        $layers = $raw['layers'] ?? [];
+        return $this->select($raw, $layers, $inline)['manifest'];
+    }
+
+    /**
+     * Returns the manifest a project gets from a provider, as {@see self::resolve()} does, with the `copy` list of each
+     * selected layer that ships files of its own.
+     *
+     * @param array<mixed> $raw Raw manifest array.
+     * @param list<string> $layers Layers the project selects, in any order; empty for none.
+     * @param bool $inline Whether the consumer-side keys may share the block, as in {@see self::validate()}.
+     *
+     * @throws RuntimeException in the cases {@see self::resolve()} lists.
+     *
+     * @return array{manifest: array<mixed>, copies: array<array-key, mixed>} Raw manifest to pass to
+     * {@see self::validate()}, and the raw `copy` list of each selected layer with a non-empty one, keyed by layer name
+     * in declaration order.
+     */
+    public function select(array $raw, array $layers, bool $inline = false): array
+    {
+        $checked = $this->check($raw, $inline);
+
+        $bodies = $checked['bodies'];
+        $catalog = $checked['layers'];
 
         unset($raw['layers']);
 
-        if (!is_array($layers) || ($layers !== [] && array_is_list($layers))) {
+        if ($layers === []) {
+            if ($catalog->required) {
+                throw new RuntimeException(
+                    Message::MANIFEST_LAYER_REQUIRED->getMessage(implode(', ', array_keys($bodies))),
+                );
+            }
+
+            return ['manifest' => $raw, 'copies' => []];
+        }
+
+        if ($bodies === []) {
             throw new RuntimeException(
-                Message::MANIFEST_LAYERS_NOT_OBJECT->getMessage(),
+                Message::MANIFEST_LAYER_NONE->getMessage($layers[0]),
             );
         }
 
-        $resolved = [];
-        $recommended = [];
-
-        foreach ($layers as $name => $body) {
-            if (!is_array($body) || ($body !== [] && array_is_list($body))) {
+        foreach ($layers as $layer) {
+            if (!array_key_exists($layer, $bodies)) {
                 throw new RuntimeException(
-                    Message::MANIFEST_LAYER_INVALID->getMessage($name),
+                    Message::MANIFEST_LAYER_UNKNOWN->getMessage($layer, implode(', ', array_keys($bodies))),
                 );
             }
-
-            if (array_key_exists('summary', $body) && !is_string($body['summary'])) {
-                throw new RuntimeException(
-                    Message::MANIFEST_LAYER_SUMMARY_INVALID->getMessage($name),
-                );
-            }
-
-            // an explicit `null` is a value of the wrong type, not an absent key.
-            $recommends = array_key_exists('recommended', $body) ? $body['recommended'] : false;
-
-            if (!is_bool($recommends)) {
-                throw new RuntimeException(
-                    Message::MANIFEST_LAYER_RECOMMENDED_INVALID->getMessage($name),
-                );
-            }
-
-            if ($recommends) {
-                $recommended[] = $name;
-            }
-
-            $tools = $body['requires-tools'] ?? [];
-
-            if (
-                !is_array($tools)
-                || !array_is_list($tools)
-                || array_filter($tools, static fn(mixed $tool): bool => !is_string($tool) || $tool === '') !== []
-            ) {
-                throw new RuntimeException(
-                    Message::MANIFEST_LAYER_TOOLS_INVALID->getMessage($name),
-                );
-            }
-
-            $resolved[$name] = self::overlay($raw, array_diff_key($body, array_flip(self::LAYER_KEYS)));
-
-            $this->validate($resolved[$name], $inline);
         }
 
-        // The recommended layer is what a chooser offers already selected, so a provider names at most one.
-        if (count($recommended) > 1) {
-            throw new RuntimeException(
-                Message::MANIFEST_LAYER_RECOMMENDED_MANY->getMessage(implode(', ', $recommended)),
-            );
-        }
+        // The layers are laid in the order the provider declares them, whatever the order of the selection.
+        $selected = array_intersect_key($bodies, array_flip($layers));
+        $taken = [];
 
-        if ($layer === null) {
-            if ($resolved !== [] && !array_key_exists('copy', $raw)) {
+        foreach ($selected as $layer => $_) {
+            $group = $catalog->groups[$layer] ?? '';
+            $other = $taken[$group] ?? null;
+
+            if ($other !== null) {
                 throw new RuntimeException(
-                    Message::MANIFEST_LAYER_REQUIRED->getMessage(implode(', ', array_keys($resolved))),
+                    $group === ''
+                        ? Message::MANIFEST_LAYER_UNGROUPED_MANY->getMessage($other, $layer)
+                        : Message::MANIFEST_LAYER_GROUP_MANY->getMessage($other, $layer, $group),
                 );
             }
 
-            return $raw;
+            $taken[$group] = $layer;
         }
 
-        if ($resolved === []) {
-            throw new RuntimeException(
-                Message::MANIFEST_LAYER_NONE->getMessage($layer),
-            );
+        $copies = [];
+        $declared = [];
+
+        foreach ($selected as $layer => $body) {
+            foreach ($catalog->requires[$layer] ?? [] as $group) {
+                if (!array_key_exists($group, $taken)) {
+                    throw new RuntimeException(
+                        Message::MANIFEST_LAYER_GROUP_MISSING->getMessage(
+                            $layer,
+                            $group,
+                            implode(', ', $catalog->members($group)),
+                        ),
+                    );
+                }
+            }
+
+            $declared = self::agree($declared, $layer, $body);
+            $raw = self::overlay($raw, $body);
+
+            if (($body['copy'] ?? []) !== []) {
+                $copies[$layer] = $body['copy'];
+            }
         }
 
-        return $resolved[$layer] ?? throw new RuntimeException(
-            Message::MANIFEST_LAYER_UNKNOWN->getMessage($layer, implode(', ', array_keys($resolved))),
-        );
+        return [
+            'manifest' => $raw,
+            'copies' => $copies,
+        ];
     }
 
     /**
@@ -240,6 +276,49 @@ final class ManifestSchema
     }
 
     /**
+     * Records the `modes` and `merge` entries of a selected layer, after checking that every layer selected before it
+     * declares each of them with the same value.
+     *
+     * Only the layers are compared: a layer still replaces an entry of the body of its provider. Two spellings of one
+     * pattern in a layer are one entry, whose value is the first one declared, as in {@see self::validateEnumMap()}.
+     *
+     * @param array<string, array<array-key, array{array-key, string}>> $declared Layer that first declares each entry
+     * and its value, keyed by map and normalised pattern.
+     * @param array-key $layer Name of the selected layer.
+     * @param array<mixed> $body Raw body of the layer, validated with the body of its provider.
+     *
+     * @throws RuntimeException when a layer selected before this one declares an entry with another value.
+     *
+     * @return array<string, array<array-key, array{array-key, string}>> `$declared` with the entries of the layer.
+     */
+    private static function agree(array $declared, int|string $layer, array $body): array
+    {
+        foreach (['modes', 'merge'] as $key) {
+            /** @var array<array-key, string> $map Validated with the body of the provider, so its values are strings. */
+            $map = $body[$key] ?? [];
+            $own = [];
+
+            foreach ($map as $pattern => $value) {
+                $own[PathValidator::normalize((string) $pattern)] ??= $value;
+            }
+
+            foreach ($own as $pattern => $value) {
+                $declared[$key][$pattern] ??= [$layer, $value];
+
+                [$earlier, $held] = $declared[$key][$pattern];
+
+                if ($held !== $value) {
+                    throw new RuntimeException(
+                        Message::MANIFEST_LAYER_MAP_CONFLICT->getMessage($earlier, $layer, $pattern, $key),
+                    );
+                }
+            }
+        }
+
+        return $declared;
+    }
+
+    /**
      * Asserts that `$path` is a non-empty relative string without traversal segments or absolute prefixes.
      *
      * @param mixed $path Candidate path (validated to be string).
@@ -271,6 +350,137 @@ final class ManifestSchema
     }
 
     /**
+     * Validates the `layers` key and every layer in it.
+     *
+     * @param array<mixed> $raw Raw manifest array, with or without `layers`.
+     * @param bool $inline Whether the consumer-side keys may share the block, as in {@see self::validate()}.
+     *
+     * @throws RuntimeException in the cases {@see self::layers()} lists.
+     *
+     * @return array{bodies: array<array-key, array<mixed>>, layers: ProviderLayers} Raw body of each layer without the
+     * keys that only describe it, keyed by layer name in declaration order, and what describes the layers.
+     */
+    private function check(array $raw, bool $inline): array
+    {
+        $layers = $raw['layers'] ?? [];
+
+        unset($raw['layers']);
+
+        if (!is_array($layers) || ($layers !== [] && array_is_list($layers))) {
+            throw new RuntimeException(
+                Message::MANIFEST_LAYERS_NOT_OBJECT->getMessage(),
+            );
+        }
+
+        $bodies = [];
+        $groups = [];
+        $requires = [];
+        $recommended = [];
+
+        foreach ($layers as $name => $body) {
+            if (!is_array($body) || ($body !== [] && array_is_list($body))) {
+                throw new RuntimeException(
+                    Message::MANIFEST_LAYER_INVALID->getMessage($name),
+                );
+            }
+
+            if (array_key_exists('summary', $body) && !is_string($body['summary'])) {
+                throw new RuntimeException(
+                    Message::MANIFEST_LAYER_SUMMARY_INVALID->getMessage($name),
+                );
+            }
+
+            // an explicit `null` is a value of the wrong type, not an absent key.
+            $recommends = array_key_exists('recommended', $body) ? $body['recommended'] : false;
+
+            if (!is_bool($recommends)) {
+                throw new RuntimeException(
+                    Message::MANIFEST_LAYER_RECOMMENDED_INVALID->getMessage($name),
+                );
+            }
+
+            if (!self::isNames($body['requires-tools'] ?? [])) {
+                throw new RuntimeException(
+                    Message::MANIFEST_LAYER_TOOLS_INVALID->getMessage($name),
+                );
+            }
+
+            // A layer without `group` is in the group without a name; a group named by an empty string is a mistake.
+            $group = array_key_exists('group', $body) ? $body['group'] : '';
+
+            if (!is_string($group) || ($group === '' && array_key_exists('group', $body))) {
+                throw new RuntimeException(
+                    Message::MANIFEST_LAYER_GROUP_INVALID->getMessage($name),
+                );
+            }
+
+            $needs = $body['requires-groups'] ?? [];
+
+            if (!self::isNames($needs)) {
+                throw new RuntimeException(
+                    Message::MANIFEST_LAYER_REQUIRES_INVALID->getMessage($name),
+                );
+            }
+
+            if ($recommends) {
+                $recommended[$group][] = $name;
+            }
+
+            if ($needs !== []) {
+                $requires[$name] = $needs;
+            }
+
+            $groups[$name] = $group;
+            $bodies[$name] = array_diff_key($body, array_flip(self::LAYER_KEYS));
+
+            $this->validate(self::overlay($raw, $bodies[$name]), $inline);
+        }
+
+        // The recommended layer is what a chooser offers already selected, so a group names at most one.
+        foreach ($recommended as $group => $names) {
+            if (count($names) > 1) {
+                throw new RuntimeException(
+                    $group === ''
+                        ? Message::MANIFEST_LAYER_RECOMMENDED_MANY->getMessage(implode(', ', $names))
+                        : Message::MANIFEST_LAYER_RECOMMENDED_MANY_GROUP->getMessage($group, implode(', ', $names)),
+                );
+            }
+        }
+
+        foreach ($requires as $name => $needs) {
+            foreach ($needs as $group) {
+                if (!in_array($group, $groups, true)) {
+                    throw new RuntimeException(
+                        Message::MANIFEST_LAYER_GROUP_UNKNOWN->getMessage($name, $group),
+                    );
+                }
+            }
+        }
+
+        return [
+            'bodies' => $bodies,
+            'layers' => new ProviderLayers($groups, $requires, $bodies !== [] && !array_key_exists('copy', $raw)),
+        ];
+    }
+
+    /**
+     * Returns whether `$value` is a list of non-empty strings, such as the names in `requires-tools` and
+     * `requires-groups`.
+     *
+     * @param mixed $value Raw value.
+     *
+     * @return bool `true` for a list, possibly empty, whose entries are non-empty strings; `false` otherwise.
+     *
+     * @phpstan-assert-if-true list<non-empty-string> $value
+     */
+    private static function isNames(mixed $value): bool
+    {
+        return is_array($value)
+            && array_is_list($value)
+            && array_filter($value, static fn(mixed $name): bool => !is_string($name) || $name === '') === [];
+    }
+
+    /**
      * Lays the body of a layer over the body of its provider.
      *
      * A value that is not of the kind its key holds is kept as it is, for {@see self::validate()} to reject.
@@ -288,10 +498,55 @@ final class ManifestSchema
             $base[$key] = match (true) {
                 !is_array($own) || !is_array($value) => $value,
                 in_array($key, self::LIST_KEYS, true) => [...$own, ...$value],
-                // `modes`, `merge` and `composer` are maps: an entry of the layer replaces the one with its name.
-                // `array_replace` keeps a name PHP stores as an integer key, such as the destination "123".
+                $key === 'modes' || $key === 'merge' => self::replace($own, $value),
+                // A `composer` section of the layer replaces the one with its name. `array_replace` keeps a name PHP
+                // stores as an integer key.
                 default => array_replace($own, $value),
             };
+        }
+
+        return $base;
+    }
+
+    /**
+     * Lays the `modes` or `merge` map of a layer over the one built so far, by pattern whatever its spelling, as
+     * {@see self::validateEnumMap()} reads them.
+     *
+     * The first spelling the layer declares replaces every entry with the same pattern, where the first of them stands,
+     * so a glob keeps its place among the others; a later spelling in the layer follows it, so it does not count. Every
+     * key is kept as written, for {@see self::validate()} to check.
+     *
+     * @param array<mixed> $base Map built so far.
+     * @param array<mixed> $layer Map of the layer.
+     *
+     * @return array<mixed> Map with the entries of the layer.
+     */
+    private static function replace(array $base, array $layer): array
+    {
+        $declared = [];
+
+        foreach ($layer as $pattern => $value) {
+            // PHP turns integer-like patterns ("123") into integer array keys.
+            $name = PathValidator::normalize((string) $pattern);
+
+            if (in_array($name, $declared, true)) {
+                $base[$pattern] = $value;
+
+                continue;
+            }
+
+            $declared[] = $name;
+            $composed = [];
+
+            foreach ($base as $held => $entry) {
+                if (PathValidator::normalize((string) $held) !== $name) {
+                    $composed[$held] = $entry;
+                } elseif (!array_key_exists($pattern, $composed)) {
+                    $composed[$pattern] = $value;
+                }
+            }
+
+            $base = $composed + [$pattern => $value];
         }
 
         return $base;
@@ -421,7 +676,9 @@ final class ManifestSchema
                 continue;
             }
 
-            throw new RuntimeException(Message::MANIFEST_COPY_ENTRY_INVALID->getMessage());
+            throw new RuntimeException(
+                Message::MANIFEST_COPY_ENTRY_INVALID->getMessage(),
+            );
         }
 
         return $entries;

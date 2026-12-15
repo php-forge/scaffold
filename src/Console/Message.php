@@ -26,7 +26,21 @@ enum Message: string
         . '"vendor/bin/scaffold add %s" first.';
 
     /**
-     * Error when the project already takes another layer of the provider.
+     * Error when the project already takes another layer of the group of a layer to add.
+     */
+    case ADD_LAYER_GROUP_TAKEN = '[scaffold] "%s" already takes the layer "%s" of the group "%s"; run '
+        . '"vendor/bin/scaffold remove %s --layer=%s --yes" first to take the layer "%s".';
+
+    /**
+     * Error when the project already takes another layer of the group of a layer to add, and cannot drop that layer
+     * alone because another layer it takes requires the group or the provider ships files only through its layers.
+     */
+    case ADD_LAYER_GROUP_TAKEN_PROVIDER = '[scaffold] "%s" already takes the layer "%s" of the group "%s", which the '
+        . 'project cannot drop alone; run "vendor/bin/scaffold remove %s --yes", then "vendor/bin/scaffold add %s %s '
+        . '--yes" to take the layer "%s".';
+
+    /**
+     * Error when the project already takes another layer of the provider without a group.
      */
     case ADD_LAYER_TAKEN = '[scaffold] "%s" is already added with the layer "%s"; run "vendor/bin/scaffold remove %s '
         . '--yes" first to take the layer "%s".';
@@ -435,6 +449,30 @@ enum Message: string
      * Error when another allowed provider extends the provider to remove.
      */
     case REMOVE_EXTENDED = '[scaffold] "%s" is extended by "%s"; run "vendor/bin/scaffold remove %s" first.';
+
+    /**
+     * Error when `--layer` of `remove` is given without a layer name.
+     */
+    case REMOVE_LAYER_EMPTY = '[scaffold] The option "--layer" needs the name of a layer; leave it out to remove the '
+        . 'provider "%s".';
+
+    /**
+     * Error when the layer to drop is the only one the project takes of a provider that ships files only through its
+     * layers.
+     */
+    case REMOVE_LAYER_LAST = '[scaffold] "%s" ships its files only through layers and "%s" is the only one the project '
+        . 'takes; run "vendor/bin/scaffold remove %s" to remove the provider.';
+
+    /**
+     * Error when the project does not take the layer to drop.
+     */
+    case REMOVE_LAYER_NOT_SELECTED = '[scaffold] The project takes no layer "%s" of "%s".';
+
+    /**
+     * Error when another layer the project takes requires the group of the layer to drop.
+     */
+    case REMOVE_LAYER_REQUIRED = '[scaffold] The layer "%s" requires a layer of the group "%s"; run '
+        . '"vendor/bin/scaffold remove %s --layer=%s" first.';
 
     /**
      * Error when the provider to remove is not allowed.

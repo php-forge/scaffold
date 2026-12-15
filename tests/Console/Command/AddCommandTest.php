@@ -34,6 +34,49 @@ final class AddCommandTest
     private string $originalCwd = '';
 
     /**
+     * Ensures every `--layer` given reaches the service, so the project takes one layer of each group.
+     */
+    public function layerOptionTakesEveryLayerGiven(): void
+    {
+        self::layered(
+            $this->tempDir,
+            '{"extra": {"scaffold": {"allowed-packages": []}}}',
+        );
+
+        $tester = new CommandTester(new AddCommand());
+
+        Assert::same(
+            [
+                $tester->execute(
+                    [
+                        'package' => 'p/l',
+                        '--layer' => ['y', 'x'],
+                        '--yes' => true,
+                    ],
+                ),
+                str_contains(
+                    str_replace(
+                        [
+                            '\\/',
+                            ' ',
+                            "\n",
+                        ],
+                        [
+                            '/',
+                            '',
+                            '',
+                        ],
+                        (string) file_get_contents("{$this->tempDir}/composer.json"),
+                    ),
+                    '"layer":{"p/l":["x","y"]}',
+                ),
+            ],
+            [0, true],
+            'Both layers must be selected, in declaration order.',
+        );
+    }
+
+    /**
      * Ensures a package the service rejects fails the command.
      */
     public function rejectedPackageFailsTheCommand(): void
@@ -42,7 +85,12 @@ final class AddCommandTest
 
         Assert::same(
             [
-                $tester->execute(['package' => 'p/unknown', '--yes' => true]),
+                $tester->execute(
+                    [
+                        'package' => 'p/unknown',
+                        '--yes' => true,
+                    ],
+                ),
                 str_contains(
                     $tester->getDisplay(),
                     'p/unknown',
@@ -119,5 +167,33 @@ final class AddCommandTest
             [0, $written, $decorated, true],
             "The manifest must change only with '--yes', and the diff must be colored only when decorated.",
         );
+    }
+
+    /**
+     * Writes the root `composer.json` and an installed provider `p/l` with the layers `x` and `y` in two groups.
+     */
+    private static function layered(string $root, string $composer): void
+    {
+        (new InspectionProject($root))
+            ->file('composer.json', $composer)
+            ->installed(['p/l' => '1.0.0'])
+            ->file(
+                'vendor/p/l/composer.json',
+                <<<JSON
+                {
+                    "name": "p/l",
+                    "extra": {
+                        "scaffold": {
+                            "layers": {
+                                "x": {"group": "one", "copy": [{"from": "x.txt", "to": "x.txt"}]},
+                                "y": {"group": "two", "copy": [{"from": "y.txt", "to": "y.txt"}]}
+                            }
+                        }
+                    }
+                }
+                JSON,
+            )
+            ->file('vendor/p/l/x.txt', "x\n")
+            ->file('vendor/p/l/y.txt', "y\n");
     }
 }

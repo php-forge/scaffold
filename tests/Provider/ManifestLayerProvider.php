@@ -14,7 +14,74 @@ use PHPForge\Scaffold\Tests\Manifest\ManifestLayerTest;
 final class ManifestLayerProvider
 {
     /**
-     * @return iterable<string, array{array<mixed>, string|null, bool, string}>
+     * @return iterable<string, array{array<mixed>, list<string>, array<string, string>, array<string, string>}>
+     */
+    public static function composed(): iterable
+    {
+        yield 'second spelling of a pattern in a later layer' => [
+            [
+                'copy' => ['src'],
+                'layers' => [
+                    'x' => [
+                        'group' => 'one',
+                        'modes' => ['./stub.txt' => 'append'],
+                        'merge' => ['./a.json' => 'json'],
+                    ],
+                    'y' => [
+                        'group' => 'two',
+                        'modes' => [
+                            'stub.txt' => 'append',
+                            './stub.txt' => 'preserve',
+                            'c.txt' => 'prepend',
+                        ],
+                        'merge' => [
+                            'a.json' => 'json',
+                            './a.json' => 'text',
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'x',
+                'y',
+            ],
+            [
+                'stub.txt' => 'append',
+                'c.txt' => 'prepend',
+            ],
+            ['a.json' => 'json'],
+        ];
+        yield 'layer that spells the pattern of the provider otherwise' => [
+            [
+                'copy' => ['src'],
+                'modes' => [
+                    '*.txt' => 'preserve',
+                    './a.txt' => 'preserve',
+                    'b.txt' => 'replace',
+                ],
+                'merge' => ['./.env' => 'ini'],
+                'layers' => [
+                    'x' => [
+                        'modes' => [
+                            './*.txt' => 'append',
+                            'a.txt' => 'prepend',
+                        ],
+                        'merge' => ['.env' => 'text'],
+                    ],
+                ],
+            ],
+            ['x'],
+            [
+                '*.txt' => 'append',
+                'a.txt' => 'prepend',
+                'b.txt' => 'replace',
+            ],
+            ['.env' => 'text'],
+        ];
+    }
+
+    /**
+     * @return iterable<string, array{array<mixed>, list<string>, bool, string}>
      */
     public static function rejected(): iterable
     {
@@ -25,7 +92,7 @@ final class ManifestLayerProvider
                 'copy' => ['src'],
                 'layers' => [$layer],
             ],
-            null,
+            [],
             false,
             'Manifest "layers" must be an object that maps a layer name to its manifest.',
         ];
@@ -34,19 +101,19 @@ final class ManifestLayerProvider
                 'copy' => ['src'],
                 'layers' => 'bootstrap',
             ],
-            null,
+            [],
             false,
             'Manifest "layers" must be an object that maps a layer name to its manifest.',
         ];
         yield 'layer is a string' => [
             ['layers' => ['bootstrap' => 'css']],
-            'bootstrap',
+            ['bootstrap'],
             false,
             'Manifest layer "bootstrap" must be an object.',
         ];
         yield 'layer is a list' => [
             ['layers' => ['bootstrap' => ['css']]],
-            'bootstrap',
+            ['bootstrap'],
             false,
             'Manifest layer "bootstrap" must be an object.',
         ];
@@ -59,7 +126,7 @@ final class ManifestLayerProvider
                     ],
                 ],
             ],
-            'bootstrap',
+            ['bootstrap'],
             false,
             'Manifest layer "bootstrap" has a "recommended" that is not true or false.',
         ];
@@ -72,7 +139,7 @@ final class ManifestLayerProvider
                     ],
                 ],
             ],
-            'bootstrap',
+            ['bootstrap'],
             false,
             'Manifest layer "bootstrap" has a "recommended" that is not true or false.',
         ];
@@ -93,7 +160,7 @@ final class ManifestLayerProvider
                     ],
                 ],
             ],
-            'inertia',
+            ['inertia'],
             false,
             'Manifest "layers" recommends more than one layer (bootstrap, plain); a provider recommends at most one.',
         ];
@@ -106,7 +173,7 @@ final class ManifestLayerProvider
                     ],
                 ],
             ],
-            'bootstrap',
+            ['bootstrap'],
             false,
             'Manifest layer "bootstrap" has a "summary" that is not a string.',
         ];
@@ -119,7 +186,7 @@ final class ManifestLayerProvider
                     ],
                 ],
             ],
-            'bootstrap',
+            ['bootstrap'],
             false,
             'Manifest layer "bootstrap" has a "requires-tools" that is not a list of executable names.',
         ];
@@ -132,7 +199,7 @@ final class ManifestLayerProvider
                     ],
                 ],
             ],
-            'bootstrap',
+            ['bootstrap'],
             false,
             'Manifest layer "bootstrap" has a "requires-tools" that is not a list of executable names.',
         ];
@@ -148,7 +215,7 @@ final class ManifestLayerProvider
                     ],
                 ],
             ],
-            'bootstrap',
+            ['bootstrap'],
             false,
             'Manifest layer "bootstrap" has a "requires-tools" that is not a list of executable names.',
         ];
@@ -161,7 +228,7 @@ final class ManifestLayerProvider
                     ],
                 ],
             ],
-            'bootstrap',
+            ['bootstrap'],
             false,
             'Manifest layer "bootstrap" has a "requires-tools" that is not a list of executable names.',
         ];
@@ -174,7 +241,7 @@ final class ManifestLayerProvider
                     ],
                 ],
             ],
-            'bootstrap',
+            ['bootstrap'],
             false,
             'Manifest contains unknown key "layers". Allowed keys: composer, copy, exclude, extends, merge, modes, remove.',
         ];
@@ -186,7 +253,7 @@ final class ManifestLayerProvider
                     'broken' => ['copy' => 'css'],
                 ],
             ],
-            'bootstrap',
+            ['bootstrap'],
             false,
             'Manifest is missing required key "copy" or it is not an array.',
         ];
@@ -201,7 +268,7 @@ final class ManifestLayerProvider
                     ],
                 ],
             ],
-            'bootstrap',
+            ['bootstrap'],
             true,
             'Manifest contains unknown key "not-a-key". Allowed keys: allowed-packages, auto, composer, copy, exclude, '
             . 'extends, ignore, layer, manifest, merge, modes, remove.',
@@ -213,13 +280,13 @@ final class ManifestLayerProvider
                     'nginx' => $layer,
                 ],
             ],
-            'tailwind',
+            ['tailwind'],
             false,
             'The provider has no layer "tailwind". Available layers: apache, nginx.',
         ];
         yield 'layer selected of a provider without layers' => [
             ['copy' => ['src']],
-            'bootstrap',
+            ['bootstrap'],
             false,
             'The project selects the layer "bootstrap" of a provider that declares no layers.',
         ];
@@ -228,9 +295,197 @@ final class ManifestLayerProvider
                 'copy' => ['src'],
                 'layers' => [],
             ],
-            'bootstrap',
+            ['bootstrap'],
             false,
             'The project selects the layer "bootstrap" of a provider that declares no layers.',
+        ];
+        $grouped = static fn(string $group, array $extra = []): array => [
+            'group' => $group,
+            'copy' => ['css'],
+            ...$extra,
+        ];
+        $groups = [
+            'vscode' => $grouped('ide', ['requires-groups' => ['runtime']]),
+            'phpstorm' => $grouped('ide', ['requires-groups' => ['runtime']]),
+            'nginx' => $grouped('runtime'),
+            'apache' => $grouped('runtime'),
+            'plain' => $layer,
+            'bare' => $layer,
+        ];
+
+        yield 'group is not a string' => [
+            ['layers' => ['nginx' => $grouped('runtime', ['group' => 5])]],
+            [],
+            false,
+            'Manifest layer "nginx" has a "group" that is not a non-empty string.',
+        ];
+        yield 'group is empty' => [
+            ['layers' => ['nginx' => $grouped('')]],
+            [],
+            false,
+            'Manifest layer "nginx" has a "group" that is not a non-empty string.',
+        ];
+        yield 'group is null' => [
+            ['layers' => ['nginx' => $grouped('runtime', ['group' => null])]],
+            [],
+            false,
+            'Manifest layer "nginx" has a "group" that is not a non-empty string.',
+        ];
+        yield 'required groups is a string' => [
+            ['layers' => ['vscode' => $grouped('ide', ['requires-groups' => 'runtime'])]],
+            [],
+            false,
+            'Manifest layer "vscode" has a "requires-groups" that is not a list of group names.',
+        ];
+        yield 'required groups is not a list' => [
+            ['layers' => ['vscode' => $grouped('ide', ['requires-groups' => ['a' => 'runtime']])]],
+            [],
+            false,
+            'Manifest layer "vscode" has a "requires-groups" that is not a list of group names.',
+        ];
+        yield 'required group is empty' => [
+            ['layers' => ['vscode' => $grouped('ide', ['requires-groups' => ['']])]],
+            [],
+            false,
+            'Manifest layer "vscode" has a "requires-groups" that is not a list of group names.',
+        ];
+        yield 'required group is not a string' => [
+            ['layers' => ['vscode' => $grouped('ide', ['requires-groups' => ['runtime', 7]])]],
+            [],
+            false,
+            'Manifest layer "vscode" has a "requires-groups" that is not a list of group names.',
+        ];
+        yield 'required group that no layer declares' => [
+            [
+                'layers' => [
+                    'vscode' => $grouped('ide', ['requires-groups' => ['ide', 'runtime']]),
+                    'plain' => $layer,
+                ],
+            ],
+            [],
+            false,
+            'Manifest layer "vscode" requires the group "runtime", which no layer declares.',
+        ];
+        yield 'more than one recommended layer of a group' => [
+            [
+                'layers' => [
+                    'plain' => [
+                        ...$layer,
+                        'recommended' => true,
+                    ],
+                    'nginx' => $grouped('runtime', ['recommended' => true]),
+                    'vscode' => $grouped('ide', ['recommended' => true]),
+                    'apache' => $grouped('runtime', ['recommended' => true]),
+                ],
+            ],
+            [],
+            false,
+            'Manifest "layers" recommends more than one layer of the group "runtime" (nginx, apache); a group '
+            . 'recommends at most one.',
+        ];
+        yield 'more than one recommended layer without a group next to a group' => [
+            [
+                'layers' => [
+                    'nginx' => $grouped('runtime', ['recommended' => true]),
+                    'plain' => [
+                        ...$layer,
+                        'recommended' => true,
+                    ],
+                    'bare' => [
+                        ...$layer,
+                        'recommended' => true,
+                    ],
+                ],
+            ],
+            [],
+            false,
+            'Manifest "layers" recommends more than one layer (plain, bare); a provider recommends at most one.',
+        ];
+        yield 'two layers of one group, named in declaration order' => [
+            ['layers' => $groups],
+            [
+                'apache',
+                'nginx',
+            ],
+            false,
+            'The project selects the layers "nginx" and "apache" of the group "runtime"; select at most one layer of '
+            . 'a group.',
+        ];
+        yield 'two layers without a group' => [
+            ['layers' => $groups],
+            [
+                'bare',
+                'nginx',
+                'plain',
+            ],
+            false,
+            'The project selects the layers "plain" and "bare", which declare no group; select at most one layer '
+            . 'without a group.',
+        ];
+        yield 'layer that requires a group the project takes no layer of' => [
+            ['layers' => $groups],
+            [
+                'plain',
+                'phpstorm',
+            ],
+            false,
+            'The layer "phpstorm" requires a layer of the group "runtime"; select one of: nginx, apache.',
+        ];
+        yield 'two layers that give one pattern of modes different values in two spellings' => [
+            [
+                'copy' => ['src'],
+                'modes' => ['.gitignore' => 'replace'],
+                'layers' => [
+                    'vscode' => $grouped('ide', ['modes' => ['.gitignore' => 'append']]),
+                    'nginx' => $grouped('runtime', ['modes' => ['./.gitignore' => 'prepend']]),
+                ],
+            ],
+            [
+                'nginx',
+                'vscode',
+            ],
+            false,
+            'The layers "vscode" and "nginx" declare different values for the pattern ".gitignore" of "modes".',
+        ];
+        yield 'layer that gives one pattern of merge another value than two layers before it' => [
+            [
+                'layers' => [
+                    'nginx' => $grouped(
+                        'runtime',
+                        [
+                            'modes' => ['.env' => 'preserve'],
+                            'merge' => ['.env' => 'ini'],
+                        ],
+                    ),
+                    'vscode' => $grouped('ide', ['merge' => ['.env' => 'ini']]),
+                    'xdebug' => $grouped('debug', ['merge' => ['.env' => 'text']]),
+                ],
+            ],
+            [
+                'xdebug',
+                'vscode',
+                'nginx',
+            ],
+            false,
+            'The layers "nginx" and "xdebug" declare different values for the pattern ".env" of "merge".',
+        ];
+        yield 'unknown layer after a known one' => [
+            ['layers' => $groups],
+            [
+                'nginx',
+                'tailwind',
+            ],
+            false,
+            'The provider has no layer "tailwind". Available layers: vscode, phpstorm, nginx, apache, plain, bare.',
+        ];
+        yield 'list selected of a provider without layers' => [
+            ['copy' => ['src']],
+            [
+                'nginx',
+                'vscode',
+            ],
+            false,
+            'The project selects the layer "nginx" of a provider that declares no layers.',
         ];
         yield 'no layer selected of a provider that ships only layers' => [
             [
@@ -239,14 +494,14 @@ final class ManifestLayerProvider
                     'nginx' => $layer,
                 ],
             ],
-            null,
+            [],
             false,
             'The provider ships its files through layers; select one of: apache, nginx.',
         ];
     }
 
     /**
-     * @return iterable<string, array{array<mixed>, string|null, array<mixed>}>
+     * @return iterable<string, array{array<mixed>, list<string>, array<mixed>}>
      */
     public static function resolved(): iterable
     {
@@ -294,7 +549,7 @@ final class ManifestLayerProvider
 
         yield 'provider without layers' => [
             $base,
-            null,
+            [],
             $base,
         ];
         yield 'layers and none selected' => [
@@ -302,7 +557,7 @@ final class ManifestLayerProvider
                 ...$base,
                 'layers' => $layers,
             ],
-            null,
+            [],
             $base,
         ];
         yield 'empty layers object' => [
@@ -310,7 +565,7 @@ final class ManifestLayerProvider
                 ...$base,
                 'layers' => [],
             ],
-            null,
+            [],
             $base,
         ];
         yield 'layer laid over the provider' => [
@@ -318,7 +573,7 @@ final class ManifestLayerProvider
                 ...$base,
                 'layers' => $layers,
             ],
-            'bootstrap',
+            ['bootstrap'],
             [
                 'copy' => [
                     'src',
@@ -370,7 +625,7 @@ final class ManifestLayerProvider
                     ],
                 ],
             ],
-            'x',
+            ['x'],
             [
                 'copy' => ['src'],
                 'modes' => [
@@ -382,8 +637,126 @@ final class ManifestLayerProvider
         ];
         yield 'layer of a provider that ships only layers' => [
             ['layers' => $layers],
-            'plain',
+            ['plain'],
             ['copy' => ['plain']],
+        ];
+        yield 'layers of several groups laid in declaration order' => [
+            [
+                ...$base,
+                'layers' => [
+                    'vscode' => [
+                        'group' => 'ide',
+                        'requires-groups' => ['runtime'],
+                        'copy' => ['vscode'],
+                        'modes' => ['b.txt' => 'append'],
+                        'composer' => ['config' => ['ide' => 'vscode']],
+                    ],
+                    'phpstorm' => [
+                        'group' => 'ide',
+                        'copy' => ['phpstorm'],
+                    ],
+                    'nginx' => [
+                        'group' => 'runtime',
+                        'recommended' => true,
+                        'copy' => ['nginx'],
+                        'exclude' => ['nginx/tmp'],
+                        'modes' => [
+                            'b.txt' => 'append',
+                            'c.txt' => 'prepend',
+                        ],
+                    ],
+                    'xdebug' => [
+                        'group' => 'debug',
+                        'recommended' => true,
+                        'requires-groups' => ['runtime'],
+                        'composer' => ['scripts' => ['debug' => 'on']],
+                    ],
+                ],
+            ],
+            [
+                'xdebug',
+                'nginx',
+                'vscode',
+                'xdebug',
+            ],
+            [
+                ...$base,
+                'copy' => [
+                    'src',
+                    'vscode',
+                    'nginx',
+                ],
+                'modes' => [
+                    'a.txt' => 'preserve',
+                    'b.txt' => 'append',
+                    'c.txt' => 'prepend',
+                ],
+                'composer' => [
+                    'scripts' => ['debug' => 'on'],
+                    'config' => ['ide' => 'vscode'],
+                ],
+                'exclude' => [
+                    'src/tmp',
+                    'nginx/tmp',
+                ],
+            ],
+        ];
+        yield 'layers that give one pattern the same value replace the value of the provider' => [
+            [
+                'copy' => ['src'],
+                'modes' => ['.gitignore' => 'replace'],
+                'merge' => ['.env' => 'ini'],
+                'layers' => [
+                    'nginx' => [
+                        'group' => 'runtime',
+                        // Two spellings of one pattern in a layer are one entry, whose value is the first one declared.
+                        'modes' => [
+                            '.gitignore' => 'append',
+                            './.gitignore' => 'prepend',
+                        ],
+                        'merge' => ['.env' => 'text'],
+                    ],
+                    'xdebug' => [
+                        'group' => 'debug',
+                        'modes' => ['./.gitignore' => 'append'],
+                        'merge' => ['.env' => 'text'],
+                    ],
+                ],
+            ],
+            [
+                'xdebug',
+                'nginx',
+            ],
+            [
+                'copy' => ['src'],
+                'modes' => ['./.gitignore' => 'append'],
+                'merge' => ['.env' => 'text'],
+            ],
+        ];
+        yield 'layers named with digits keep their names' => [
+            [
+                'layers' => [
+                    '8' => [
+                        'group' => 'runtime',
+                        'copy' => ['eight'],
+                    ],
+                    '9' => [
+                        'group' => 'ide',
+                        'requires-groups' => ['runtime'],
+                        'copy' => ['nine'],
+                    ],
+                ],
+            ],
+            [
+                '9',
+                '8',
+            ],
+            [
+                'copy' => [
+                    'eight',
+                    'nine',
+                ],
+            ],
         ];
         yield 'consumer keys of an inline block are kept' => [
             [
@@ -392,7 +765,7 @@ final class ManifestLayerProvider
                 'copy' => ['src'],
                 'layers' => $layers,
             ],
-            'plain',
+            ['plain'],
             [
                 'allowed-packages' => ['p/a'],
                 'layer' => ['p/a' => 'x'],

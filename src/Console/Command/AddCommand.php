@@ -21,7 +21,7 @@ use Symfony\Component\Console\Input\{InputArgument, InputInterface, InputOption}
 final class AddCommand extends AbstractScaffoldCommand
 {
     /**
-     * Declares the `package` argument and the `--yes` option.
+     * Declares the `package` argument and the `--layer` and `--yes` options.
      */
     protected function configure(): void
     {
@@ -34,9 +34,9 @@ final class AddCommand extends AbstractScaffoldCommand
             ->addOption(
                 'layer',
                 null,
-                InputOption::VALUE_REQUIRED,
-                'Layer of the provider to take, for a provider that ships layers.',
-                '',
+                InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY,
+                'Layer of the provider to take, for a provider that ships layers; repeat it to take one of each group.',
+                [],
             )
             ->addOption(
                 'yes',
@@ -60,8 +60,8 @@ final class AddCommand extends AbstractScaffoldCommand
         /** @var string $package */
         $package = $input->getArgument('package');
 
-        /** @var string $layer */
-        $layer = $input->getOption('layer');
+        /** @var list<string> $layers */
+        $layers = $input->getOption('layer');
 
         return (new AddService())->run(
             ProjectContext::create($projectRoot),
@@ -69,7 +69,7 @@ final class AddCommand extends AbstractScaffoldCommand
             $package,
             (bool) $input->getOption('yes'),
             $out->isDecorated(),
-            $layer,
+            $layers,
         );
     }
 }

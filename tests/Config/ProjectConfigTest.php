@@ -135,9 +135,10 @@ final class ProjectConfigTest
     }
 
     /**
-     * Ensures the project selects one layer of a provider by name, and that anything else selects none.
+     * Ensures the project selects layers of a provider by name, as one name or a list of names, and that anything else
+     * selects none.
      */
-    public function layerIsSelectedByNamePerProvider(): void
+    public function layersAreSelectedByNameOrListPerProvider(): void
     {
         $config = ProjectConfig::fromExtra(
             [
@@ -148,12 +149,25 @@ final class ProjectConfigTest
                     ],
                     'layer' => [
                         'p/frontend' => 'bootstrap',
-                        'p/runtime' => 'road-runner',
-                        'p/list' => [
-                            'a',
-                            'b',
+                        'p/runtime' => [
+                            'vscode',
+                            'nginx',
+                            'vscode',
+                            'xdebug',
                         ],
+                        'p/digits' => ['8'],
+                        'p/empty-list' => [],
+                        'p/empty-name' => [
+                            'a',
+                            '',
+                        ],
+                        'p/not-a-name' => [
+                            'a',
+                            5,
+                        ],
+                        'p/map' => ['ide' => 'vscode'],
                         'p/empty' => '',
+                        'p/number' => 5,
                         7 => 'numeric',
                     ],
                 ],
@@ -163,14 +177,35 @@ final class ProjectConfigTest
         Assert::same(
             [
                 $config->layers,
-                $config->layer('p/frontend'),
-                $config->layer('p/list'),
-                $config->layer('p/other'),
+                $config->layers('p/frontend'),
+                $config->layers('p/runtime'),
+                $config->layers('p/empty-list'),
+                $config->layers('p/other'),
                 ProjectConfig::fromExtra(['scaffold' => ['layer' => 'bootstrap']])->layers,
                 ProjectConfig::fromExtra(['scaffold' => ['allowed-packages' => []]])->layers,
             ],
-            [['p/frontend' => 'bootstrap', 'p/runtime' => 'road-runner'], 'bootstrap', null, null, [], []],
-            'Only a non-empty layer name under a package name must be a selection.',
+            [
+                [
+                    'p/frontend' => ['bootstrap'],
+                    'p/runtime' => [
+                        'vscode',
+                        'nginx',
+                        'xdebug',
+                    ],
+                    'p/digits' => ['8'],
+                ],
+                ['bootstrap'],
+                [
+                    'vscode',
+                    'nginx',
+                    'xdebug',
+                ],
+                [],
+                [],
+                [],
+                [],
+            ],
+            'A non-empty name, or a non-empty list of them, under a package name must be a selection, each name once.',
         );
     }
 

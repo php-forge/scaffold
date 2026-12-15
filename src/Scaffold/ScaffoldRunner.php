@@ -465,6 +465,7 @@ final readonly class ScaffoldRunner
      * @param string $name Composer package name of the provider.
      * @param ProviderPackage $provider Installed provider package.
      * @param string $installPath Absolute install path of the provider.
+     * @param list<string> $layers Layers of the provider the project selects; empty for none.
      *
      * @throws Throwable when the manifest cannot be loaded.
      *
@@ -474,11 +475,11 @@ final readonly class ScaffoldRunner
         string $name,
         ProviderPackage $provider,
         string $installPath,
-        string|null $layer,
+        array $layers,
     ): ProviderManifest {
         return $provider->extra === null
-            ? $this->loader->manifestFromPath($name, $installPath, $layer)
-            : $this->loader->manifestFromExtra($provider->extra, $name, $installPath, $layer);
+            ? $this->loader->manifestFromPath($name, $installPath, $layers)
+            : $this->loader->manifestFromExtra($provider->extra, $name, $installPath, $layers);
     }
 
     /**
@@ -504,7 +505,12 @@ final readonly class ScaffoldRunner
             }
 
             try {
-                $manifests[$name] = $this->loadManifest($name, $provider, $provider->installPath, $config->layer($name));
+                $manifests[$name] = $this->loadManifest(
+                    $name,
+                    $provider,
+                    $provider->installPath,
+                    $config->layers($name),
+                );
             } catch (Throwable $e) {
                 $failures[$name] = $e;
             }

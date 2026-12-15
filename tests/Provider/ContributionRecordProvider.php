@@ -253,6 +253,33 @@ final class ContributionRecordProvider
      */
     public static function takenBack(): iterable
     {
+        yield 'entries of the package and of its layers, beside the layers of another provider' => [
+            <<<JSON
+            {
+                "created": [],
+                "entries": [
+                    {"path": ["scripts", "a"], "value": "1", "providers": ["p/a"]},
+                    {"path": ["scripts", "b"], "value": "2", "providers": ["p/a#x"]},
+                    {"path": ["scripts", "c"], "value": "3", "providers": ["p/a#x", "p/b#y"]},
+                    {"path": ["scripts", "d"], "value": "4", "providers": ["p/ab"]},
+                    {"path": ["scripts", "e"], "value": "5", "providers": ["p/a#y", "p/gone#z"]}
+                ]
+            }
+            JSON,
+            '{"scripts": {"a": "1", "b": "2", "c": "3", "d": "4", "e": "5"}}',
+            ['p/b' => '{}'],
+            '{"scripts": {"c": "3", "d": "4"}}',
+            [],
+            <<<JSON
+            {
+                "created": [],
+                "entries": [
+                    {"path": ["scripts", "c"], "value": "3", "providers": ["p/b#y"]},
+                    {"path": ["scripts", "d"], "value": "4", "providers": ["p/ab"]}
+                ]
+            }
+            JSON,
+        ];
         yield 'value the project changed is left and named' => [
             <<<JSON
             {
@@ -502,6 +529,100 @@ final class ContributionRecordProvider
                 "created": [["extra", "tool"]],
                 "entries": [
                     {"path": ["extra", "tool", "level"], "value": 1, "providers": ["p/b"]}
+                ]
+            }
+            JSON,
+        ];
+    }
+
+    /**
+     * @return iterable<
+     *   string,
+     *   array{string, string, string, array<string, string|null>, string, list<string>, string|null},
+     * >
+     */
+    public static function takenBackLayer(): iterable
+    {
+        $lock = <<<JSON
+        {
+            "created": [["extra"], ["scripts"]],
+            "entries": [
+                {"path": ["scripts", "s1"], "value": "a", "providers": ["p/a#x"]},
+                {"path": ["scripts", "s2"], "value": "b", "providers": ["p/a#x", "p/a#y"]},
+                {"path": ["scripts", "s3"], "value": "c", "providers": ["p/a"]},
+                {"path": ["scripts", "s4"], "value": "d", "providers": ["p/a"]},
+                {"path": ["scripts", "s5"], "value": "e", "providers": ["p/a"]},
+                {"path": ["scripts", "s6"], "value": "f", "providers": ["p/a#x"]},
+                {"path": ["scripts", "s7"], "value": "g", "providers": ["p/a#x"]},
+                {"path": ["scripts", "s8"], "value": "h", "providers": ["p/a"]},
+                {"path": ["scripts", "s9"], "value": "k", "providers": ["p/a#x"]},
+                {"path": ["require", "x/r"], "value": "^1.0", "providers": ["p/a#x", "p/b"]},
+                {"path": ["extra", "tool"], "value": 1, "providers": ["p/a#x"]}
+            ]
+        }
+        JSON;
+        $document = <<<JSON
+        {
+            "require": {"x/r": "^1.0"},
+            "scripts": {
+                "s1": "a", "s2": "b", "s3": "c", "s4": "d", "s5": "e", "s6": "f", "s7": "own", "s8": "mine", "s9": "k"
+            },
+            "extra": {"tool": 1}
+        }
+        JSON;
+        $kept = '{"scripts": {"s4": "d", "s9": "k"}}';
+
+        yield 'entries of the layer and of its provider' => [
+            $lock,
+            $document,
+            $kept,
+            [
+                'p/b' => '{"scripts": {"s6": "f"}}',
+            ],
+            '{"require": {"x/r": "^1.0"}, "scripts": {"s2": "b", "s4": "d", "s6": "f", "s7": "own", "s8": "mine", '
+            . '"s9": "k"}}',
+            [
+                'scripts.s7',
+                'scripts.s8',
+            ],
+            <<<JSON
+            {
+                "created": [["scripts"]],
+                "entries": [
+                    {"path": ["scripts", "s2"], "value": "b", "providers": ["p/a#y"]},
+                    {"path": ["scripts", "s4"], "value": "d", "providers": ["p/a"]},
+                    {"path": ["scripts", "s6"], "value": "f", "providers": ["p/b"]},
+                    {"path": ["scripts", "s9"], "value": "k", "providers": ["p/a"]},
+                    {"path": ["require", "x/r"], "value": "^1.0", "providers": ["p/b"]}
+                ]
+            }
+            JSON,
+        ];
+        yield 'contributions of a provider that cannot be read' => [
+            $lock,
+            $document,
+            $kept,
+            [
+                'p/b' => null,
+            ],
+            $document,
+            [
+                'scripts.s1',
+                'scripts.s3',
+                'scripts.s5',
+                'scripts.s6',
+                'scripts.s7',
+                'scripts.s8',
+                'extra.tool',
+            ],
+            <<<JSON
+            {
+                "created": [["scripts"]],
+                "entries": [
+                    {"path": ["scripts", "s2"], "value": "b", "providers": ["p/a#y"]},
+                    {"path": ["scripts", "s4"], "value": "d", "providers": ["p/a"]},
+                    {"path": ["scripts", "s9"], "value": "k", "providers": ["p/a"]},
+                    {"path": ["require", "x/r"], "value": "^1.0", "providers": ["p/b"]}
                 ]
             }
             JSON,
