@@ -51,8 +51,8 @@ final class RemoveService
      *
      * @return int `1` when the package is not allowed, another allowed provider extends it, the project does not take
      * the layer, another layer it takes requires the group of the layer, the layer is the only one of a provider that
-     * ships files only through its layers, the manifest of the provider cannot be loaded for a layer, or the sync
-     * fails; `0` otherwise, also for a plan.
+     * ships files only through its layers, the provider cannot be loaded with the layers that stay, or the sync fails;
+     * `0` otherwise, also for a plan.
      */
     public function run(
         ProjectContext $context,
@@ -102,6 +102,7 @@ final class RemoveService
         }
 
         $layers = JsonMergeStrategy::at($scaffold, 'layer');
+
         $keep = $dropped['keep'] ?? [];
 
         // The layers the project took of the provider go with it, and so does a selection left empty; a dropped layer
@@ -173,7 +174,10 @@ final class RemoveService
             return ExitCode::Ok->value;
         }
 
-        $exitCode = (new SyncService())->run($root->contextAfterWrite($context), $out);
+        $exitCode = (new SyncService())->run(
+            $root->contextAfterWrite($context),
+            $out,
+        );
 
         if ($released !== []) {
             $out->writeStderr(
@@ -229,9 +233,11 @@ final class RemoveService
         }
 
         try {
-            $root = $context->providerRoot($package)['root'];
-            $catalog = $loader->layersFromPath($package, $root);
+            // The path the lock records finds the provider when the installed packages are unknown, as in `manifests()`.
+            $recorded = (new LockFile($context->projectRoot))->read()['providers'][$package] ?? null;
 
+            $root = $context->providerRoot($package, $recorded)['root'];
+            $catalog = $loader->layersFromPath($package, $root);
             $keep = $catalog->order(array_diff($selected, [$layer]));
 
             if ($keep === [] && $catalog->required) {
@@ -248,12 +254,13 @@ final class RemoveService
                 }
             }
 
-            $current = $loader->manifestFromPath($package, $root, $selected);
+            // Only the selection that stays must load: the one in place may be what the drop repairs, such as two
+            // layers that ship one file, so what the layer contributes is read without expanding it.
             $next = $loader->manifestFromPath($package, $root, $keep);
 
             return [
                 'keep' => $keep,
-                'contributions' => $loader->parts($current, $root, $selected)[$layer] ?? new stdClass(),
+                'contributions' => $loader->parts($next, $root, $selected)[$layer] ?? new stdClass(),
                 'kept' => $loader->contributions($next, $root, $keep),
             ];
         } catch (Throwable $e) {

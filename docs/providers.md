@@ -160,13 +160,16 @@ in `requires-groups`:
 The project lists the layers it takes, `["nginx", "vscode"]`, and gets the body of the provider with each selected layer
 laid over it in the order the provider declares them, whatever the order of the list:
 
-- `copy`, `exclude`, `extends` and `remove` follow one another, and an entry of `modes`, `merge` or a `composer` section
-  of a later layer replaces the same entry of an earlier one. The `exclude`, `modes` and `merge` of the whole selection
-  apply to every file the provider ships.
+- `copy`, `exclude`, `extends` and `remove` follow one another, and an entry of `modes` or `merge` of a layer replaces
+  the entry of the provider with the same name, as it does with one layer. The `exclude`, `modes` and `merge` of the
+  whole selection apply to every file the provider ships.
 - A destination that two selected layers ship stacks when it is written in the `append` or `prepend` mode, as it does
   across [providers](#layering-on-another-provider): the stub of the earlier layer is merged first. Any other
   destination two layers ship stops the run:
   `The layers "nginx" and "xdebug" both ship "compose.yaml"; two layers ship one file only when both add to it in the "append" or "prepend" mode.`
+- Two selected layers that declare one pattern of `modes` or `merge` give it the same value; two spellings of a pattern,
+  such as `./.gitignore` and `.gitignore`, are one pattern. Different values stop the run:
+  `The layers "nginx" and "vscode" declare different values for the pattern ".gitignore" of "modes".`
 - The `composer` sections of the selected layers are merged key by key. Two layers that give one key different values
   stop `add`: `The layers "nginx" and "vscode" contribute different values to "scripts.serve" of composer.json.`
 - `group` is a non-empty string, and `requires-groups` a list of group names that some layer of the provider declares.

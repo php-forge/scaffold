@@ -17,9 +17,11 @@ The supported interface is the Composer plugin, the `vendor/bin/scaffold` comman
 provider manifest keys (`copy`, `exclude`, `modes`, `merge`, `extends`, `remove`, `composer`, `layers`) and the
 `scaffold-lock.json` format. A provider with `layers` ships variants; the project takes at most one per `group` (layers
 without `group` form one group) with `extra.scaffold.layer` (`{"vendor/package": "name"}` or a list of names), the
-layers are laid over the provider in declaration order, their lists follow the provider's and their map entries replace
-them, and the lock still records the package name. Classes under `PHPForge\Scaffold` are implementation details and out
-of scope for this skill.
+layers are laid over the provider in declaration order, their lists follow the provider's, their `modes` and `merge`
+entries replace the provider's (two selected layers that declare one pattern must give it the same value), the
+`composer` sections of several selected layers are merged key by key (two layers that give one key different values stop
+`add`), and the lock still records the package name. Classes under `PHPForge\Scaffold` are implementation details and
+out of scope for this skill.
 
 ## Package contracts
 
@@ -79,9 +81,11 @@ Do not "fix" these intended behaviors:
   once it is empty, names a value the project changed and leaves it, and names `composer update <packages>` for
   requirements it took back. It takes nothing back while another allowed provider cannot be read, nor for a provider
   added before `0.6.0` (no record): it names those contributions. Switch a layer with `remove`, then `add --layer`; for
-  grouped layers, repeat `--layer` to take one of each group, and `remove <package> --layer=<name>` drops one layer and
-  takes back what it contributed, refusing while another selected layer `requires-groups` its group or when it is the
-  last layer of a provider without `copy` of its own. No Composer run applies or takes back `composer` contributions.
+  grouped layers, repeat `--layer` to take several, at most one per group, and `remove <package> --layer=<name>` drops
+  one layer and takes back what it contributed, refusing while another selected layer `requires-groups` its group or
+  when it is the last layer of a provider without `copy` of its own; in those cases switching a layer of a group means
+  `remove <package>`, then one `add` with every layer, as the refusal of `add` names. No Composer run applies or takes
+  back `composer` contributions.
 - `eject <file>` only previews without `--yes`; an ejected file stays on disk and in the lock, and no run writes it,
   even with `sync --force`, until `reapply <file> --force`.
 - `auto: false`, `composer --no-plugins` and a fresh `--no-dev` install (plugin in `require-dev`) write nothing.

@@ -364,6 +364,44 @@ final class ManifestLayerProvider
             false,
             'The layer "phpstorm" requires a layer of the group "runtime"; select one of: nginx, apache.',
         ];
+        yield 'two layers that give one pattern of modes different values in two spellings' => [
+            [
+                'copy' => ['src'],
+                'modes' => ['.gitignore' => 'replace'],
+                'layers' => [
+                    'vscode' => $grouped('ide', ['modes' => ['.gitignore' => 'append']]),
+                    'nginx' => $grouped('runtime', ['modes' => ['./.gitignore' => 'prepend']]),
+                ],
+            ],
+            [
+                'nginx',
+                'vscode',
+            ],
+            false,
+            'The layers "vscode" and "nginx" declare different values for the pattern ".gitignore" of "modes".',
+        ];
+        yield 'layer that gives one pattern of merge another value than two layers before it' => [
+            [
+                'layers' => [
+                    'nginx' => $grouped(
+                        'runtime',
+                        [
+                            'modes' => ['.env' => 'preserve'],
+                            'merge' => ['.env' => 'ini'],
+                        ],
+                    ),
+                    'vscode' => $grouped('ide', ['merge' => ['.env' => 'ini']]),
+                    'xdebug' => $grouped('debug', ['merge' => ['.env' => 'text']]),
+                ],
+            ],
+            [
+                'xdebug',
+                'vscode',
+                'nginx',
+            ],
+            false,
+            'The layers "nginx" and "xdebug" declare different values for the pattern ".env" of "merge".',
+        ];
         yield 'unknown layer after a known one' => [
             ['layers' => $groups],
             [
@@ -555,7 +593,10 @@ final class ManifestLayerProvider
                         'recommended' => true,
                         'copy' => ['nginx'],
                         'exclude' => ['nginx/tmp'],
-                        'modes' => ['b.txt' => 'prepend'],
+                        'modes' => [
+                            'b.txt' => 'append',
+                            'c.txt' => 'prepend',
+                        ],
                     ],
                     'xdebug' => [
                         'group' => 'debug',
@@ -580,7 +621,8 @@ final class ManifestLayerProvider
                 ],
                 'modes' => [
                     'a.txt' => 'preserve',
-                    'b.txt' => 'prepend',
+                    'b.txt' => 'append',
+                    'c.txt' => 'prepend',
                 ],
                 'composer' => [
                     'scripts' => ['debug' => 'on'],
@@ -590,6 +632,41 @@ final class ManifestLayerProvider
                     'src/tmp',
                     'nginx/tmp',
                 ],
+            ],
+        ];
+        yield 'layers that give one pattern the same value replace the value of the provider' => [
+            [
+                'copy' => ['src'],
+                'modes' => ['.gitignore' => 'replace'],
+                'merge' => ['.env' => 'ini'],
+                'layers' => [
+                    'nginx' => [
+                        'group' => 'runtime',
+                        // Two spellings of one pattern in a layer are one entry, whose value is the first one declared.
+                        'modes' => [
+                            '.gitignore' => 'append',
+                            './.gitignore' => 'prepend',
+                        ],
+                        'merge' => ['.env' => 'text'],
+                    ],
+                    'xdebug' => [
+                        'group' => 'debug',
+                        'modes' => ['./.gitignore' => 'append'],
+                        'merge' => ['.env' => 'text'],
+                    ],
+                ],
+            ],
+            [
+                'xdebug',
+                'nginx',
+            ],
+            [
+                'copy' => ['src'],
+                'modes' => [
+                    '.gitignore' => 'append',
+                    './.gitignore' => 'append',
+                ],
+                'merge' => ['.env' => 'text'],
             ],
         ];
         yield 'layers named with digits keep their names' => [

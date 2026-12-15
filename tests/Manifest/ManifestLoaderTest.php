@@ -186,6 +186,35 @@ final class ManifestLoaderTest
     }
 
     /**
+     * Ensures a provider `composer.json` without a `scaffold` object declares no layers.
+     */
+    #[DataSet(['{}'], 'no extra')]
+    #[DataSet(['{"extra": "text"}'], 'extra not an object')]
+    #[DataSet(['{"extra": {"scaffold": "invalid"}}'], 'scaffold not an object')]
+    public function layersFromPathYieldsNoLayersWithoutAScaffoldObject(string $composerJson): void
+    {
+        $this->seed('composer.json', $composerJson);
+
+        $layers = $this
+            ->loader()
+            ->layersFromPath('p/a', $this->tempDir);
+
+        Assert::same(
+            [
+                $layers->groups,
+                $layers->requires,
+                $layers->required,
+            ],
+            [
+                [],
+                [],
+                false,
+            ],
+            "Package without a 'scaffold' object must declare no layers.",
+        );
+    }
+
+    /**
      * Ensures a provider `composer.json` without a `scaffold` object yields no mappings.
      */
     #[DataSet(['{}'], 'no extra')]

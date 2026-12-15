@@ -150,6 +150,16 @@ final class MessageProvider
                 ['bootstrap'],
                 'Manifest layer "bootstrap" must be an object.',
             ],
+            'MANIFEST_LAYER_MAP_CONFLICT' => [
+                Message::MANIFEST_LAYER_MAP_CONFLICT,
+                [
+                    'nginx',
+                    'vscode',
+                    '.gitignore',
+                    'modes',
+                ],
+                'The layers "nginx" and "vscode" declare different values for the pattern ".gitignore" of "modes".',
+            ],
             'MANIFEST_LAYER_NONE' => [
                 Message::MANIFEST_LAYER_NONE,
                 ['bootstrap'],
@@ -159,6 +169,16 @@ final class MessageProvider
                 Message::MANIFEST_LAYER_REQUIRED,
                 ['apache, nginx'],
                 'The provider ships its files through layers; select one of: apache, nginx.',
+            ],
+            'MANIFEST_LAYER_REQUIREMENT_CONFLICT' => [
+                Message::MANIFEST_LAYER_REQUIREMENT_CONFLICT,
+                [
+                    'nginx',
+                    'xdebug',
+                    'x/tool',
+                ],
+                'The layers "nginx" and "xdebug" require "x/tool" in "require" and in "require-dev" of composer.json; '
+                . 'a package is required in one section.',
             ],
             'MANIFEST_LAYER_RECOMMENDED_INVALID' => [
                 Message::MANIFEST_LAYER_RECOMMENDED_INVALID,

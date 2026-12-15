@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Console\Command;
 
 use PHPForge\Scaffold\Console\Command\RemoveCommand;
+use PHPForge\Scaffold\Console\Message;
 use PHPForge\Scaffold\Tests\Support\{InspectionProject, TempDirectoryTrait};
 use Symfony\Component\Console\Tester\CommandTester;
 use Testo\Assert;
@@ -19,6 +20,8 @@ use function is_dir;
 use function str_contains;
 use function str_replace;
 
+use const PHP_EOL;
+
 /**
  * Functional tests for the Symfony Console {@see RemoveCommand} wiring the `package` argument, the `--yes` option and the
  * output decoration to the remove service.
@@ -32,6 +35,37 @@ final class RemoveCommandTest
      * Working directory before the test, restored after it.
      */
     private string $originalCwd = '';
+
+    /**
+     * Ensures `--layer` without a name fails the command and keeps the provider, instead of removing it as if the
+     * option were left out.
+     */
+    public function emptyLayerOptionFailsTheCommandAndKeepsTheProvider(): void
+    {
+        $before = file_get_contents("{$this->tempDir}/composer.json");
+
+        $tester = new CommandTester(new RemoveCommand());
+
+        Assert::same(
+            [
+                $tester->execute(
+                    [
+                        'package' => 'p/a',
+                        '--layer' => '',
+                        '--yes' => true,
+                    ],
+                ),
+                $tester->getDisplay(),
+                file_get_contents("{$this->tempDir}/composer.json"),
+            ],
+            [
+                1,
+                Message::REMOVE_LAYER_EMPTY->getMessage('p/a') . PHP_EOL,
+                $before,
+            ],
+            'The empty name must be reported and composer.json must stay as it was.',
+        );
+    }
 
     /**
      * Ensures `--layer` reaches the service, so only that layer leaves the selection and the provider stays.

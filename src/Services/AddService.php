@@ -14,8 +14,10 @@ use RuntimeException;
 use stdClass;
 use Throwable;
 
+use function array_diff;
 use function array_filter;
 use function array_key_exists;
+use function array_map;
 use function count;
 use function get_object_vars;
 use function implode;
@@ -270,6 +272,34 @@ final class AddService
     }
 
     /**
+     * Returns whether `remove --layer` can leave the project with `$keep`, by the rules it checks.
+     *
+     * @param ProviderLayers $catalog Layers of the provider.
+     * @param list<string> $keep Layers the project would keep.
+     *
+     * @return bool `false` when no layer is kept of a provider that ships files only through its layers, or a kept
+     * layer requires a group of which no layer is kept; `true` otherwise.
+     */
+    private static function droppable(ProviderLayers $catalog, array $keep): bool
+    {
+        if ($keep === []) {
+            return !$catalog->required;
+        }
+
+        $groups = array_map($catalog->group(...), $keep);
+
+        foreach ($keep as $layer) {
+            foreach ($catalog->requires[$layer] ?? [] as $group) {
+                if (!in_array($group, $groups, true)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Takes out of the contributions every package the project already requires in the other section, and a section
      * left empty by that.
      *
@@ -445,13 +475,17 @@ final class AddService
     /**
      * Returns the error for the first layer asked for whose group the project already takes with another layer.
      *
+     * The command it names is one that succeeds: `remove --layer` when the layer the project takes can be dropped
+     * alone, and otherwise the removal of the provider followed by one `add` of the whole selection the project asks
+     * for.
+     *
      * @param string $package Composer package name of the provider.
      * @param ProviderLayers $catalog Layers of the provider.
      * @param list<string> $selected Layers the project selects of the provider.
      * @param array<string> $layers Layers asked for.
      *
-     * @return string|null Error that names the layer the project takes and the command that drops it, or `null` when
-     * every layer asked for is in a group the project does not take otherwise.
+     * @return string|null Error that names the layer the project takes and the commands that replace it, or `null`
+     * when every layer asked for is in a group the project does not take otherwise.
      */
     private static function taken(string $package, ProviderLayers $catalog, array $selected, array $layers): string|null
     {
@@ -459,18 +493,47 @@ final class AddService
             $group = $catalog->group($layer);
 
             foreach ($selected as $taken) {
-                if ($taken !== $layer && $catalog->group($taken) === $group) {
-                    return $group === ''
-                        ? Message::ADD_LAYER_TAKEN->getMessage($package, $taken, $package, $layer)
-                        : Message::ADD_LAYER_GROUP_TAKEN->getMessage(
-                            $package,
-                            $taken,
-                            $group,
-                            $package,
-                            $taken,
-                            $layer,
-                        );
+                if ($taken === $layer || $catalog->group($taken) !== $group) {
+                    continue;
                 }
+
+                if ($group === '') {
+                    return Message::ADD_LAYER_TAKEN->getMessage($package, $taken, $package, $layer);
+                }
+
+                if (self::droppable($catalog, $catalog->order(array_diff($selected, [$taken])))) {
+                    return Message::ADD_LAYER_GROUP_TAKEN->getMessage(
+                        $package,
+                        $taken,
+                        $group,
+                        $package,
+                        $taken,
+                        $layer,
+                    );
+                }
+
+                // The layers asked for take the place of the ones the project takes in their groups.
+                $groups = array_map($catalog->group(...), $layers);
+                $kept = array_filter(
+                    $selected,
+                    static fn(string $other): bool => !in_array($catalog->group($other), $groups, true),
+                );
+
+                return Message::ADD_LAYER_GROUP_TAKEN_PROVIDER->getMessage(
+                    $package,
+                    $taken,
+                    $group,
+                    $package,
+                    $package,
+                    implode(
+                        ' ',
+                        array_map(
+                            static fn(string $name): string => "--layer={$name}",
+                            $catalog->order([...$kept, ...$layers]),
+                        ),
+                    ),
+                    $layer,
+                );
             }
         }
 

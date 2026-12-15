@@ -120,16 +120,18 @@ final class ManifestSchema
      * over it in declaration order, and without the `layers` key.
      *
      * The lists of a layer (`copy`, `exclude`, `extends`, `remove`) follow the ones laid before it; an entry of its
-     * maps (`modes`, `merge`, a `composer` section) replaces the entry with the same name. The shape of every layer is
-     * validated, selected or not; whether the paths of a layer exist is checked only when the selection is expanded.
+     * maps (`modes`, `merge`, a `composer` section) replaces the entry with the same name. Two selected layers that
+     * declare one pattern of `modes` or `merge` must give it the same value. The shape of every layer is validated,
+     * selected or not; whether the paths of a layer exist is checked only when the selection is expanded.
      *
      * @param array<mixed> $raw Raw manifest array.
      * @param list<string> $layers Layers the project selects, in any order; empty for none.
      * @param bool $inline Whether the consumer-side keys may share the block, as in {@see self::validate()}.
      *
      * @throws RuntimeException when the layers do not validate as in {@see self::layers()}, a selected layer does not
-     * exist, two selected layers share a group, a selected layer requires a group of which none is selected, or no
-     * layer is selected and the provider ships files only through its layers.
+     * exist, two selected layers share a group or give one pattern of `modes` or `merge` different values, a selected
+     * layer requires a group of which none is selected, or no layer is selected and the provider ships files only
+     * through its layers.
      *
      * @return array<mixed> Raw manifest to pass to {@see self::validate()}.
      */
@@ -205,6 +207,7 @@ final class ManifestSchema
         }
 
         $copies = [];
+        $declared = [];
 
         foreach ($selected as $layer => $body) {
             foreach ($catalog->requires[$layer] ?? [] as $group) {
@@ -219,6 +222,7 @@ final class ManifestSchema
                 }
             }
 
+            $declared = self::agree($declared, $layer, $body);
             $raw = self::overlay($raw, $body);
 
             if (($body['copy'] ?? []) !== []) {
@@ -268,6 +272,49 @@ final class ManifestSchema
             'remove' => $this->validateRemove($raw),
             'composer' => $this->validateComposer($raw),
         ];
+    }
+
+    /**
+     * Records the `modes` and `merge` entries of a selected layer, after checking that every layer selected before it
+     * declares each of them with the same value.
+     *
+     * Only the layers are compared: a layer still replaces an entry of the body of its provider. Two spellings of one
+     * pattern in a layer are one entry, whose value is the first one declared, as in {@see self::validateEnumMap()}.
+     *
+     * @param array<string, array<array-key, array{array-key, string}>> $declared Layer that first declares each entry
+     * and its value, keyed by map and normalised pattern.
+     * @param array-key $layer Name of the selected layer.
+     * @param array<mixed> $body Raw body of the layer, validated with the body of its provider.
+     *
+     * @throws RuntimeException when a layer selected before this one declares an entry with another value.
+     *
+     * @return array<string, array<array-key, array{array-key, string}>> `$declared` with the entries of the layer.
+     */
+    private static function agree(array $declared, int|string $layer, array $body): array
+    {
+        foreach (['modes', 'merge'] as $key) {
+            /** @var array<array-key, string> $map Validated with the body of the provider, so its values are strings. */
+            $map = $body[$key] ?? [];
+            $own = [];
+
+            foreach ($map as $pattern => $value) {
+                $own[PathValidator::normalize((string) $pattern)] ??= $value;
+            }
+
+            foreach ($own as $pattern => $value) {
+                $declared[$key][$pattern] ??= [$layer, $value];
+
+                [$earlier, $held] = $declared[$key][$pattern];
+
+                if ($held !== $value) {
+                    throw new RuntimeException(
+                        Message::MANIFEST_LAYER_MAP_CONFLICT->getMessage($earlier, $layer, $pattern, $key),
+                    );
+                }
+            }
+        }
+
+        return $declared;
     }
 
     /**

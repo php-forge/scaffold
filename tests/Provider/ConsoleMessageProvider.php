@@ -74,6 +74,20 @@ final class ConsoleMessageProvider
                 '[scaffold] "p/runtime" already takes the layer "nginx" of the group "runtime"; run '
                 . '"vendor/bin/scaffold remove p/runtime --layer=nginx --yes" first to take the layer "apache".',
             ],
+            'ADD_LAYER_GROUP_TAKEN_PROVIDER' => [
+                [
+                    'p/runtime',
+                    'nginx',
+                    'runtime',
+                    'p/runtime',
+                    'p/runtime',
+                    '--layer=vscode --layer=frankenphp',
+                    'frankenphp',
+                ],
+                '[scaffold] "p/runtime" already takes the layer "nginx" of the group "runtime", which the project cannot '
+                . 'drop alone; run "vendor/bin/scaffold remove p/runtime --yes", then "vendor/bin/scaffold add p/runtime '
+                . '--layer=vscode --layer=frankenphp --yes" to take the layer "frankenphp".',
+            ],
             'ADD_LAYER_TAKEN' => [
                 [
                     'p/a',
@@ -497,6 +511,11 @@ final class ConsoleMessageProvider
                     'p/layer',
                 ],
                 '[scaffold] "p/base" is extended by "p/layer"; run "vendor/bin/scaffold remove p/layer" first.',
+            ],
+            'REMOVE_LAYER_EMPTY' => [
+                ['p/runtime'],
+                '[scaffold] The option "--layer" needs the name of a layer; leave it out to remove the provider '
+                . '"p/runtime".',
             ],
             'REMOVE_LAYER_LAST' => [
                 [

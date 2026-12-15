@@ -223,6 +223,12 @@ enum Message: string
     case MANIFEST_LAYER_INVALID = 'Manifest layer "%s" must be an object.';
 
     /**
+     * Error when two selected layers give one pattern of `modes` or `merge` different values.
+     */
+    case MANIFEST_LAYER_MAP_CONFLICT = 'The layers "%s" and "%s" declare different values for the pattern "%s" of '
+        . '"%s".';
+
+    /**
      * Error when the project selects a layer of a provider that declares none.
      */
     case MANIFEST_LAYER_NONE = 'The project selects the layer "%s" of a provider that declares no layers.';
@@ -248,6 +254,13 @@ enum Message: string
      * Error when a provider ships files only through its layers and the project selects none.
      */
     case MANIFEST_LAYER_REQUIRED = 'The provider ships its files through layers; select one of: %s.';
+
+    /**
+     * Error when one selected layer requires a package in `require` of the root `composer.json` and another one in
+     * `require-dev`.
+     */
+    case MANIFEST_LAYER_REQUIREMENT_CONFLICT = 'The layers "%s" and "%s" require "%s" in "require" and in "require-dev" '
+        . 'of composer.json; a package is required in one section.';
 
     /**
      * Error when the `requires-groups` of a layer is not a list of non-empty strings.

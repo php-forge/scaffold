@@ -403,9 +403,9 @@ changes nothing and tells you to remove the provider first; `remove` takes the s
 layer contributed to `composer.json`, so the `add` that follows leaves one copy of each entry of the new layer and none
 of the old one. Without `--layer`, `add` keeps the layers the project already selects.
 
-For a provider whose layers are in [groups](providers.md#groups-one-layer-of-each), the project takes one layer of each
-group. Repeat `--layer` to take several at once, or run `add` again to take a layer of another group; the layers the
-project already takes stay:
+For a provider whose layers are in [groups](providers.md#groups-one-layer-of-each), the project takes at most one layer
+of each group. Repeat `--layer` to take several at once, or run `add` again to take a layer of another group; the layers
+the project already takes stay:
 
 ```bash
 vendor/bin/scaffold add acme/starter-runtime --layer=nginx --layer=vscode --yes
@@ -416,8 +416,13 @@ vendor/bin/scaffold add acme/starter-runtime --layer=xdebug --yes
   `"acme/starter-runtime": ["nginx", "vscode", "xdebug"]`. A list of the same layers in another order is left as it is.
 - Asking again for a layer the project takes adds nothing:
   `[scaffold] "acme/starter-runtime" is already allowed and composer.json holds what it contributes.`
-- Another layer of a group the project already takes stops and names the command that drops the old one:
+- Another layer of a group the project already takes stops, changes nothing and names commands that succeed. When the
+  old layer can be dropped alone, they drop it first:
   `[scaffold] "acme/starter-runtime" already takes the layer "nginx" of the group "runtime"; run "vendor/bin/scaffold remove acme/starter-runtime --layer=nginx --yes" first to take the layer "frankenphp".`
+  When another selected layer requires the group, or the old layer is the only one of a provider that ships files only
+  through its layers, they remove the provider and add it again with the whole selection:
+  `[scaffold] "acme/starter-runtime" already takes the layer "nginx" of the group "runtime", which the project cannot drop alone; run "vendor/bin/scaffold remove acme/starter-runtime --yes", then "vendor/bin/scaffold add acme/starter-runtime --layer=frankenphp --layer=vscode --layer=xdebug --yes" to take the layer "frankenphp".`
+  Switching a layer of a group takes these steps; see [`remove`](#remove).
 - With several layers, what each layer writes into `composer.json` is recorded for that layer, so dropping it takes back
   only its entries.
 
@@ -516,8 +521,8 @@ and writes nothing; with `--yes` it writes `composer.json`, updates the record i
 
 - The package of the provider stays installed; run `composer remove <package>` when you no longer need it.
 
-With `--layer`, `remove` drops one layer of a provider whose layers are in
-[groups](providers.md#groups-one-layer-of-each) and keeps the provider with its other layers:
+With `--layer`, `remove` drops one layer of a provider that ships
+[layers](providers.md#layers-several-variants-in-one-provider), in groups or not, and keeps the provider:
 
 ```bash
 vendor/bin/scaffold remove acme/starter-runtime --layer=vscode --yes
@@ -525,6 +530,8 @@ vendor/bin/scaffold remove acme/starter-runtime --layer=vscode --yes
 
 - The layer leaves `extra.scaffold.layer`; one layer left is written as its name, and no layer left takes the selection
   away. The sync then treats the files only that layer shipped as orphans, as above.
+- A file the layer added to in the `append` or `prepend` mode keeps the lines the layer added, because those modes never
+  remove lines (see [Several providers, one file](modes.md#several-providers-one-file)). Delete them by hand.
 - What `add` recorded for the layer is taken back by the rules above. An entry recorded for the provider while the
   project took only that layer is taken back too, unless the provider with its other layers, or another allowed
   provider, still contributes it.
@@ -537,6 +544,26 @@ vendor/bin/scaffold remove acme/starter-runtime --layer=vscode --yes
   [scaffold] The project takes no layer "phpstorm" of "acme/starter-runtime".
   [scaffold] "acme/starter-runtime" ships its files only through layers and "nginx" is the only one the project takes; run "vendor/bin/scaffold remove acme/starter-runtime" to remove the provider.
   ```
+
+To take another layer of a group, run what `add` names. When the layer the project takes can be dropped alone, drop it,
+then add the new one:
+
+```bash
+vendor/bin/scaffold remove acme/starter-runtime --layer=nginx --yes
+vendor/bin/scaffold add acme/starter-runtime --layer=frankenphp --yes
+```
+
+When another selected layer requires its group, as `vscode` and `xdebug` require `runtime`, or it is the only layer of a
+provider that ships files only through its layers, remove the provider, which takes back what every layer contributed,
+and add it again with the whole new selection in one `add`:
+
+```bash
+vendor/bin/scaffold remove acme/starter-runtime --yes
+vendor/bin/scaffold add acme/starter-runtime --layer=frankenphp --layer=vscode --layer=xdebug --yes
+```
+
+Removing the provider is refused while another allowed provider extends it; remove that one first. The files only the
+old layers shipped become orphans, and the lines they added to an `append` or `prepend` file stay.
 
 `remove` exits with `1` when the package is not in `allowed-packages`, another allowed provider extends it (remove that
 one first), a layer cannot be dropped as listed above or the manifest of its provider cannot be loaded, `composer.json`

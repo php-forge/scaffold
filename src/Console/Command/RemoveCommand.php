@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Console\Command;
 
 use PHPForge\Scaffold\Config\ProjectContext;
-use PHPForge\Scaffold\Console\SymfonyOutputWriter;
+use PHPForge\Scaffold\Console\{ExitCode, Message, SymfonyOutputWriter};
 use PHPForge\Scaffold\Services\RemoveService;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\{InputArgument, InputInterface, InputOption};
@@ -36,7 +36,6 @@ final class RemoveCommand extends AbstractScaffoldCommand
                 null,
                 InputOption::VALUE_REQUIRED,
                 'Layer of the provider to drop; the provider and its other layers stay.',
-                '',
             )
             ->addOption(
                 'yes',
@@ -53,15 +52,24 @@ final class RemoveCommand extends AbstractScaffoldCommand
      * @param SymfonyOutputWriter $out Output sink that receives the plan, the sync report and the error messages.
      * @param string $projectRoot Absolute path of the project root.
      *
-     * @return int Exit code of {@see RemoveService::run()}.
+     * @return int `1` when `--layer` is given without a name; the exit code of {@see RemoveService::run()} otherwise.
      */
     protected function handle(InputInterface $input, SymfonyOutputWriter $out, string $projectRoot): int
     {
         /** @var string $package */
         $package = $input->getArgument('package');
 
-        /** @var string $layer */
+        /** @var string|null $layer */
         $layer = $input->getOption('layer');
+
+        // An empty name is a mistake, not the omitted option: read as no layer, it would remove the whole provider.
+        if ($layer === '') {
+            $out->writeStderr(
+                Message::REMOVE_LAYER_EMPTY->getMessage($package),
+            );
+
+            return ExitCode::Error->value;
+        }
 
         return (new RemoveService())->run(
             ProjectContext::create($projectRoot),
@@ -69,7 +77,7 @@ final class RemoveCommand extends AbstractScaffoldCommand
             $package,
             (bool) $input->getOption('yes'),
             $out->isDecorated(),
-            $layer,
+            $layer ?? '',
         );
     }
 }

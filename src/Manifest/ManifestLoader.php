@@ -12,7 +12,10 @@ use RuntimeException;
 use stdClass;
 
 use function array_column;
+use function array_intersect_key;
 use function array_key_exists;
+use function array_key_first;
+use function array_keys;
 use function array_slice;
 use function count;
 use function get_object_vars;
@@ -42,22 +45,47 @@ final readonly class ManifestLoader
      * keeps its JSON type: an object stays an object, also when it is empty or has numeric keys.
      *
      * A section that a selected layer declares replaces the section of the provider with the same name; the sections
-     * of several selected layers are merged key by key.
+     * of several selected layers are merged key by key, and an empty one adds nothing to them.
      *
      * @param ProviderManifest $manifest Manifest loaded from the same provider, whose `composer` sections are valid.
      * @param string $packagePath Absolute path to the provider root.
      * @param list<string> $layers Layers of the provider the project selects; empty for none.
      *
      * @throws RuntimeException when a provider file cannot be read, is not valid JSON, or holds a number beyond the
-     * native range, or when two selected layers contribute different values at one key.
+     * native range, when two selected layers contribute different values at one key, or when one selected layer
+     * requires a package in `require` and another one in `require-dev`.
      *
-     * @return stdClass Contributions keyed by section, only for the sections of `$manifest`.
+     * @return stdClass Contributions keyed by section, for the sections of `$manifest` and the ones a selected layer
+     * declares with entries.
      */
     public function contributions(ProviderManifest $manifest, string $packagePath, array $layers = []): stdClass
     {
         $contributions = new stdClass();
 
-        foreach (self::split($manifest, $packagePath, $layers) as $section => $values) {
+        $split = self::split($manifest, $packagePath, $layers);
+
+        // A package one layer requires and another one requires for development would be written in both sections.
+        foreach ($split['require'] ?? [] as $owner => $production) {
+            foreach ($split['require-dev'] ?? [] as $other => $development) {
+                /**
+                 * @var stdClass $production
+                 * @var stdClass $development A non-empty requirement section is an object.
+                 */
+                $shared = array_intersect_key(get_object_vars($production), get_object_vars($development));
+
+                if ($owner !== '' && $other !== '' && $owner !== $other && $shared !== []) {
+                    throw new RuntimeException(
+                        Message::MANIFEST_LAYER_REQUIREMENT_CONFLICT->getMessage(
+                            $owner,
+                            $other,
+                            (string) array_key_first($shared),
+                        ),
+                    );
+                }
+            }
+        }
+
+        foreach ($split as $section => $values) {
             $merged = null;
             $seen = [];
 
@@ -449,9 +477,10 @@ final readonly class ManifestLoader
      * @throws RuntimeException when a provider file cannot be read, is not valid JSON, or holds a number beyond the
      * native range.
      *
-     * @return array<string, non-empty-array<array-key, mixed>> Values of each section of `$manifest`, keyed by the
-     * name of each selected layer that declares the section, in declaration order, or by an empty string for the
-     * section of the provider when no selected layer declares it.
+     * @return array<string, non-empty-array<array-key, mixed>> Values of each section of `$manifest` or of a selected
+     * layer, keyed by the name of each selected layer that declares the section with entries, in declaration order, or
+     * by an empty string for the section of `$manifest` when no selected layer does; a section declared only empty is
+     * left out.
      */
     private static function split(ProviderManifest $manifest, string $packagePath, array $layers): array
     {
@@ -472,22 +501,39 @@ final readonly class ManifestLoader
             }
         }
 
+        // A section a layer declares empty replaces the one of the provider, so the manifest may lack it while another
+        // selected layer still contributes to it: the sections come from the layers too.
+        $sections = array_keys($manifest->composer);
+
+        foreach ($selected as $body) {
+            $composer = JsonMergeStrategy::at($body, 'composer');
+
+            foreach ($composer instanceof stdClass ? get_object_vars($composer) : [] as $section => $_) {
+                if (!in_array((string) $section, $sections, true)) {
+                    $sections[] = (string) $section;
+                }
+            }
+        }
+
         $split = [];
 
-        foreach ($manifest->composer as $section => $_) {
+        foreach ($sections as $section) {
             $values = [];
 
             foreach ($selected as $name => $body) {
                 $value = JsonMergeStrategy::at($body, 'composer', $section);
 
-                if ($value !== null) {
+                // An empty section adds nothing, and takes nothing away from the other layers.
+                if ($value !== null && $value !== [] && !($value instanceof stdClass && get_object_vars($value) === [])) {
                     $values[$name] = $value;
                 }
             }
 
-            $split[$section] = $values === []
-                ? ['' => JsonMergeStrategy::at($scaffold, 'composer', $section)]
-                : $values;
+            if ($values !== []) {
+                $split[$section] = $values;
+            } elseif (array_key_exists($section, $manifest->composer)) {
+                $split[$section] = ['' => JsonMergeStrategy::at($scaffold, 'composer', $section)];
+            }
         }
 
         return $split;
