@@ -96,5 +96,4 @@ final class JsonMergeStrategyTest
 
         (new JsonMergeStrategy())->merge($provider, $consumer);
     }
-
 }

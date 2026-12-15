@@ -614,7 +614,7 @@ final class LayerSelectionRoutesTest
     /**
      * Returns every file of a project outside `vendor`, keyed by its relative path.
      *
-     * @return array<string, string|false>
+     * @return array<string, false|string>
      */
     private static function state(InspectionProject $project): array
     {

@@ -412,7 +412,6 @@ final class MergeStrategyProvider
         ];
     }
 
-
     /**
      * @return iterable<string, array{string, string, list<string>, string}>
      */

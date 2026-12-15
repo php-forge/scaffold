@@ -28,6 +28,7 @@ abstract class AbstractLineMergeStrategy implements MergeStrategy
      * @return array<int, string|null> Identity of each line keyed by its index; `null` for a blank line.
      */
     abstract protected function identify(array $lines): array;
+
     /**
      * Computes the insertions that make the consumer satisfy the provider.
      *

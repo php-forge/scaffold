@@ -53,7 +53,7 @@ final class LayerInheritanceSyncTest
      * the provider or the layer whose mode the remaining layers stack on, each before anything is written.
      *
      * @param list<string> $allowed Providers the project allows.
-     * @param array<string, string|list<string>> $layers Selection of each provider.
+     * @param array<string, list<string>|string> $layers Selection of each provider.
      * @param string $command Command to run, `add` or `remove`.
      * @param list<string> $arguments Layers given to `add`, or the one layer given to `remove`.
      */
@@ -380,7 +380,7 @@ final class LayerInheritanceSyncTest
      * Returns a root `composer.json` that allows `$allowed` and selects `$layers`.
      *
      * @param list<string> $allowed Providers the project allows.
-     * @param array<string, string|list<string>> $layers Selection of each provider.
+     * @param array<string, list<string>|string> $layers Selection of each provider.
      */
     private static function root(array $allowed, array $layers): string
     {

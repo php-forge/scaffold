@@ -219,7 +219,6 @@ final class RemoveService
         return $exitCode;
     }
 
-
     /**
      * Returns what dropping one layer of the provider leaves, or why it cannot be dropped.
      *
@@ -308,8 +307,6 @@ final class RemoveService
 
         return null;
     }
-
-
 
     /**
      * Returns the packages the document requires, with the constraint of each.

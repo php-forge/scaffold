@@ -313,7 +313,6 @@ final class AddService
         return $exitCode;
     }
 
-
     /**
      * Returns the paths where the project already holds a value other than the one the provider contributes, so the
      * project value stays.
@@ -446,5 +445,4 @@ final class AddService
 
         return $names === $layers;
     }
-
 }

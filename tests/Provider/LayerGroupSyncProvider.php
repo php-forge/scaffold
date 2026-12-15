@@ -29,7 +29,7 @@ final class LayerGroupSyncProvider
         yield 'debug before runtime' => [
             [
                 'xdebug',
-                'nginx'
+                'nginx',
             ],
             'nginx',
         ];

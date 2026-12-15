@@ -321,5 +321,4 @@ final class ProjectConfigTest
 
         $config->selection('p/runtime');
     }
-
 }

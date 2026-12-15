@@ -534,5 +534,4 @@ final class ContributionRecordProvider
             JSON,
         ];
     }
-
 }
