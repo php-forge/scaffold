@@ -28,6 +28,7 @@ read, even when they ship a manifest.
 - A listed package that is not installed produces a warning that names the fix:
   `[scaffold] Provider "<name>" is allowed but not installed; check extra.scaffold.allowed-packages or require it.`
 - Entries that are not strings are ignored with `[scaffold] Non-string entry in allowed-packages ignored.`
+- A package listed more than once counts once, at its first position.
 - Without `extra.scaffold`, or with an empty or missing list, Composer runs print
   `[scaffold] No extra.scaffold configuration found. Skipping scaffold.` or
   `[scaffold] No allowed-packages configured. Skipping scaffold.` and write nothing.
@@ -48,9 +49,9 @@ Optional, defaults to `true`. Controls whether the plugin scaffolds on Composer 
 ```
 
 With `auto: false`, Composer runs print
-`[scaffold] Auto-scaffold disabled via "extra.scaffold.auto"; run "vendor/bin/scaffold" manually.` and write nothing.
-The console commands keep working, and `sync` applies the providers on demand, creating `scaffold-lock.json` when it
-does not exist yet:
+`[scaffold] Auto-scaffold disabled via "extra.scaffold.auto"; run "vendor/bin/scaffold sync" manually.` and write
+nothing. The console commands keep working, and `sync` applies the providers on demand, creating `scaffold-lock.json`
+when it does not exist yet:
 
 ```bash
 vendor/bin/scaffold status                      # every provider file is listed as pending
@@ -111,16 +112,30 @@ project takes of it, or to the list of layers it takes when the provider puts it
 ```
 
 - A project takes at most one layer of each group of a provider; layers without a group form one group. The value is a
-  layer name, or a non-empty list of layer names; an empty string, an empty list, or a list with an entry that is not a
-  non-empty string selects nothing. A name listed twice counts once.
+  layer name, or a non-empty list of layer names; an empty string or an empty list selects nothing. A list with an entry
+  that is not a non-empty string stops the run for that provider:
+  `The selection of "acme/starter-runtime" in extra.scaffold.layer holds 5, which names no layer; list layer names only.`
+  `add <package> --layer=<name> --yes` writes the selection again without it. A name listed twice counts once.
 - The layers are applied in the order the provider declares them, whatever the order of the list.
 - The provider must also be in `allowed-packages`: `layer` chooses what an allowed provider ships, it allows nothing.
 - A name the provider does not declare, a selection for a provider without layers, no selection for a provider that
   ships files only through its layers, two layers of one group, or a layer whose required group has no selected layer
-  stops the run with a message that names the layers.
+  stops the run with a message that names the layers. When one selected layer is the cause, as after a provider update
+  that removes or regroups a layer, the next line names the command that takes it out:
+  `[scaffold] Run "vendor/bin/scaffold remove acme/starter-runtime --layer=tailwind --yes" to take the layer "tailwind" out of the selection of "acme/starter-runtime".`
+  When that layer is the only one the project takes of a provider that ships its files only through layers, `remove`
+  would refuse to drop it, so the line names the `add` that puts another in its place, with the layers that can be taken
+  on their own:
+  `[scaffold] Run "vendor/bin/scaffold add acme/starter-runtime --layer=<name> --yes" with one of nginx, frankenphp to take the place of the layer "tailwind" in the selection of "acme/starter-runtime".`
+  When the selection lacks a layer of groups its layers require, the line names the `add` that keeps them and takes one
+  layer of each such group, with the layers each group offers:
+  `[scaffold] Run "vendor/bin/scaffold add acme/starter-runtime --layer=<runtime> --layer=<debug> --yes" with a layer of each group the selection of "acme/starter-runtime" requires: runtime (nginx, frankenphp), debug (xdebug).`
+  A name the shell would split or expand is single quoted in the command, as in `--layer='front end'`, and so is a file
+  name in every command a message names.
 - Changing the selection changes the files: what only an old layer shipped becomes an orphan, to review with `prune`.
-- `vendor/bin/scaffold add <package> --layer=<name>` writes one layer as its name and several as a list;
-  `remove <package> --layer=<name>` takes one out (see [Console commands](console.md#add)).
+- `vendor/bin/scaffold add <package> --layer=<name>` writes one layer as its name and several as a list, in place of the
+  layer the project takes in the same group; `remove <package> --layer=<name>` takes one out (see
+  [Console commands](console.md#add)).
 
 ## Full example
 
@@ -149,7 +164,8 @@ project takes of it, or to the list of layers it takes when the provider puts it
 Every run that applies files writes `scaffold-lock.json` at the project root. It records which provider owns each file,
 how it was written, and the hashes that scaffold compares against on the next run; `add` adds what it wrote into the
 root `composer.json`. Commit it: `status`, `diff`, `prune`, `remove` and the user-modified detection of every clone and
-CI job read it.
+CI job read it. A write that would leave it recording nothing, such as `prune` after the last provider is removed,
+deletes it instead.
 
 Excerpt from a project that installed `php-forge/baseline` and `php-forge/coding-standard` with an existing `ecs.php`:
 
@@ -251,9 +267,9 @@ script of its own:
 | `entries[].providers` | Providers that contribute the entry; `remove` takes it back with the last one, unless the project changed it. |
 
 A project that takes several layers of one provider records what each layer writes under the package and the layer
-joined by `#`, such as `acme/starter-runtime#vscode`, so `remove --layer=vscode` takes back only those entries; what the
-provider itself contributes, and what it wrote while the project took one layer, stays recorded under the package name.
-Removing the provider takes back the entries of both kinds.
+joined by `#`, such as `acme/starter-runtime#vscode`, and what the provider itself contributes under the package name;
+one layer is recorded under the package name. A change of the selection records the entries again as one `add` of the
+new selection would. Removing the provider takes back the entries of both kinds.
 
 The file is written atomically with `providers` and `files` sorted by key and a trailing newline, so diffs stay small.
 Keys that scaffold does not know are kept. A lock without `composer`, as `0.5.1` and earlier write it, is read as a

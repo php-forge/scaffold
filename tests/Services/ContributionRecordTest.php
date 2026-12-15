@@ -160,7 +160,7 @@ final class ContributionRecordTest
     /**
      * Ensures taking back follows what the project changed and what the other providers record or contribute.
      *
-     * @param array<string, string|null> $remaining Contributions of the remaining providers as JSON, keyed by name.
+     * @param array<string, string> $remaining Contributions of the remaining providers as JSON, keyed by name.
      * @param list<string> $named Dotted paths expected to be named.
      */
     #[DataProvider(ContributionRecordProvider::class . '::takenBack')]
@@ -183,10 +183,10 @@ final class ContributionRecordTest
                 'p/a',
                 $current,
                 array_map(
-                    static function (string|null $json): stdClass|null {
-                        $contributions = $json === null ? null : self::decode($json);
+                    static function (string $json): stdClass {
+                        $contributions = self::decode($json);
 
-                        return $contributions instanceof stdClass ? $contributions : null;
+                        return $contributions instanceof stdClass ? $contributions : new stdClass();
                     },
                     $remaining,
                 ),
@@ -203,65 +203,6 @@ final class ContributionRecordTest
                 self::normalize($expected),
                 $named,
                 $left === null ? 'null' : self::normalize($left),
-            ],
-            'The document, the named values and what stays recorded must match.',
-        );
-    }
-
-    /**
-     * Ensures taking back one layer drops the entries recorded for it, and the entries recorded for its provider that
-     * the provider with the kept layers no longer contributes, keeping what other names record or other contributions
-     * hold, and naming a value the project changed.
-     *
-     * @param array<string, string|null> $remaining Contributions of the other providers as JSON, keyed by name.
-     * @param list<string> $named Dotted paths expected to be named.
-     */
-    #[DataProvider(ContributionRecordProvider::class . '::takenBackLayer')]
-    public function takeBackLayerFollowsTheLayerAndWhatStays(
-        string $lock,
-        string $document,
-        string $kept,
-        array $remaining,
-        string $expected,
-        array $named,
-        string|null $left,
-    ): void {
-        $record = ContributionRecord::fromLock(self::decode($lock));
-
-        $current = self::decode($document);
-        $provider = self::decode($kept);
-
-        $result = null;
-
-        if ($current instanceof stdClass && $provider instanceof stdClass) {
-            $result = $record->takeBackLayer(
-                'p/a',
-                'x',
-                $current,
-                $provider,
-                array_map(
-                    static function (string|null $json): stdClass|null {
-                        $decoded = $json === null ? null : self::decode($json);
-
-                        return $decoded instanceof stdClass ? $decoded : null;
-                    },
-                    $remaining,
-                ),
-            );
-        }
-
-        Assert::same(
-            [
-                self::encode($current),
-                $result,
-                self::encode($record->toLock()),
-                ContributionRecord::owner('p/a', 8),
-            ],
-            [
-                self::normalize($expected),
-                $named,
-                $left === null ? 'null' : self::normalize($left),
-                'p/a#8',
             ],
             'The document, the named values and what stays recorded must match.',
         );

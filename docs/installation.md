@@ -104,8 +104,8 @@ console:
 ```
 
 Composer runs then print
-`[scaffold] Auto-scaffold disabled via "extra.scaffold.auto"; run "vendor/bin/scaffold" manually.` Bootstrap the project
-with `sync`, which also creates `scaffold-lock.json`:
+`[scaffold] Auto-scaffold disabled via "extra.scaffold.auto"; run "vendor/bin/scaffold sync" manually.` Bootstrap the
+project with `sync`, which also creates `scaffold-lock.json`:
 
 ```text
 $ vendor/bin/scaffold status

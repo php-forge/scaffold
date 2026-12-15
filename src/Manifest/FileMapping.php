@@ -26,6 +26,10 @@ final readonly class FileMapping
      * @param list<self> $stack Mappings of the providers applied before this one, and of the selected layers of this
      * provider declared before the one that ships this mapping, that ship the same destination in the same `append` or
      * `prepend` mode; their stubs are merged before the stub of this mapping.
+     * @param list<string> $layers Selected layers of this provider that ship the destination, in declaration order,
+     * when more than one does and the manifest names no mode for it: they stack only when the mode the mapping takes
+     * from the provider applied before it is `append` or `prepend`, which
+     * {@see \PHPForge\Scaffold\Scaffold\MappingMerger::merge()} checks.
      */
     public function __construct(
         public string $destination,
@@ -36,5 +40,6 @@ final readonly class FileMapping
         public MergeStrategyKind|null $mergeStrategy = null,
         public bool $modeDeclared = true,
         public array $stack = [],
+        public array $layers = [],
     ) {}
 }

@@ -186,6 +186,98 @@ final class JsonMergeStrategyProvider
     }
 
     /**
+     * @return iterable<string, array{string, string, list<string>, string}>
+     */
+    public static function removeCases(): iterable
+    {
+        yield 'keys, an object and list items' => [
+            '{"a": 1, "b": {"c": 2}, "l": [1, 2]}',
+            "{\n    \"a\": 1,\n    \"own\": true,\n    \"b\": {\n        \"c\": 2\n    },\n    \"l\": [\n        0,\n        1,\n"
+            . "        2\n    ]\n}\n",
+            ['{"l": [2]}'],
+            "{\n    \"own\": true,\n    \"l\": [\n        0,\n        2\n    ]\n}\n",
+        ];
+        yield 'value the consumer changed' => [
+            '{"a": 1}',
+            "{\n    \"a\": 5\n}\n",
+            [],
+            "{\n    \"a\": 5\n}\n",
+        ];
+        yield 'key the consumer lacks' => [
+            '{"a": 1, "b": 2}',
+            "{\n    \"b\": 2\n}\n",
+            [],
+            "{}\n",
+        ];
+        yield 'key a content that stays gives another value goes' => [
+            '{"a": 1, "o": {"b": 1, "c": 1}}',
+            "{\n    \"a\": 1,\n    \"o\": {\n        \"b\": 1,\n        \"c\": 1,\n        \"own\": true\n    }\n}\n",
+            ['{"a": 2, "o": {"b": 2}}'],
+            "{\n    \"o\": {\n        \"own\": true\n    }\n}\n",
+        ];
+        yield 'key a content that stays gives the same value stays' => [
+            '{"a": 1}',
+            "{\n    \"a\": 1\n}\n",
+            ['{"b": 2}', '{"a": 1}'],
+            "{\n    \"a\": 1\n}\n",
+        ];
+        yield 'empty containers of the consumer against provider scalars stay' => [
+            '{"l": 1, "o": 2}',
+            "{\n    \"l\": [],\n    \"o\": {}\n}\n",
+            [],
+            "{\n    \"l\": [],\n    \"o\": {}\n}\n",
+        ];
+        yield 'list left empty goes with its key' => [
+            '{"l": [1]}',
+            "{\n    \"own\": true,\n    \"l\": [\n        1\n    ]\n}\n",
+            [],
+            "{\n    \"own\": true\n}\n",
+        ];
+        yield 'list left empty stays while a content that stays holds its key' => [
+            '{"l": [1]}',
+            "{\n    \"own\": true,\n    \"l\": [\n        1\n    ]\n}\n",
+            ['{"l": []}'],
+            "{\n    \"own\": true,\n    \"l\": []\n}\n",
+        ];
+        yield 'empty containers of the consumer against provider containers stay' => [
+            '{"l": [1], "o": {"a": 1}, "x": 1}',
+            "{\n    \"l\": [],\n    \"o\": {},\n    \"x\": 1\n}\n",
+            [],
+            "{\n    \"l\": [],\n    \"o\": {}\n}\n",
+        ];
+        yield 'containers that taking out empties go with their keys' => [
+            '{"l": [1, 2], "o": {"a": 1, "b": 2}}',
+            "{\n    \"own\": true,\n    \"l\": [\n        2,\n        1\n    ],\n    \"o\": {\n        \"a\": 1\n    }\n}\n",
+            [],
+            "{\n    \"own\": true\n}\n",
+        ];
+        yield 'containers emptied where a content that stays gives another type go with their keys' => [
+            '{"l": [1], "o": {"a": 1}}',
+            "{\n    \"own\": true,\n    \"l\": [\n        1\n    ],\n    \"o\": {\n        \"a\": 1\n    }\n}\n",
+            ['{"l": "b", "o": [2]}'],
+            "{\n    \"own\": true\n}\n",
+        ];
+        yield 'containers emptied where a content that stays gives the same type stay' => [
+            '{"l": [1], "o": {"a": 1}}',
+            "{\n    \"own\": true,\n    \"l\": [\n        1\n    ],\n    \"o\": {\n        \"a\": 1\n    }\n}\n",
+            ['{"l": [3], "o": {"b": 2}}'],
+            "{\n    \"own\": true,\n    \"l\": [],\n    \"o\": {}\n}\n",
+        ];
+        yield 'empty containers of the provider go with their keys' => [
+            '{"l": [], "o": {}}',
+            "{\n    \"own\": true,\n    \"l\": [],\n    \"o\": {}\n}\n",
+            [],
+            "{\n    \"own\": true\n}\n",
+        ];
+        yield 'null of the consumer against a provider value stays' => [
+            '{"a": 1, "n": null}',
+            "{\n    \"a\": null,\n    \"n\": null\n}\n",
+            [],
+            "{\n    \"a\": null\n}\n",
+        ];
+    }
+
+    /**
      * @return iterable<string, array{string, string}>
      */
     public static function unsupportedNumbers(): iterable

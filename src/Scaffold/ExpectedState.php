@@ -16,6 +16,8 @@ use PHPForge\Scaffold\Manifest\{
     ManifestSchema,
     ProviderManifest,
 };
+use PHPForge\Scaffold\Security\PathValidator;
+use RuntimeException;
 use Throwable;
 
 use function array_filter;
@@ -23,6 +25,7 @@ use function array_keys;
 use function array_map;
 use function array_reverse;
 use function array_slice;
+use function array_values;
 use function count;
 use function in_array;
 use function is_string;
@@ -47,6 +50,7 @@ final readonly class ExpectedState
      * @param list<string> $ignore Destination paths or glob patterns the project takes from no provider.
      * @param array<string, list<string>> $removed Destination paths or glob patterns that the providers listed after
      * a failed provider take away with `remove`, keyed by the failed provider.
+     * @param array<string, string> $reasons Why each failed provider contributes nothing, keyed by provider name.
      */
     public function __construct(
         private array $mappings,
@@ -54,6 +58,7 @@ final readonly class ExpectedState
         public array $warnings = [],
         private array $ignore = [],
         private array $removed = [],
+        private array $reasons = [],
     ) {}
 
     /**
@@ -86,6 +91,7 @@ final readonly class ExpectedState
         $manifests = [];
         $reasons = [];
         $warnings = [];
+        $validator = new PathValidator();
 
         foreach ($resolved['providers'] as $name => $provider) {
             if (isset($resolved['warnings'][$name])) {
@@ -93,22 +99,27 @@ final readonly class ExpectedState
             }
 
             try {
-                $manifests[$name] = $loader->manifestFromPath(
+                $manifest = $loader->manifestFromPath(
                     $name,
                     $provider->installPath ?? throw new LogicException(
                         Message::PROVIDER_INSTALL_PATH_MISSING->getMessage($name),
                     ),
-                    $context->config->layers($name),
+                    $context->config->selection($name),
                 );
+
+                $validator->validateMappings($manifest->mappings, $context->projectRoot);
+
+                $manifests[$name] = $manifest;
             } catch (Throwable $e) {
                 $reasons[$name] = $e->getMessage();
                 $warnings[] = Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($name, $e->getMessage());
+                $warnings[] = ConsoleMessage::repair($e, $name);
             }
         }
 
         $extends = array_map(static fn(ProviderManifest $manifest): array => $manifest->extends, $manifests);
 
-        // Without `extends` the allowed list is applied as it is written, repeated names included, like a real run.
+        // Without `extends` the allowed list is applied as it is written, like a real run.
         $order = array_filter($extends) === []
             ? ['order' => $context->config->allowedPackages, 'rejected' => []]
             : ProviderOrder::resolve(array_keys($manifests), $extends);
@@ -124,8 +135,32 @@ final readonly class ExpectedState
         foreach ($order['order'] as $name) {
             $manifest = $manifests[$name] ?? new ProviderManifest([]);
 
-            MappingMerger::remove($merged, $manifest->remove);
-            MappingMerger::merge($merged, $manifest->mappings);
+            // A provider that layers on one that failed fails too, as it would if the manifest of its base had not
+            // loaded; the order puts every base first, so the failure reaches each provider that extends it in turn.
+            foreach ($manifest->extends as $base) {
+                if (isset($reasons[$base])) {
+                    $reasons[$name] = Message::MANIFEST_EXTENDS_UNAVAILABLE->getMessage($base);
+                    $warnings[] = Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($name, $reasons[$name]);
+
+                    continue 2;
+                }
+            }
+
+            // Merged on a copy: a provider whose layers cannot stack on the mode they inherit contributes nothing, like
+            // one whose manifest failed to load.
+            $next = $merged;
+
+            try {
+                MappingMerger::remove($next, $manifest->remove);
+                MappingMerger::merge($next, $manifest->mappings);
+            } catch (RuntimeException $e) {
+                $reasons[$name] = $e->getMessage();
+                $warnings[] = Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($name, $e->getMessage());
+
+                continue;
+            }
+
+            $merged = $next;
         }
 
         // The project has the last word: a destination it ignores is expected from no provider.
@@ -145,13 +180,13 @@ final readonly class ExpectedState
         // Walked backwards, so each failed provider collects the removals of the providers listed after it.
         foreach (array_reverse($context->config->allowedPackages) as $name) {
             if (in_array($name, $failed, true)) {
-                $removed[$name] ??= $later;
+                $removed[$name] = $later;
             } elseif (in_array($name, $order['order'], true)) {
                 $later = [...$later, ...($manifests[$name] ?? new ProviderManifest([]))->remove];
             }
         }
 
-        return new self($merged, $failed, $warnings, $context->config->ignore, $removed);
+        return new self($merged, $failed, array_values(array_filter($warnings, is_string(...))), $context->config->ignore, $removed, $reasons);
     }
 
     /**
@@ -262,6 +297,19 @@ final readonly class ExpectedState
         }
 
         return $orphans;
+    }
+
+    /**
+     * Returns why a provider contributes nothing.
+     *
+     * @param string $provider Provider package name.
+     *
+     * @return string|null Reason, as {@see Message::SCAFFOLD_MANIFEST_LOAD_FAILED} reports it; `null` for a provider
+     * that did not fail.
+     */
+    public function reason(string $provider): string|null
+    {
+        return $this->reasons[$provider] ?? null;
     }
 
     /**

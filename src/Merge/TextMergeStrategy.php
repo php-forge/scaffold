@@ -7,6 +7,7 @@ namespace PHPForge\Scaffold\Merge;
 use function array_flip;
 use function array_map;
 use function rtrim;
+use function trim;
 
 /**
  * Merges plain text by appending the non-blank provider lines the consumer lacks, compared after right-trim.
@@ -15,6 +16,21 @@ use function rtrim;
  */
 final class TextMergeStrategy extends AbstractLineMergeStrategy
 {
+    /**
+     * Identifies a line by its text without trailing whitespace, as the merge compares lines.
+     *
+     * @param list<string> $lines Lines without terminators.
+     *
+     * @return array<int, string|null> Text of each line; `null` for a blank line.
+     */
+    protected function identify(array $lines): array
+    {
+        return array_map(
+            static fn(string $line): string|null => trim($line) === '' ? null : rtrim($line),
+            $lines,
+        );
+    }
+
     /**
      * Plans one block, appended at the end, with the missing provider lines in provider order.
      *

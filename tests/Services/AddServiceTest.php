@@ -6,7 +6,7 @@ namespace PHPForge\Scaffold\Tests\Services;
 
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
-use PHPForge\Scaffold\Services\{AddService, RootManifest, SyncService};
+use PHPForge\Scaffold\Services\{AddService, ContributionRecord, RootManifest, SyncService};
 use PHPForge\Scaffold\Tests\Provider\AddServiceProvider;
 use PHPForge\Scaffold\Tests\Support\{
     BufferedOutputWriter,
@@ -43,6 +43,7 @@ use function strstr;
 #[Test]
 #[Covers(AddService::class)]
 #[Covers(RootManifest::class)]
+#[Covers(ContributionRecord::class)]
 final class AddServiceTest
 {
     use TempDirectoryTrait;
@@ -517,13 +518,8 @@ final class AddServiceTest
     /**
      * Ensures a package that cannot be added is reported and nothing is written.
      */
-    #[DataSet(['p/missing', 'not installed'], 'not installed')]
-    #[DataSet(['p/plain', 'no manifest'], 'no manifest')]
-    #[DataSet(['p/broken', 'invalid manifest'], 'invalid manifest')]
-    #[DataSet(['p/listed', 'invalid layers'], 'invalid layers')]
-    #[DataSet(['p/bigint', 'number'], 'contributes a number beyond the native range')]
-    #[DataSet(['p/orphan', 'extends'], 'extends a provider that is not allowed')]
-    public function packageThatCannotBeAddedIsRejected(string $package, string $case): void
+    #[DataProvider(AddServiceProvider::class . '::rejectedPackages')]
+    public function packageThatCannotBeAddedIsRejected(string $package, string $expected): void
     {
         $project = $this->project()
             ->file(
@@ -575,24 +571,6 @@ final class AddServiceTest
             );
 
         $out = new BufferedOutputWriter();
-
-        $expected = match ($case) {
-            'not installed' => ConsoleMessage::ADD_NOT_INSTALLED->getMessage('p/missing', 'p/missing'),
-            'no manifest' => ConsoleMessage::ADD_NOT_A_PROVIDER->getMessage('p/plain'),
-            'invalid manifest' => Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
-                'p/broken',
-                Message::MANIFEST_COPY_MISSING->getMessage(),
-            ),
-            'invalid layers' => Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
-                'p/listed',
-                Message::MANIFEST_LAYERS_NOT_OBJECT->getMessage(),
-            ),
-            'number' => Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
-                'p/bigint',
-                Message::MERGE_JSON_NUMBER_UNSUPPORTED->getMessage(),
-            ),
-            default => ConsoleMessage::ADD_EXTENDS_NOT_ALLOWED->getMessage('p/orphan', 'p/absent', 'p/absent'),
-        };
 
         Assert::same(
             [
@@ -899,10 +877,11 @@ final class AddServiceTest
     }
 
     /**
-     * Ensures the layer a project takes decides the requirements: its `require` section replaces the one of the
-     * provider, and a section only the provider declares is still contributed.
+     * Ensures the `require` section of the layer a project takes merges with the one of the provider key by key, the
+     * layer deciding the constraint of a package both require, and a section only the provider declares is still
+     * contributed.
      */
-    public function requirementsOfTheSelectedLayerReplaceTheOnesOfTheProvider(): void
+    public function requirementsOfTheSelectedLayerMergeWithTheOnesOfTheProviderKeyByKey(): void
     {
         $project = (new InspectionProject($this->tempDir))
             ->file('composer.json', '{"extra": {}}')
@@ -921,7 +900,7 @@ final class AddServiceTest
                                 "require-dev": {"x/debug": "^2.0"}
                             },
                             "layers": {
-                                "worker": {"composer": {"require": {"x/worker": "^3.0"}}}
+                                "worker": {"composer": {"require": {"x/server": "^2.0", "x/worker": "^3.0"}}}
                             }
                         }
                     }
@@ -955,12 +934,15 @@ final class AddServiceTest
             [
                 0,
                 [
-                    ['x/worker' => '^3.0'],
+                    [
+                        'x/server' => '^2.0',
+                        'x/worker' => '^3.0',
+                    ],
                     ['x/debug' => '^2.0'],
                 ],
-                ConsoleMessage::ADD_REQUIREMENTS_ADDED->getMessage('x/worker, x/debug') . PHP_EOL,
+                ConsoleMessage::ADD_REQUIREMENTS_ADDED->getMessage('x/server, x/worker, x/debug') . PHP_EOL,
             ],
-            'The layer section must replace the provider section, and the packages must be named after the sync.',
+            'The sections must merge key by key, and the packages must be named after the sync.',
         );
     }
 

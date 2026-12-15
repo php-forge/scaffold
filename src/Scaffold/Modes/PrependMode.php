@@ -12,8 +12,11 @@ use PHPForge\Scaffold\Scaffold\Lock\Hasher;
 use PHPForge\Scaffold\Scaffold\{PathResolver, Stub};
 use RuntimeException;
 
+use function array_intersect;
 use function array_keys;
+use function array_map;
 use function array_slice;
+use function array_splice;
 use function count;
 use function implode;
 
@@ -62,7 +65,6 @@ final readonly class PrependMode implements ModeInterface
         }
 
         PathResolver::ensureDirectory($destination);
-
         Filesystem::write($destination, $content, Message::MODE_WRITE_FAILED->getMessage($destination));
 
         // A fresh write stands for a copy of the stub, so it takes the permissions of the stub as a copy does.
@@ -93,7 +95,7 @@ final readonly class PrependMode implements ModeInterface
 
         $block = Lines::split(Lines::normalise($source));
 
-        if ($block === [] || self::containsBlock(Lines::split(Lines::normalise($existing)), $block)) {
+        if ($block === [] || self::offset(Lines::split(Lines::normalise($existing)), $block) !== null) {
             return null;
         }
 
@@ -107,24 +109,78 @@ final readonly class PrependMode implements ModeInterface
     }
 
     /**
-     * Returns whether the block occurs in the lines as a contiguous run.
+     * Takes the block of `$source` out of `$existing`, unless one of `$kept` prepends the same block; a run of it that
+     * shares a line with the block of one of `$kept` is left where it is.
      *
-     * @param list<string> $lines Destination lines.
-     * @param non-empty-list<string> $block Provider lines.
+     * @param string $source Stub whose block is taken out.
+     * @param string $existing Destination content.
+     * @param list<string> $kept Stubs that stay.
      *
-     * @return bool `true` when the block occurs as a contiguous run of lines, `false` otherwise.
+     * @return string Destination content without the first run of the block; `$existing` itself when it holds none,
+     * or a stub that stays prepends it too.
      */
-    private static function containsBlock(array $lines, array $block): bool
+    public static function retract(string $source, string $existing, array $kept): string
+    {
+        $block = Lines::split(Lines::normalise($source));
+
+        foreach ($kept as $stub) {
+            if (Lines::split(Lines::normalise($stub)) === $block) {
+                return $existing;
+            }
+        }
+
+        $segments = Lines::splitRaw($existing);
+        $lines = array_map(static fn(array $segment): string => $segment[0], $segments);
+
+        // The lines of a block that stays are its own, even where they hold the lines of the block that goes.
+        $taken = [];
+
+        foreach ($kept as $stub) {
+            $own = Lines::split(Lines::normalise($stub));
+            $at = self::offset($lines, $own);
+
+            if ($at !== null) {
+                $taken = [
+                    ...$taken,
+                    ...array_slice(array_keys($lines), $at, count($own)),
+                ];
+            }
+        }
+
+        $offset = self::offset($lines, $block, $taken);
+
+        if ($block === [] || $offset === null) {
+            return $existing;
+        }
+
+        array_splice($segments, $offset, count($block));
+
+        return implode('', array_map(static fn(array $segment): string => $segment[0] . $segment[1], $segments));
+    }
+
+    /**
+     * Returns where `$block` starts as one contiguous run in `$lines`.
+     *
+     * @param list<string> $lines Lines to search.
+     * @param list<string> $block Lines of the block.
+     * @param list<int> $taken Indexes of the lines a run may not include.
+     *
+     * @return int|null Index of the first line of the first run, or `null` when the lines hold no such run.
+     */
+    private static function offset(array $lines, array $block, array $taken = []): int|null
     {
         $size = count($block);
 
         // A run that starts too close to the end is shorter than the block, so it never matches.
         foreach (array_keys($lines) as $offset) {
-            if (array_slice($lines, $offset, $size) === $block) {
-                return true;
+            if (
+                array_slice($lines, $offset, $size) === $block
+                && array_intersect(array_slice(array_keys($lines), $offset, $size), $taken) === []
+            ) {
+                return $offset;
             }
         }
 
-        return false;
+        return null;
     }
 }

@@ -14,6 +14,7 @@ use stdClass;
 use function array_diff_key;
 use function array_flip;
 use function array_key_exists;
+use function count;
 use function get_object_vars;
 use function in_array;
 use function is_array;
@@ -216,13 +217,13 @@ final class LockFile
     /**
      * Writes lock data atomically with `providers` and `files` as objects sorted by key, carrying over unknown
      * top-level keys, the unknown keys of entries still present in `$data`, and the `composer` record unless `$data`
-     * gives one.
+     * gives one. A lock that would record nothing is deleted instead.
      *
      * @param array<string, mixed> $data Lock data to persist; a `composer` key replaces the record, and `null` there
      * takes it away.
      *
      * @throws RuntimeException when the data cannot be encoded, the existing lock cannot be read, or the file cannot
-     * be written.
+     * be written or deleted.
      */
     public function write(array $data): void
     {
@@ -271,20 +272,27 @@ final class LockFile
             }
         }
 
-        try {
-            $json = json_encode(
-                $payload,
-                JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR,
-            ) . "\n";
-        } catch (JsonException $e) {
-            throw new RuntimeException(
-                Message::LOCK_ENCODE_FAILED->getMessage($path, $e->getMessage()),
-                0,
-                $e,
-            );
-        }
+        // A lock that records nothing stands for no lock, as in a project that never added a provider.
+        if (count($payload) === 2 && (array) $payload['providers'] === [] && (array) $payload['files'] === []) {
+            if (is_file($path)) {
+                Filesystem::remove($path, Message::LOCK_UNWRITABLE->getMessage($path));
+            }
+        } else {
+            try {
+                $json = json_encode(
+                    $payload,
+                    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR,
+                ) . "\n";
+            } catch (JsonException $e) {
+                throw new RuntimeException(
+                    Message::LOCK_ENCODE_FAILED->getMessage($path, $e->getMessage()),
+                    0,
+                    $e,
+                );
+            }
 
-        Filesystem::writeAtomic($path, $json, Message::LOCK_UNWRITABLE->getMessage($path));
+            Filesystem::writeAtomic($path, $json, Message::LOCK_UNWRITABLE->getMessage($path));
+        }
 
         // A later write of this instance carries the record it has just written, not the one it read.
         $this->composer = $composer;

@@ -12,12 +12,16 @@ use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, ExpectedSummary, File
 use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Core\Exception\SkipTest;
+use Testo\Data\DataSet;
 use Testo\Test;
 
+use function dirname;
 use function file_get_contents;
+use function is_file;
 use function json_encode;
 use function mkdir;
 use function preg_quote;
+use function strtok;
 use function symlink;
 use function unlink;
 
@@ -272,6 +276,37 @@ final class SyncServiceTest
         );
     }
 
+    /**
+     * Ensures a dry run reports a destination that leaves the project root through a symbolic link, and writes nothing.
+     */
+    public function dryRunReportsEscapingDestinations(): void
+    {
+        $project = $this->seedProject()->provider('p/a', ['out/a.txt' => "a\n"]);
+
+        if (@symlink(dirname($this->tempDir), "{$this->tempDir}/out") === false) {
+            throw new SkipTest(
+                'Symbolic links are not available.',
+            );
+        }
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            [
+                (new SyncService())->run($project->context(), $out, dryRun: true),
+                $out->stderrBuffer,
+            ],
+            [
+                1,
+                ConsoleMessage::COMMAND_FILE_ERROR->getMessage(
+                    'out/a.txt',
+                    Message::PATH_SYMLINK_ESCAPE->getMessage('Destination', 'out/a.txt'),
+                ) . PHP_EOL,
+            ],
+            'The escaping destination must be reported as the only error.',
+        );
+    }
+
     public function dryRunReportsEscapingStubs(): void
     {
         $project = $this->seedProject()->file('outside.txt', "a\n");
@@ -333,7 +368,12 @@ final class SyncServiceTest
         );
     }
 
-    public function dryRunReportsUnsafeDestinations(): void
+    /**
+     * Ensures a provider that maps a reserved file fails to load, in a dry run as in a run, and nothing is written.
+     */
+    #[DataSet(['scaffold-lock.json', Message::PATH_RESERVED, true], 'lock file, dry run')]
+    #[DataSet(['composer.json', Message::PATH_RESERVED_MANIFEST, false], 'root manifest')]
+    public function failsAProviderThatMapsAReservedFile(string $destination, Message $reason, bool $dryRun): void
     {
         $project = $this->seedProject()->file(
             'vendor/p/a/composer.json',
@@ -343,8 +383,8 @@ final class SyncServiceTest
                     'extra' => [
                         'scaffold' => [
                             'copy' => [
-                                ['from' => 'stubs/a.txt', 'to' => 'scaffold-lock.json'],
                                 ['from' => 'stubs/a.txt', 'to' => 'a.txt'],
+                                ['from' => 'stubs/a.txt', 'to' => $destination],
                             ],
                         ],
                     ],
@@ -356,74 +396,17 @@ final class SyncServiceTest
         $out = new BufferedOutputWriter();
 
         Assert::same(
-            (new SyncService())->run($project->context(), $out, dryRun: true),
-            1,
-            "Exit code must be '1' for an unsafe destination.",
-        );
-        Assert::same(
-            $out->stdoutBuffer,
-            ConsoleMessage::DIFF_PREVIEW_HEADER->getMessage('a.txt', 'replace', 'p/a', '') . PHP_EOL
-            . "--- a/a.txt\n+++ b/a.txt\n@@ -0,0 +1 @@\n+a" . PHP_EOL
-            . ConsoleMessage::SYNC_DRY_RUN_SUMMARY->getMessage(
+            [
+                (new SyncService())->run($project->context(), $out, dryRun: $dryRun),
+                strtok($out->stderrBuffer, "\r\n"),
+                is_file("{$this->tempDir}/a.txt"),
+            ],
+            [
                 1,
-                ConsoleMessage::FRAGMENT_FILE->getMessage(),
-                0,
-                0,
-                1,
-                ConsoleMessage::FRAGMENT_ERROR->getMessage(),
-            ) . PHP_EOL,
-            'Later files must still be previewed and the error counted.',
-        );
-        Assert::same(
-            $out->stderrBuffer,
-            ConsoleMessage::COMMAND_FILE_ERROR->getMessage(
-                'scaffold-lock.json',
-                Message::PATH_RESERVED->getMessage('scaffold-lock.json'),
-            ) . PHP_EOL,
-            'Reserved destination must be reported.',
-        );
-    }
-
-    public function failsWhenAFileCannotBeApplied(): void
-    {
-        $project = $this->seedProject()->file(
-            'vendor/p/a/composer.json',
-            json_encode(
-                [
-                    'name' => 'p/a',
-                    'extra' => [
-                        'scaffold' => [
-                            'copy' => [
-                                ['from' => 'stubs/a.txt', 'to' => 'a.txt'],
-                                ['from' => 'stubs/a.txt', 'to' => 'scaffold-lock.json'],
-                            ],
-                        ],
-                    ],
-                ],
-                JSON_THROW_ON_ERROR,
-            ),
-        );
-
-        $out = new BufferedOutputWriter();
-
-        Assert::same(
-            (new SyncService())->run($project->context(), $out),
-            1,
-            "Exit code must be '1' when a file fails.",
-        );
-        Assert::same(
-            $out->stderrBuffer,
-            ConsoleMessage::SCAFFOLD_APPLY_FAILED->getMessage(
-                'scaffold-lock.json',
-                Message::PATH_RESERVED->getMessage('scaffold-lock.json'),
-            ) . PHP_EOL,
-            'Cause must be the only stderr line.',
-        );
-        Assert::same(
-            $out->stdoutBuffer,
-            ExpectedSummary::withCommand('sync', 1, 0, ExpectedSummary::part(1, ConsoleMessage::FRAGMENT_ERROR))
-            . PHP_EOL,
-            'Summary must count the error.',
+                Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage('p/a', $reason->getMessage($destination)),
+                false,
+            ],
+            'The provider must fail to load and nothing it ships may be written.',
         );
     }
 
@@ -478,7 +461,7 @@ final class SyncServiceTest
                 'p/a',
                 Message::MANIFEST_KEY_UNKNOWN->getMessage(
                     'copi',
-                    'allowed-packages, auto, composer, copy, exclude, extends, ignore, layer, manifest, merge, modes, remove',
+                    'allowed-packages, auto, composer, copy, exclude, extends, ignore, layer, layers, manifest, merge, modes, remove',
                 ),
             ) . PHP_EOL,
             'Cause must be the only stderr line.',

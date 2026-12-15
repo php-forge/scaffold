@@ -537,37 +537,6 @@ final class ScaffoldRunnerTest
     }
 
     /**
-     * Ensures a provider repeated in the allowed list is applied once, so a repeated base cannot overwrite its layer.
-     */
-    public function layerStillWinsWhenItsBaseIsListedTwice(): void
-    {
-        $project = (new InspectionProject($this->tempDir))
-            ->provider('p/layer', ['a.txt' => "layer\n"], extends: ['p/base'])
-            ->provider('p/base', ['a.txt' => "base\n"]);
-
-        $this->runner(['p/layer', 'p/base'], new BufferedOutputWriter())
-            ->run(
-                new ProjectConfig(['p/layer', 'p/base', 'p/base']),
-                [
-                    'p/layer' => new ProviderPackage('p/layer', '1.0.0', "{$this->tempDir}/vendor/p/layer"),
-                    'p/base' => new ProviderPackage('p/base', '1.0.0', "{$this->tempDir}/vendor/p/base"),
-                ],
-                $this->tempDir,
-            );
-
-        FileAssert::contentSame(
-            "{$this->tempDir}/a.txt",
-            "layer\n",
-            'The layer must win the shared destination.',
-        );
-        Assert::same(
-            $project->lock()->read()['files']['a.txt']['provider'] ?? null,
-            'p/layer',
-            'The lock must name the layer.',
-        );
-    }
-
-    /**
      * Ensures a lock written with redundant segments still protects its files: a user-modified file and an ejected
      * one keep their content, and their entries are read under the canonical path.
      */
@@ -810,34 +779,6 @@ final class ScaffoldRunnerTest
     }
 
     /**
-     * Ensures a provider listed twice keeps the override it made in its first turn and the mode it inherited there.
-     */
-    public function overrideAndInheritedModeSurviveAProviderListedTwice(): void
-    {
-        $project = (new InspectionProject($this->tempDir))
-            ->provider('p/a', ['x.txt' => "a\n"], ['x.txt' => 'preserve'])
-            ->provider('p/b', ['x.txt' => "b\n"]);
-
-        $out = new BufferedOutputWriter();
-
-        $this->runner(['p/a', 'p/b'], $out)
-            ->run(
-                new ProjectConfig(['p/a', 'p/b', 'p/b']),
-                [
-                    'p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a"),
-                    'p/b' => new ProviderPackage('p/b', '1.0.0', "{$this->tempDir}/vendor/p/b"),
-                ],
-                $this->tempDir,
-            );
-
-        Assert::same(
-            [$out->stdoutBuffer, $project->lock()->read()['files']['x.txt']['mode'] ?? null],
-            [Message::SCAFFOLD_OVERRIDE->getMessage('p/b', 1, 'file', 'p/a') . PHP_EOL, 'preserve'],
-            'The override must be reported once and the file must keep the inherited mode.',
-        );
-    }
-
-    /**
      * Ensures an override whose destination a later provider removes is forgotten, although the overriding provider is
      * listed again and ships the destination into the empty place.
      */
@@ -865,35 +806,6 @@ final class ScaffoldRunnerTest
             [$out->stdoutBuffer, file_get_contents("{$this->tempDir}/x.txt")],
             ['', "b\n"],
             'The file must be shipped by the repeated provider without an override notice.',
-        );
-    }
-
-    /**
-     * Ensures a destination that providers repeated in `allowed-packages` override in each of their turns is counted
-     * once, for the pair that decides it last.
-     */
-    public function overrideOfRepeatedProvidersCountsEachFileOnce(): void
-    {
-        (new InspectionProject($this->tempDir))
-            ->provider('p/a', ['a.txt' => "a\n"], ['a.txt' => 'replace'])
-            ->provider('p/b', ['a.txt' => "b\n"], ['a.txt' => 'replace']);
-
-        $out = new BufferedOutputWriter();
-
-        $this->runner(['p/a', 'p/b'], $out)
-            ->run(
-                new ProjectConfig(['p/a', 'p/b', 'p/a', 'p/b']),
-                [
-                    'p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a"),
-                    'p/b' => new ProviderPackage('p/b', '1.0.0', "{$this->tempDir}/vendor/p/b"),
-                ],
-                $this->tempDir,
-            );
-
-        Assert::same(
-            $out->stdoutBuffer,
-            Message::SCAFFOLD_OVERRIDE->getMessage('p/b', 1, 'file', 'p/a') . PHP_EOL,
-            'The single shared file must be counted once.',
         );
     }
 
@@ -1198,33 +1110,6 @@ final class ScaffoldRunnerTest
             ],
             [$owner, 'p/b', $conflict, 1],
             'The shared file must follow the outcome and the orphan must keep its entry and be counted.',
-        );
-    }
-
-    /**
-     * Ensures a name repeated in the allowed list is applied again when no provider declares `extends`, as before the
-     * key existed.
-     */
-    public function repeatedProviderIsAppliedAgainWithoutExtends(): void
-    {
-        $project = (new InspectionProject($this->tempDir))
-            ->provider('p/a', ['a.txt' => "a\n"])
-            ->provider('p/b', ['a.txt' => "b\n"]);
-
-        $this->runner(['p/a', 'p/b'], new BufferedOutputWriter())
-            ->run(
-                new ProjectConfig(['p/a', 'p/b', 'p/a']),
-                [
-                    'p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a"),
-                    'p/b' => new ProviderPackage('p/b', '1.0.0', "{$this->tempDir}/vendor/p/b"),
-                ],
-                $this->tempDir,
-            );
-
-        Assert::same(
-            $project->lock()->read()['files']['a.txt']['provider'] ?? null,
-            'p/a',
-            'The provider listed last must still win.',
         );
     }
 

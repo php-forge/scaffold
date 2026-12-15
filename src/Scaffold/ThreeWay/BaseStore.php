@@ -6,13 +6,13 @@ namespace PHPForge\Scaffold\Scaffold\ThreeWay;
 
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Filesystem;
+use PHPForge\Scaffold\Scaffold\Lock\Hasher;
 use PHPForge\Scaffold\Scaffold\PathResolver;
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
 use function array_pop;
 use function explode;
-use function hash;
 use function implode;
 use function is_file;
 use function is_link;
@@ -52,7 +52,7 @@ final class BaseStore
         // the bytes that are hashed are the bytes that are returned, whatever replaces the copy meanwhile.
         $content = Filesystem::read($path, Message::SERVICE_STUB_UNREADABLE->getMessage($path));
 
-        return 'sha256:' . hash('sha256', $content) === $hash ? $content : null;
+        return Hasher::content($content) === $hash ? $content : null;
     }
 
     /**

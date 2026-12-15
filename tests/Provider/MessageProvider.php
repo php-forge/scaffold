@@ -27,6 +27,15 @@ final class MessageProvider
                 ['.scaffold/base/a.txt'],
                 'Stored base ".scaffold/base/a.txt" passes through a symbolic link.',
             ],
+            'CONFIG_LAYER_SELECTION_INVALID' => [
+                Message::CONFIG_LAYER_SELECTION_INVALID,
+                [
+                    'p/runtime',
+                    '5',
+                ],
+                'The selection of "p/runtime" in extra.scaffold.layer holds 5, which names no layer; list layer names '
+                . 'only.',
+            ],
             'CONFIG_MANIFEST_INVALID_JSON' => [
                 Message::CONFIG_MANIFEST_INVALID_JSON,
                 ['/project/composer.json', 'Syntax error'],
@@ -150,6 +159,15 @@ final class MessageProvider
                 ['bootstrap'],
                 'Manifest layer "bootstrap" must be an object.',
             ],
+            'MANIFEST_LAYER_KEY_UNKNOWN' => [
+                Message::MANIFEST_LAYER_KEY_UNKNOWN,
+                [
+                    'vscode',
+                    'mode',
+                    'composer, copy, group',
+                ],
+                'Manifest layer "vscode" contains unknown key "mode". Allowed keys: composer, copy, group.',
+            ],
             'MANIFEST_LAYER_MAP_CONFLICT' => [
                 Message::MANIFEST_LAYER_MAP_CONFLICT,
                 [
@@ -205,6 +223,14 @@ final class MessageProvider
                 ['vscode'],
                 'Manifest layer "vscode" has a "requires-groups" that is not a list of group names.',
             ],
+            'MANIFEST_LAYER_REQUIRES_OWN_GROUP' => [
+                Message::MANIFEST_LAYER_REQUIRES_OWN_GROUP,
+                [
+                    'vscode',
+                    'ide',
+                ],
+                'Manifest layer "vscode" requires its own group "ide"; a layer can only require another group.',
+            ],
             'MANIFEST_LAYER_SUMMARY_INVALID' => [
                 Message::MANIFEST_LAYER_SUMMARY_INVALID,
                 ['bootstrap'],
@@ -255,7 +281,8 @@ final class MessageProvider
             'MANIFEST_COPY_MISSING' => [
                 Message::MANIFEST_COPY_MISSING,
                 [],
-                'Manifest is missing required key "copy" or it is not an array.',
+                'Manifest is missing required key "copy" or it is not an array; a provider that ships its files only '
+                . 'through "layers" may leave "copy" out.',
             ],
             'MANIFEST_COPY_NOT_LIST' => [
                 Message::MANIFEST_COPY_NOT_LIST,
@@ -340,9 +367,10 @@ final class MessageProvider
                 Message::MANIFEST_KEY_UNKNOWN,
                 [
                     'mode',
-                    'composer, copy, exclude, extends, merge, modes, remove',
+                    'composer, copy, exclude, extends, layers, merge, modes, remove',
                 ],
-                'Manifest contains unknown key "mode". Allowed keys: composer, copy, exclude, extends, merge, modes, remove.',
+                'Manifest contains unknown key "mode". Allowed keys: composer, copy, exclude, extends, layers, merge, modes, '
+                . 'remove.',
             ],
             'MANIFEST_MAP_NOT_OBJECT' => [
                 Message::MANIFEST_MAP_NOT_OBJECT,
@@ -483,6 +511,12 @@ final class MessageProvider
                 ['scaffold-lock.json'],
                 'Destination "scaffold-lock.json" is reserved for the scaffold lock file.',
             ],
+            'PATH_RESERVED_MANIFEST' => [
+                Message::PATH_RESERVED_MANIFEST,
+                ['composer.json'],
+                'Destination "composer.json" is the root manifest of the project; a provider contributes to it through '
+                . 'the "composer" key of its manifest.',
+            ],
             'PATH_SYMLINK_ESCAPE' => [
                 Message::PATH_SYMLINK_ESCAPE,
                 [
@@ -516,6 +550,17 @@ final class MessageProvider
                 Message::REGEX_FAILED,
                 ['Backtrack limit exhausted'],
                 'Regular expression failed: Backtrack limit exhausted.',
+            ],
+            'ROOT_FILES_NOT_RESTORED' => [
+                Message::ROOT_FILES_NOT_RESTORED,
+                [
+                    'Could not write lock file "/project/scaffold-lock.json".',
+                    'Could not write to "/project/.gitignore".',
+                    '/project/composer.json',
+                ],
+                'Could not write lock file "/project/scaffold-lock.json". Could not write to "/project/.gitignore". '
+                . 'Project manifest "/project/composer.json" was written back as it was; restore the other files the '
+                . 'change rewrote from version control before running the command again.',
             ],
             'ROOT_MANIFEST_NOT_RESTORED' => [
                 Message::ROOT_MANIFEST_NOT_RESTORED,

@@ -5,9 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.6.1 Under development
+## 0.7.0 Under development
 
 - feat: a provider can put its layers in groups with `group`; a project takes one layer of each, as a list in `extra.scaffold.layer`.
+- fix!: make a layer selection end the same by any route: `add --layer` replaces, `composer` merges by key, `remove` takes its lines back.
 
 ## 0.6.0 December 09, 2026
 

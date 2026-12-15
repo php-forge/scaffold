@@ -30,6 +30,33 @@ final class ReapplyServiceProvider
     }
 
     /**
+     * @return iterable<string, array{string, bool, string}>
+     */
+    public static function stackedFiles(): iterable
+    {
+        yield 'append merged' => [
+            'append',
+            false,
+            "mine\n\n# c\nbase\n\nlayer\n",
+        ];
+        yield 'append forced' => [
+            'append',
+            true,
+            "# c\nbase\n\nlayer\n",
+        ];
+        yield 'prepend merged' => [
+            'prepend',
+            false,
+            "# c\nlayer\n# c\nbase\nmine\n",
+        ];
+        yield 'prepend forced' => [
+            'prepend',
+            true,
+            "# c\nlayer\n# c\nbase\n",
+        ];
+    }
+
+    /**
      * @return iterable<string, array{string, string}> File and provider filters that match no tracked file.
      */
     public static function unmatchedFilters(): iterable

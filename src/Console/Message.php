@@ -4,7 +4,15 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Console;
 
+use PHPForge\Scaffold\Exception\LayerSelectionException;
 use PHPForge\Scaffold\MessageTemplate;
+use Throwable;
+
+use function array_keys;
+use function array_map;
+use function implode;
+use function preg_match;
+use function str_replace;
 
 /**
  * Represents the message templates of the console output written by the scaffold plugin.
@@ -23,27 +31,7 @@ enum Message: string
      * Error when the provider to add extends a provider the project does not allow.
      */
     case ADD_EXTENDS_NOT_ALLOWED = '[scaffold] "%s" extends "%s", which is not in extra.scaffold.allowed-packages; run '
-        . '"vendor/bin/scaffold add %s" first.';
-
-    /**
-     * Error when the project already takes another layer of the group of a layer to add.
-     */
-    case ADD_LAYER_GROUP_TAKEN = '[scaffold] "%s" already takes the layer "%s" of the group "%s"; run '
-        . '"vendor/bin/scaffold remove %s --layer=%s --yes" first to take the layer "%s".';
-
-    /**
-     * Error when the project already takes another layer of the group of a layer to add, and cannot drop that layer
-     * alone because another layer it takes requires the group or the provider ships files only through its layers.
-     */
-    case ADD_LAYER_GROUP_TAKEN_PROVIDER = '[scaffold] "%s" already takes the layer "%s" of the group "%s", which the '
-        . 'project cannot drop alone; run "vendor/bin/scaffold remove %s --yes", then "vendor/bin/scaffold add %s %s '
-        . '--yes" to take the layer "%s".';
-
-    /**
-     * Error when the project already takes another layer of the provider without a group.
-     */
-    case ADD_LAYER_TAKEN = '[scaffold] "%s" is already added with the layer "%s"; run "vendor/bin/scaffold remove %s '
-        . '--yes" first to take the layer "%s".';
+        . '"vendor/bin/scaffold add %s --yes" first.';
 
     /**
      * Error when the package to add ships no scaffold manifest.
@@ -117,6 +105,14 @@ enum Message: string
      * Error when the `--working-dir` directory does not exist.
      */
     case COMMAND_WORKING_DIR_NOT_FOUND = '[scaffold] Working directory "%s" does not exist.';
+
+    /**
+     * Error when a change would take back what a provider contributes while another allowed provider, which may need
+     * it, is not installed or cannot be read.
+     */
+    case CONTRIBUTIONS_PROVIDER_UNREADABLE = '[scaffold] "%s" cannot change while "%s" is allowed but not installed or '
+        . 'cannot be read, since it may need what "%s" contributes; run "composer require %s" or repair its manifest, '
+        . 'or check extra.scaffold.allowed-packages, then run the command again.';
 
     /**
      * Notice when applying the provider would create an empty file.
@@ -448,7 +444,8 @@ enum Message: string
     /**
      * Error when another allowed provider extends the provider to remove.
      */
-    case REMOVE_EXTENDED = '[scaffold] "%s" is extended by "%s"; run "vendor/bin/scaffold remove %s" first.';
+    case REMOVE_EXTENDED = '[scaffold] "%s" is extended by "%s"; run "vendor/bin/scaffold remove %s --yes" '
+        . 'first.';
 
     /**
      * Error when `--layer` of `remove` is given without a layer name.
@@ -461,7 +458,7 @@ enum Message: string
      * layers.
      */
     case REMOVE_LAYER_LAST = '[scaffold] "%s" ships its files only through layers and "%s" is the only one the project '
-        . 'takes; run "vendor/bin/scaffold remove %s" to remove the provider.';
+        . 'takes; run "vendor/bin/scaffold remove %s --yes" to remove the provider.';
 
     /**
      * Error when the project does not take the layer to drop.
@@ -472,7 +469,7 @@ enum Message: string
      * Error when another layer the project takes requires the group of the layer to drop.
      */
     case REMOVE_LAYER_REQUIRED = '[scaffold] The layer "%s" requires a layer of the group "%s"; run '
-        . '"vendor/bin/scaffold remove %s --layer=%s" first.';
+        . '"vendor/bin/scaffold remove %s --layer=%s --yes" first.';
 
     /**
      * Error when the provider to remove is not allowed.
@@ -490,6 +487,13 @@ enum Message: string
      * Notice after the plan of a change to the root `composer.json` that was not confirmed.
      */
     case ROOT_CONFIRMATION_REQUIRED = '[scaffold] Nothing was written. Run with --yes to apply this change.';
+
+    /**
+     * Last line of a change that gives a package the project requires another constraint, which the installed version
+     * may not match, naming the update that installs one that does.
+     */
+    case ROOT_REQUIREMENTS_CHANGED = '[scaffold] composer.json requires %s with another constraint; run "composer update '
+        . '%s" so Composer installs a version that matches it.';
 
     /**
      * Notice after the root `composer.json` is written.
@@ -521,7 +525,7 @@ enum Message: string
      * Notice when `extra.scaffold.auto` disables the Composer hooks.
      */
     case SCAFFOLD_AUTO_DISABLED = '[scaffold] Auto-scaffold disabled via "extra.scaffold.auto"; run '
-        . '"vendor/bin/scaffold" manually.';
+        . '"vendor/bin/scaffold sync" manually.';
 
     /**
      * Warning when the stored base of a file that is no longer a merged one cannot be removed.
@@ -600,6 +604,27 @@ enum Message: string
         . 'default path.';
 
     /**
+     * Hint after an error of a selection that lacks a layer of a group its layers require, which names the command that
+     * adds one layer of each such group and the layers each group offers.
+     */
+    case SCAFFOLD_SELECTION_COMPLETE = '[scaffold] Run "vendor/bin/scaffold add %s %s --yes" with a layer of each group '
+        . 'the selection of "%s" requires: %s.';
+
+    /**
+     * Hint after an error of a selection of layers the provider cannot honour, which names the command that repairs it.
+     */
+    case SCAFFOLD_SELECTION_REPAIR = '[scaffold] Run "vendor/bin/scaffold remove %s --layer=%s --yes" to take the layer '
+        . '"%s" out of the selection of "%s".';
+
+    /**
+     * Hint after a selection a provider cannot honour, when the layer at fault is the only one the project takes of a
+     * provider that ships its files only through layers, so dropping it is refused: it names the `add` that puts one of
+     * the layers listed in its place.
+     */
+    case SCAFFOLD_SELECTION_REPLACE = '[scaffold] Run "vendor/bin/scaffold add %s --layer=<name> --yes" with one of %s to '
+        . 'take the place of the layer "%s" in the selection of "%s".';
+
+    /**
      * Summary line of a scaffold run.
      */
     case SCAFFOLD_SUMMARY = '[scaffold] %s%s.';
@@ -607,8 +632,8 @@ enum Message: string
     /**
      * Warning when an untracked existing file is overwritten.
      */
-    case SCAFFOLD_UNTRACKED_OVERWRITTEN = 'Overwrote untracked existing file "%1$s"; review it with git diff or run '
-        . '"scaffold eject %1$s --yes" to keep your version.';
+    case SCAFFOLD_UNTRACKED_OVERWRITTEN = 'Overwrote untracked existing file "%s"; review it with git diff or run '
+        . '"scaffold eject %s --yes" to keep your version.';
 
     /**
      * Warning when a user-modified `replace` file is skipped.
@@ -665,4 +690,74 @@ enum Message: string
      * Notice when `allowed-packages` is empty or missing.
      */
     case SYNC_NO_ALLOWED_PACKAGES = '[scaffold] No allowed-packages configured. Nothing to sync.';
+
+    /**
+     * Returns `$values` as arguments of a POSIX shell command a message names, separated by a space: each as it is
+     * when the shell would neither split nor expand it, such as a package name, and single quoted otherwise.
+     *
+     * @param string ...$values Values of the arguments, such as package, layer or file names.
+     *
+     * @return string Arguments to write in the command.
+     */
+    public static function arguments(string ...$values): string
+    {
+        return implode(
+            ' ',
+            array_map(
+                static fn(string $value): string => preg_match('#^[A-Za-z0-9_./:@%+=,-]+\z#', $value) === 1
+                    ? $value
+                    : "'" . str_replace("'", "'\\''", $value) . "'",
+                $values,
+            ),
+        );
+    }
+
+    /**
+     * Returns the hint that names the command repairing the selection of a provider, when `$failure` comes from a
+     * selection of layers the provider cannot honour.
+     *
+     * @param Throwable $failure Error that stopped loading the provider.
+     * @param string $package Composer package name of the provider.
+     *
+     * @return string|null Hint, or `null` for any other error.
+     */
+    public static function repair(Throwable $failure, string $package): string|null
+    {
+        if (!$failure instanceof LayerSelectionException) {
+            return null;
+        }
+
+        // A selection that lacks a group its layers require keeps them and takes one layer of each such group.
+        if ($failure->groups !== []) {
+            $options = [];
+
+            foreach ($failure->groups as $group => $layers) {
+                $options[] = "{$group} (" . implode(', ', array_map(self::arguments(...), $layers)) . ')';
+            }
+
+            return self::SCAFFOLD_SELECTION_COMPLETE->getMessage(
+                self::arguments($package),
+                implode(' ', array_map(static fn(int|string $group): string => "--layer=<{$group}>", array_keys($failure->groups))),
+                $package,
+                implode(', ', $options),
+            );
+        }
+
+        // Dropping the only layer of a provider that ships its files only through layers is refused: one replaces it.
+        if ($failure->replacements !== []) {
+            return self::SCAFFOLD_SELECTION_REPLACE->getMessage(
+                self::arguments($package),
+                implode(', ', array_map(self::arguments(...), $failure->replacements)),
+                $failure->layer,
+                $package,
+            );
+        }
+
+        return self::SCAFFOLD_SELECTION_REPAIR->getMessage(
+            self::arguments($package),
+            self::arguments($failure->layer),
+            $failure->layer,
+            $package,
+        );
+    }
 }

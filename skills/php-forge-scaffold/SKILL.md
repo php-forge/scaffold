@@ -19,9 +19,9 @@ provider manifest keys (`copy`, `exclude`, `modes`, `merge`, `extends`, `remove`
 without `group` form one group) with `extra.scaffold.layer` (`{"vendor/package": "name"}` or a list of names), the
 layers are laid over the provider in declaration order, their lists follow the provider's, their `modes` and `merge`
 entries replace the provider's (two selected layers that declare one pattern must give it the same value), the
-`composer` sections of several selected layers are merged key by key (two layers that give one key different values stop
-`add`), and the lock still records the package name. Classes under `PHPForge\Scaffold` are implementation details and
-out of scope for this skill.
+`composer` sections of the selected layers merge with the provider's key by key, the layer winning on a key both give
+(two layers that give one key different values stop `add`), and the lock still records the package name. Classes under
+`PHPForge\Scaffold` are implementation details and out of scope for this skill.
 
 ## Package contracts
 
@@ -80,12 +80,12 @@ Do not "fix" these intended behaviors:
   provider records or contributes (for a package, in either requirement section), drops a section or list `add` created
   once it is empty, names a value the project changed and leaves it, and names `composer update <packages>` for
   requirements it took back. It takes nothing back while another allowed provider cannot be read, nor for a provider
-  added before `0.6.0` (no record): it names those contributions. Switch a layer with `remove`, then `add --layer`; for
-  grouped layers, repeat `--layer` to take several, at most one per group, and `remove <package> --layer=<name>` drops
-  one layer and takes back what it contributed, refusing while another selected layer `requires-groups` its group or
-  when it is the last layer of a provider without `copy` of its own; in those cases switching a layer of a group means
-  `remove <package>`, then one `add` with every layer, as the refusal of `add` names. No Composer run applies or takes
-  back `composer` contributions.
+  added before `0.6.0` (no record): it names those contributions. `add --layer=<name>` takes a layer in place of the one
+  the project takes in its group (or of the one ungrouped layer); repeat `--layer` to take several, at most one per
+  group. `remove <package> --layer=<name>` drops one layer, refusing while another selected layer `requires-groups` its
+  group or when it is the last layer of a provider without `copy` of its own. Either change leaves `composer.json`, the
+  record and the `append`/`prepend` lines as one `add` of the new selection would. No Composer run applies or takes back
+  `composer` contributions.
 - `eject <file>` only previews without `--yes`; an ejected file stays on disk and in the lock, and no run writes it,
   even with `sync --force`, until `reapply <file> --force`.
 - `auto: false`, `composer --no-plugins` and a fresh `--no-dev` install (plugin in `require-dev`) write nothing.

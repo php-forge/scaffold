@@ -28,10 +28,10 @@ final class ExpectedStateTest
     use TempDirectoryTrait;
 
     /**
-     * Ensures a failed provider listed again after the provider that removes a destination keeps that destination: its
-     * last place in `allowed-packages` decides.
+     * Ensures a failed provider listed again after the provider that removes a destination counts at its first place,
+     * before the removal, so the destination is taken away from it.
      */
-    public function entryOfAFailedProviderListedAfterTheRemovalIsNotAnOrphan(): void
+    public function entryOfAFailedProviderListedAgainAfterTheRemovalIsTakenAway(): void
     {
         $project = (new InspectionProject($this->tempDir))
             ->composer(['p/broken', 'p/late', 'p/broken'])
@@ -41,8 +41,8 @@ final class ExpectedStateTest
 
         Assert::same(
             ExpectedState::build($project->context(), [])->shipsUnknown('x.txt', 'p/broken'),
-            true,
-            'The failed provider is applied after the removal, so it may still ship the destination.',
+            false,
+            'The failed provider counts before the removal, so it cannot ship the destination.',
         );
     }
 
@@ -367,7 +367,10 @@ final class ExpectedStateTest
         );
     }
 
-    public function repeatedProviderIsAppliedAgainWithoutExtendsLikeARealRun(): void
+    /**
+     * Ensures a provider listed again counts once, at its first position, though no provider declares `extends`.
+     */
+    public function repeatedProviderCountsOnceAtItsFirstPosition(): void
     {
         $project = (new InspectionProject($this->tempDir))
             ->composer(['p/base', 'p/layer', 'p/base'])
@@ -377,9 +380,9 @@ final class ExpectedStateTest
         $state = ExpectedState::build($project->context(), []);
 
         Assert::same(
-            $state->mapping('about.txt')?->providerName,
-            'p/base',
-            'The repeated provider must ship the destination again after the removal.',
+            [$state->mapping('about.txt'), $state->mapping('layer.txt')?->providerName],
+            [null, 'p/layer'],
+            'The repeated provider must not ship the destination again after the removal.',
         );
     }
 }

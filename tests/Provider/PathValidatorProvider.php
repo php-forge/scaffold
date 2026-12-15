@@ -103,6 +103,79 @@ final class PathValidatorProvider
     }
 
     /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function canonicalPaths(): iterable
+    {
+        yield 'canonical path' => [
+            'a.txt',
+            'a.txt',
+        ];
+        yield 'leading dot segment' => [
+            './a.txt',
+            'a.txt',
+        ];
+        yield 'empty segment' => [
+            'config//web.php',
+            'config/web.php',
+        ];
+        yield 'inner dot segment and trailing separator' => [
+            'docs/./b.md/',
+            'docs/b.md',
+        ];
+        yield 'backslash is part of the name' => [
+            'assets/./a\\b.txt',
+            'assets/a\\b.txt',
+        ];
+        yield 'absolute path is unchanged' => [
+            '/etc//./x',
+            '/etc//./x',
+        ];
+        yield 'dot file' => [
+            '.gitignore',
+            '.gitignore',
+        ];
+        yield 'root with separator' => [
+            './',
+            '.',
+        ];
+        yield 'root' => [
+            '.',
+            '.',
+        ];
+    }
+
+    /**
+     * Returns destinations that are not the root manifest of the project, with the `COMPOSER` value that names it; an
+     * empty value leaves the variable unset, and `{root}` stands for the project root.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function freeDestinations(): iterable
+    {
+        yield 'nested composer.json' => [
+            '',
+            'packages/x/composer.json',
+        ];
+        yield 'name that starts like the manifest' => [
+            '',
+            'composer.json.dist',
+        ];
+        yield 'composer.json when COMPOSER names another file' => [
+            'app.json',
+            'composer.json',
+        ];
+        yield 'COMPOSER outside the project root, relative' => [
+            '../app.json',
+            'composer.json',
+        ];
+        yield 'COMPOSER outside the project root, absolute' => [
+            '/elsewhere/app.json',
+            'elsewhere/app.json',
+        ];
+    }
+
+    /**
      * @return iterable<string, array{string, bool, bool}>
      */
     public static function paths(): iterable
@@ -249,6 +322,44 @@ final class PathValidatorProvider
             [],
             ['root/stub.txt' => '{tmp}/secret.txt'],
             Message::PATH_SYMLINK_ESCAPE->getMessage('Source', 'stub.txt'),
+        ];
+    }
+
+    /**
+     * Returns destinations that are the root manifest of the project, with the `COMPOSER` value that names it; an empty
+     * value leaves the variable unset, and `{root}` stands for the project root.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function rootManifests(): iterable
+    {
+        yield 'composer.json' => [
+            '',
+            'composer.json',
+        ];
+        yield 'dot segment' => [
+            '',
+            './composer.json',
+        ];
+        yield 'other case' => [
+            '',
+            'Composer.JSON',
+        ];
+        yield 'path below it' => [
+            '',
+            'composer.json/nested.txt',
+        ];
+        yield 'file COMPOSER names' => [
+            'app.json',
+            'app.json',
+        ];
+        yield 'nested file COMPOSER names, with a backslash' => [
+            'config/app.json',
+            'config\\app.json',
+        ];
+        yield 'absolute COMPOSER inside the project root' => [
+            '{root}/app.json',
+            'app.json',
         ];
     }
 

@@ -231,6 +231,49 @@ final class MergeStrategyProvider
     }
 
     /**
+     * @return iterable<string, array{string, string, list<string>, string}>
+     */
+    public static function iniRemoveCases(): iterable
+    {
+        yield 'ini section' => [
+            "[*.js]\nindent_size = 2\n",
+            "root = true\n\n[*]\nx = 1\n\n[*.js]\nindent_size = 2\n",
+            [],
+            "root = true\n\n[*]\nx = 1\n",
+        ];
+        yield 'ini section with a key of the consumer' => [
+            "[*.js]\nindent_size = 2\n",
+            "[*.js]\nindent_size = 2\nown = 1\n",
+            [],
+            "[*.js]\nown = 1\n",
+        ];
+        yield 'ini value the consumer changed' => [
+            "[*]\nindent_size = 2\n",
+            "[*]\nindent_size = 4\n",
+            [],
+            "[*]\nindent_size = 4\n",
+        ];
+        yield 'ini indented section' => [
+            "[a]\nk = 1\n",
+            "[z]\nx = 1\n\n  [a]\n  k = 1\n",
+            [],
+            "[z]\nx = 1\n",
+        ];
+        yield 'ini comment of the section' => [
+            "# c\n[a]\nk = 1\n",
+            "[z]\nx = 1\n\n# c\n[a]\nk = 1\n",
+            [],
+            "[z]\nx = 1\n",
+        ];
+        yield 'ini comment of the consumer above its own key' => [
+            "# c\n[a]\nk = 1\n",
+            "[z]\n# c\nx = 1\n\n# c\n[a]\nk = 1\n",
+            [],
+            "[z]\n# c\nx = 1\n",
+        ];
+    }
+
+    /**
      * @return iterable<string, array{string, string, string}>
      */
     public static function listCases(): iterable
@@ -370,6 +413,32 @@ final class MergeStrategyProvider
     }
 
     /**
+     * @return iterable<string, array{string, string, list<string>, string}>
+     */
+    public static function listRemoveCases(): iterable
+    {
+        yield 'list block at the end' => ["/a/\n/b/\n", "/vendor/\n\n/a/\n/b/\n", [], "/vendor/\n"];
+        yield 'list line that stays' => ["/a/\n/b/\n", "/vendor/\n\n/a/\n/b/\n", ["/b/\n"], "/vendor/\n\n/b/\n"];
+        yield 'list block at the start' => ["/a/\n", "/a/\n\n/vendor/\n", [], "/vendor/\n"];
+        yield 'list block in the middle' => ["/a/\n", "x\n\n/a/\n\ny\n", [], "x\n\ny\n"];
+        yield 'list comment of the consumer' => ["# Tools\n/a/\n", "# Tools\n/tools/\n/a/\n", [], "# Tools\n/tools/\n"];
+        yield 'list commented block' => ["# A\n/a/\n", "/vendor/\n\n# A\n/a/\n", [], "/vendor/\n"];
+        yield 'list without the lines' => ["/a/\n", "/vendor/\n", [], "/vendor/\n"];
+        yield 'list lines of two contents that stay' => [
+            "/a/\n/b/\n/c/\n",
+            "/vendor/\n\n/a/\n/b/\n/c/\n",
+            ["/b/\n", "/c/\n"],
+            "/vendor/\n\n/b/\n/c/\n",
+        ];
+        yield 'list blank lines of the consumer' => ["/a/\n\n/b/\n", "x\n\n\ny\n\n/a/\n\n/b/\n", [], "x\n\n\ny\n"];
+        yield 'list whitespace around lines' => ["/a/\n", "/vendor/\n   \n  /a/  \n", [], "/vendor/\n"];
+        yield 'list comment after a removed line' => ["/x/\n# Tools\n/a/\n", "/x/\n\n# Tools\n/tools/\n/a/\n", [], "# Tools\n/tools/\n"];
+        yield 'list two blank lines below' => ["/a/\n", "x\n\n/a/\n\n\ny\n", [], "x\n\n\ny\n"];
+        yield 'list leading blank line of the consumer' => ["/a/\n", "\nx\n/a/\n", [], "\nx\n"];
+        yield 'list trailing blank line of the consumer' => ["/a/\n", "/a/\nx\n\n", [], "x\n\n"];
+    }
+
+    /**
      * @return iterable<string, array{string, string, string}>
      */
     public static function textCases(): iterable
@@ -488,6 +557,16 @@ final class MergeStrategyProvider
             "beta\nalpha\n",
             "beta\nalpha\n",
         ];
+    }
+
+    /**
+     * @return iterable<string, array{string, string, list<string>, string}>
+     */
+    public static function textRemoveCases(): iterable
+    {
+        yield 'text line that stays' => ["A=1\nB=2\n", "X=0\n\nA=1\nB=2\n", ["B=2\n"], "X=0\n\nB=2\n"];
+        yield 'text two lines' => ["A=1\nB=2\n", "X=0\n\nA=1\nB=2\n", [], "X=0\n"];
+        yield 'text whitespace around lines' => ["A=1\n", "X=0\n  \nA=1   \n", [], "X=0\n"];
     }
 
     /**

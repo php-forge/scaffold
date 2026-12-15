@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Manifest;
 
+use PHPForge\Scaffold\Exception\LayerSelectionException;
 use PHPForge\Scaffold\Manifest\{FileMode, ManifestSchema};
 use PHPForge\Scaffold\Merge\MergeStrategyKind;
 use PHPForge\Scaffold\Tests\Provider\ManifestLayerProvider;
@@ -23,6 +24,7 @@ use function array_map;
  */
 #[Test]
 #[Covers(ManifestSchema::class)]
+#[Covers(LayerSelectionException::class)]
 final class ManifestLayerTest
 {
     /**

@@ -97,13 +97,39 @@ final class ReplaceModeTest
             [$result->outcome, $result->warning],
             [
                 ApplyOutcome::Written,
-                ConsoleMessage::SCAFFOLD_UNTRACKED_OVERWRITTEN->getMessage('output.txt') . ' '
+                ConsoleMessage::SCAFFOLD_UNTRACKED_OVERWRITTEN->getMessage('output.txt', 'output.txt') . ' '
                 . Message::FILESYSTEM_FAILED->getMessage(
                     ConsoleMessage::SCAFFOLD_PERMISSIONS_COPY_FAILED->getMessage($stub, "{$this->tempDir}/output.txt"),
                     'chmod(): Operation not permitted',
                 ),
             ],
             'Write must succeed and report both the overwrite and the permission failure.',
+        );
+    }
+
+    public function untrackedFileIsNamedAsOneArgumentOfTheEjectCommand(): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->stub('p/a', 'my file.txt', "stub\n")
+            ->file('my file.txt', "mine\n");
+
+        $result = (new ReplaceMode())->apply(
+            new FileMapping(
+                'my file.txt',
+                'stubs/my file.txt',
+                FileMode::Replace,
+                'p/a',
+                "{$this->tempDir}/vendor/p/a",
+            ),
+            $this->tempDir,
+            null,
+        );
+
+        Assert::same(
+            $result->warning,
+            'Overwrote untracked existing file "my file.txt"; review it with git diff or run "scaffold eject '
+            . "'my file.txt' --yes\" to keep your version.",
+            'The command must take the file as one argument.',
         );
     }
 }

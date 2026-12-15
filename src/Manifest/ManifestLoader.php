@@ -15,7 +15,7 @@ use function array_column;
 use function array_intersect_key;
 use function array_key_exists;
 use function array_key_first;
-use function array_keys;
+use function array_map;
 use function array_slice;
 use function count;
 use function get_object_vars;
@@ -44,8 +44,9 @@ final readonly class ManifestLoader
      * Returns what the provider contributes to the root `composer.json`, read again from its files so every value
      * keeps its JSON type: an object stays an object, also when it is empty or has numeric keys.
      *
-     * A section that a selected layer declares replaces the section of the provider with the same name; the sections
-     * of several selected layers are merged key by key, and an empty one adds nothing to them.
+     * The sections of the selected layers are merged with the ones of the provider key by key: a layer wins on a key
+     * the provider gives too, an object is merged at each level, and any other value, a list included, is replaced.
+     * Two selected layers that give one key different values are an error; an empty section adds nothing.
      *
      * @param ProviderManifest $manifest Manifest loaded from the same provider, whose `composer` sections are valid.
      * @param string $packagePath Absolute path to the provider root.
@@ -55,14 +56,14 @@ final readonly class ManifestLoader
      * native range, when two selected layers contribute different values at one key, or when one selected layer
      * requires a package in `require` and another one in `require-dev`.
      *
-     * @return stdClass Contributions keyed by section, for the sections of `$manifest` and the ones a selected layer
-     * declares with entries.
+     * @return stdClass Contributions keyed by section, for the sections the provider or a selected layer declares with
+     * entries.
      */
     public function contributions(ProviderManifest $manifest, string $packagePath, array $layers = []): stdClass
     {
         $contributions = new stdClass();
 
-        $split = self::split($manifest, $packagePath, $layers);
+        $split = self::split($packagePath, $layers);
 
         // A package one layer requires and another one requires for development would be written in both sections.
         foreach ($split['require'] ?? [] as $owner => $production) {
@@ -86,10 +87,14 @@ final readonly class ManifestLoader
         }
 
         foreach ($split as $section => $values) {
-            $merged = null;
+            $layers = null;
             $seen = [];
 
             foreach ($values as $owner => $value) {
+                if ($owner === '') {
+                    continue;
+                }
+
                 // A key two layers both contribute must hold one value, whichever layer is applied last.
                 foreach ($seen as $earlier => $held) {
                     $clash = self::clash($held, $value, [$section]);
@@ -105,12 +110,15 @@ final readonly class ManifestLoader
                     }
                 }
 
-                $merged = $seen === [] ? $value : self::combine($merged, $value);
+                $layers = $seen === [] ? $value : self::combine($layers, $value);
 
                 $seen[$owner] = $value;
             }
 
-            $contributions->{$section} = $merged;
+            // The layers win over the provider key by key, as they do over its `modes` and `merge`.
+            $base = $values[''] ?? null;
+
+            $contributions->{$section} = $seen === [] ? $base : self::override($base, $layers);
         }
 
         return $contributions;
@@ -283,16 +291,29 @@ final readonly class ManifestLoader
      * native range.
      *
      * @return array<array-key, stdClass> Sections each part contributes, keyed by the name of the selected layer that
-     * declares them, or by an empty string for the sections of the provider that no selected layer declares.
+     * declares them, or by an empty string for what the provider declares at the keys no selected layer gives.
      */
     public function parts(ProviderManifest $manifest, string $packagePath, array $layers = []): array
     {
         $parts = [];
 
-        foreach (self::split($manifest, $packagePath, $layers) as $section => $values) {
+        foreach (self::split($packagePath, $layers) as $section => $values) {
+            $layered = null;
+
             foreach ($values as $owner => $value) {
-                $parts[$owner] ??= new stdClass();
-                $parts[$owner]->{$section} = $value;
+                if ($owner !== '') {
+                    $layered = $layered === null ? $value : self::combine($layered, $value);
+                }
+            }
+
+            foreach ($values as $owner => $value) {
+                // The provider contributes only what no selected layer gives another value.
+                $value = $owner === '' && $layered !== null ? self::without($value, $layered) : $value;
+
+                if ($value !== null) {
+                    $parts[$owner] ??= new stdClass();
+                    $parts[$owner]->{$section} = $value;
+                }
             }
         }
 
@@ -325,7 +346,9 @@ final readonly class ManifestLoader
             return null;
         }
 
-        return JsonMergeStrategy::signature($ours) === JsonMergeStrategy::signature($theirs) ? null : $path;
+        return JsonMergeStrategy::signature($ours) === JsonMergeStrategy::signature($theirs)
+            ? null
+            : $path;
     }
 
     /**
@@ -407,6 +430,30 @@ final readonly class ManifestLoader
     }
 
     /**
+     * Returns `$base` with the values of `$layer` laid over it key by key: two objects are merged, and any other value of
+     * the layer, a list and `null` included, replaces the one of the base.
+     *
+     * @param mixed $base Value the provider contributes at the keys the layers give a value.
+     * @param mixed $layer Value the selected layers contribute together.
+     *
+     * @return mixed Merged value.
+     */
+    private static function override(mixed $base, mixed $layer): mixed
+    {
+        if (!$base instanceof stdClass || !$layer instanceof stdClass) {
+            return $layer;
+        }
+
+        $merged = get_object_vars($base);
+
+        foreach (get_object_vars($layer) as $key => $value) {
+            $merged[$key] = array_key_exists($key, $merged) ? self::override($merged[$key], $value) : $value;
+        }
+
+        return (object) $merged;
+    }
+
+    /**
      * Reads and decodes the external manifest file named by `extra.scaffold.manifest`.
      *
      * @param mixed $manifestPath Raw `manifest` value, expected to be a non-empty relative path inside the provider.
@@ -432,7 +479,7 @@ final readonly class ManifestLoader
             );
         }
 
-        return $this->decodeFile($packagePath . '/' . $manifestPath, $packageName, 'manifest file');
+        return $this->decodeFile("{$packagePath}/{$manifestPath}", $packageName, 'manifest file');
     }
 
     /**
@@ -470,19 +517,17 @@ final readonly class ManifestLoader
      * Returns the values of each `composer` section of the provider, keyed by the part of the provider that
      * contributes them.
      *
-     * @param ProviderManifest $manifest Manifest loaded from the same provider, whose `composer` sections are valid.
      * @param string $packagePath Absolute path to the provider root.
      * @param list<string> $layers Layers of the provider the project selects; empty for none.
      *
      * @throws RuntimeException when a provider file cannot be read, is not valid JSON, or holds a number beyond the
      * native range.
      *
-     * @return array<string, non-empty-array<array-key, mixed>> Values of each section of `$manifest` or of a selected
-     * layer, keyed by the name of each selected layer that declares the section with entries, in declaration order, or
-     * by an empty string for the section of `$manifest` when no selected layer does; a section declared only empty is
-     * left out.
+     * @return array<string, non-empty-array<array-key, mixed>> Values of each section the provider or a selected layer
+     * declares with entries, keyed by an empty string for the provider, then by the name of each selected layer in
+     * declaration order; a section declared only empty is left out.
      */
-    private static function split(ProviderManifest $manifest, string $packagePath, array $layers): array
+    private static function split(string $packagePath, array $layers): array
     {
         $scaffold = JsonMergeStrategy::at(self::decodeExact("{$packagePath}/composer.json"), 'extra', 'scaffold');
         $external = JsonMergeStrategy::at($scaffold, 'manifest');
@@ -501,11 +546,9 @@ final readonly class ManifestLoader
             }
         }
 
-        // A section a layer declares empty replaces the one of the provider, so the manifest may lack it while another
-        // selected layer still contributes to it: the sections come from the layers too.
-        $sections = array_keys($manifest->composer);
+        $sections = [];
 
-        foreach ($selected as $body) {
+        foreach ([$scaffold, ...$selected] as $body) {
             $composer = JsonMergeStrategy::at($body, 'composer');
 
             foreach ($composer instanceof stdClass ? get_object_vars($composer) : [] as $section => $_) {
@@ -520,10 +563,10 @@ final readonly class ManifestLoader
         foreach ($sections as $section) {
             $values = [];
 
-            foreach ($selected as $name => $body) {
+            foreach (['' => $scaffold, ...$selected] as $name => $body) {
                 $value = JsonMergeStrategy::at($body, 'composer', $section);
 
-                // An empty section adds nothing, and takes nothing away from the other layers.
+                // An empty section adds nothing, and takes nothing away from the provider or the other layers.
                 if ($value !== null && $value !== [] && !($value instanceof stdClass && get_object_vars($value) === [])) {
                     $values[$name] = $value;
                 }
@@ -531,8 +574,6 @@ final readonly class ManifestLoader
 
             if ($values !== []) {
                 $split[$section] = $values;
-            } elseif (array_key_exists($section, $manifest->composer)) {
-                $split[$section] = ['' => JsonMergeStrategy::at($scaffold, 'composer', $section)];
             }
         }
 
@@ -542,7 +583,9 @@ final readonly class ManifestLoader
     /**
      * Stacks the destinations that several selected layers ship: each layer is expanded on its own, with the
      * `exclude`, `modes` and `merge` of the whole selection, and a destination that two of them ship takes the stubs of
-     * the earlier ones under its own when it is written in the `append` or `prepend` mode.
+     * the earlier ones under its own when it is written in the `append` or `prepend` mode. Without a mode in the
+     * manifest, the mapping also names the layers, for {@see \PHPForge\Scaffold\Scaffold\MappingMerger::merge()} to
+     * check against the mode it inherits.
      *
      * @param list<FileMapping> $mappings Mappings of the whole selection, where the last layer that ships a destination
      * wins it.
@@ -552,8 +595,8 @@ final readonly class ManifestLoader
      * @param string $packagePath Absolute path to the provider root.
      * @param string $packageName Composer package name of the provider.
      *
-     * @throws RuntimeException when two selected layers ship a destination that is not written in the `append` or
-     * `prepend` mode.
+     * @throws RuntimeException when two selected layers ship a destination for which the manifest names a mode other
+     * than `append` and `prepend`; without a named mode the check waits for the mode the mapping inherits.
      *
      * @return list<FileMapping> `$mappings`, with the stubs of the earlier layers stacked under each shared
      * destination.
@@ -582,7 +625,13 @@ final readonly class ManifestLoader
                 continue;
             }
 
-            if ($mapping->mode !== FileMode::Append && $mapping->mode !== FileMode::Prepend) {
+            // A mode the manifest names decides now; one it leaves out is taken from the provider applied before, when
+            // the mappings are merged, and decides then.
+            if (
+                $mapping->modeDeclared
+                && $mapping->mode !== FileMode::Append
+                && $mapping->mode !== FileMode::Prepend
+            ) {
                 throw new RuntimeException(
                     Message::MANIFEST_LAYER_COLLISION->getMessage($layers[0][0], $layers[1][0], $mapping->destination),
                 );
@@ -598,9 +647,48 @@ final readonly class ManifestLoader
                 $mapping->mergeStrategy,
                 $mapping->modeDeclared,
                 array_column(array_slice($layers, 0, -1), 1),
+                $mapping->modeDeclared
+                    ? []
+                    : array_map(static fn(int|string $layer): string => (string) $layer, array_column($layers, 0)),
             );
         }
 
         return $mappings;
+    }
+
+    /**
+     * Returns what `$base` holds at the keys `$layer` does not give a value, two objects compared key by key; a `null`
+     * is a value like any other.
+     *
+     * @param mixed $base Value the provider contributes.
+     * @param mixed $layer Value the selected layers contribute together at the same keys.
+     *
+     * @return stdClass|null What is left of `$base`; `null` when the layers give a value at every key of it.
+     */
+    private static function without(mixed $base, mixed $layer): stdClass|null
+    {
+        if (!$base instanceof stdClass || !$layer instanceof stdClass) {
+            return null;
+        }
+
+        $left = get_object_vars($base);
+
+        foreach (get_object_vars($layer) as $key => $value) {
+            if (!array_key_exists($key, $left)) {
+                continue;
+            }
+
+            $rest = self::without($left[$key], $value);
+
+            if ($rest === null) {
+                unset($left[$key]);
+            } else {
+                $left[$key] = $rest;
+            }
+        }
+
+        return $left === []
+            ? null
+            : (object) $left;
     }
 }

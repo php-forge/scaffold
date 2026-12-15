@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Provider;
 
 use PHPForge\Scaffold\Console\Message;
+use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
 use PHPForge\Scaffold\Tests\Services\AddServiceTest;
 
 use const PHP_EOL;
@@ -14,6 +15,46 @@ use const PHP_EOL;
  */
 final class AddServiceProvider
 {
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function rejectedPackages(): iterable
+    {
+        yield 'not installed' => [
+            'p/missing',
+            Message::ADD_NOT_INSTALLED->getMessage('p/missing', 'p/missing'),
+        ];
+        yield 'no manifest' => [
+            'p/plain',
+            Message::ADD_NOT_A_PROVIDER->getMessage('p/plain'),
+        ];
+        yield 'invalid manifest' => [
+            'p/broken',
+            ExceptionMessage::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
+                'p/broken',
+                ExceptionMessage::MANIFEST_COPY_MISSING->getMessage(),
+            ),
+        ];
+        yield 'invalid layers' => [
+            'p/listed',
+            ExceptionMessage::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
+                'p/listed',
+                ExceptionMessage::MANIFEST_LAYERS_NOT_OBJECT->getMessage(),
+            ),
+        ];
+        yield 'contributes a number beyond the native range' => [
+            'p/bigint',
+            ExceptionMessage::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
+                'p/bigint',
+                ExceptionMessage::MERGE_JSON_NUMBER_UNSUPPORTED->getMessage(),
+            ),
+        ];
+        yield 'extends a provider that is not allowed' => [
+            'p/orphan',
+            Message::ADD_EXTENDS_NOT_ALLOWED->getMessage('p/orphan', 'p/absent', 'p/absent'),
+        ];
+    }
+
     /**
      * @return iterable<string, array{
      *   string,

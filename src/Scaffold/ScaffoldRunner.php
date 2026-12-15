@@ -20,6 +20,7 @@ use PHPForge\Scaffold\Scaffold\Modes\{
     ReplaceMode,
 };
 use PHPForge\Scaffold\Scaffold\ThreeWay\BaseStore;
+use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 use Throwable;
 
@@ -28,7 +29,6 @@ use function array_intersect_key;
 use function array_keys;
 use function array_map;
 use function array_shift;
-use function array_unique;
 use function count;
 use function file_exists;
 use function is_array;
@@ -87,8 +87,8 @@ final readonly class ScaffoldRunner
      * @param string $projectRoot Absolute path to the project root.
      * @param bool $force Whether to overwrite user-modified and adopted `replace` destinations.
      *
-     * @throws ScaffoldException when the manifest of an allowed and installed provider cannot be loaded; the message
-     * is written to stderr first and nothing is applied.
+     * @throws ScaffoldException when the manifest of an allowed and installed provider cannot be loaded, or its selected
+     * layers cannot stack on the mode they inherit; the message is written to stderr first and nothing is applied.
      * @throws \RuntimeException when the lock file cannot be read or written.
      *
      * @return ScaffoldSummary Counters of the run; a mapping that fails to apply is reported, counted in
@@ -104,7 +104,7 @@ final readonly class ScaffoldRunner
         $overrides = [];
         $providerEntries = [];
 
-        $loaded = $this->loadManifests($config, $providers);
+        $loaded = $this->loadManifests($config, $providers, $projectRoot);
 
         $manifests = $loaded['manifests'];
         $failures = $loaded['failures'];
@@ -136,16 +136,7 @@ final readonly class ScaffoldRunner
 
             // The failure recorded while loading the manifests is reported in the turn of its provider.
             if ($failure !== null) {
-                $message = Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($name, $failure->getMessage());
-
-                $this->out->writeStderr(
-                    $message,
-                );
-
-                $this->summary->errors++;
-
-                // Applying the other providers could write the wrong owner of a shared destination: abort first.
-                throw new ScaffoldException($message, previous: $failure);
+                $this->abort($name, $failure);
             }
 
             $manifest = $manifests[$name] ?? new ProviderManifest([]);
@@ -177,7 +168,14 @@ final readonly class ScaffoldRunner
                 continue;
             }
 
-            foreach (MappingMerger::merge($merged, $mappings) as [$mapping, $previous]) {
+            try {
+                $merges = MappingMerger::merge($merged, $mappings);
+            } catch (RuntimeException $e) {
+                // Layers that cannot stack on the mode they inherit fail their provider, as a manifest that fails to load.
+                $this->abort($name, $e);
+            }
+
+            foreach ($merges as [$mapping, $previous]) {
                 $overrides[$mapping->destination] = [$mapping->providerName, $previous->providerName];
             }
         }
@@ -275,6 +273,36 @@ final readonly class ScaffoldRunner
     }
 
     /**
+     * Reports the provider whose mappings cannot be applied and stops the run, since applying the other providers could
+     * write the wrong owner of a shared destination.
+     *
+     * @param string $name Provider package name.
+     * @param Throwable $failure Why its manifest failed to load, or its mappings to merge.
+     *
+     * @throws ScaffoldException always, with the reported message.
+     */
+    private function abort(string $name, Throwable $failure): never
+    {
+        $message = Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($name, $failure->getMessage());
+
+        $this->out->writeStderr(
+            $message,
+        );
+
+        $repair = ConsoleMessage::repair($failure, $name);
+
+        if ($repair !== null) {
+            $this->out->writeStderr(
+                $repair,
+            );
+        }
+
+        $this->summary->errors++;
+
+        throw new ScaffoldException($message, previous: $failure);
+    }
+
+    /**
      * Applies one mapping and returns the lock entry to record for it.
      *
      * @param FileMapping $mapping File mapping to apply.
@@ -345,8 +373,8 @@ final readonly class ScaffoldRunner
 
     /**
      * Returns the order in which the allowed providers are applied: `allowed-packages` order as written when no
-     * provider declares `extends`; otherwise without repeated names and with each provider that declares `extends`
-     * moved after the providers it extends.
+     * provider declares `extends`; otherwise with each provider that declares `extends` moved after the providers it
+     * extends.
      *
      * @param ProjectConfig $config Consumer settings that list the allowed providers in order.
      * @param array<string, ProviderManifest> $manifests Manifests that loaded, keyed by provider name.
@@ -362,7 +390,7 @@ final readonly class ScaffoldRunner
     {
         $extends = array_map(static fn(ProviderManifest $manifest): array => $manifest->extends, $manifests);
 
-        // Without `extends` the allowed list is applied exactly as it is written, repeated names included.
+        // Without `extends` the allowed list is applied exactly as it is written.
         if ($failed || array_filter($extends) === []) {
             return $config->allowedPackages;
         }
@@ -385,8 +413,7 @@ final readonly class ScaffoldRunner
         $order = [];
         $queue = $resolved['order'];
 
-        // A repeated name is applied once, at its first position, so a repeated base cannot overwrite its layer.
-        foreach (array_unique($config->allowedPackages) as $name) {
+        foreach ($config->allowedPackages as $name) {
             // The providers with a manifest take, in resolved order, the positions they hold in the allowed list.
             $order[] = isset($manifests[$name]) ? array_shift($queue) ?? $name : $name;
         }
@@ -488,11 +515,12 @@ final readonly class ScaffoldRunner
      *
      * @param ProjectConfig $config Consumer settings that list the allowed providers in order.
      * @param array<string, ProviderPackage> $providers Installed packages keyed by package name.
+     * @param string $projectRoot Absolute path to the project root, whose reserved files no provider may map.
      *
      * @return array{manifests: array<string, ProviderManifest>, failures: array<string, Throwable>} Manifests and
      * failures keyed by provider name, in `allowed-packages` order.
      */
-    private function loadManifests(ProjectConfig $config, array $providers): array
+    private function loadManifests(ProjectConfig $config, array $providers, string $projectRoot): array
     {
         $manifests = [];
         $failures = [];
@@ -505,12 +533,16 @@ final readonly class ScaffoldRunner
             }
 
             try {
-                $manifests[$name] = $this->loadManifest(
+                $manifest = $this->loadManifest(
                     $name,
                     $provider,
                     $provider->installPath,
-                    $config->layers($name),
+                    $config->selection($name),
                 );
+
+                (new PathValidator())->validateMappings($manifest->mappings, $projectRoot);
+
+                $manifests[$name] = $manifest;
             } catch (Throwable $e) {
                 $failures[$name] = $e;
             }

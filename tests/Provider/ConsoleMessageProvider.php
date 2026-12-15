@@ -44,6 +44,37 @@ final class ConsoleMessageProvider
     }
 
     /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function shellArguments(): iterable
+    {
+        yield 'package name' => [
+            'p/runtime',
+            'p/runtime',
+        ];
+        yield 'space' => [
+            'front end',
+            "'front end'",
+        ];
+        yield 'single quote' => [
+            "it's",
+            "'it'\\''s'",
+        ];
+        yield 'expansion' => [
+            '$HOME',
+            "'\$HOME'",
+        ];
+        yield 'empty' => [
+            '',
+            "''",
+        ];
+        yield 'final line ending' => [
+            "front\n",
+            "'front\n'",
+        ];
+    }
+
+    /**
      * @return array<string, array{list<int|string>, string}>
      */
     private static function literals(): array
@@ -60,43 +91,7 @@ final class ConsoleMessageProvider
                     'p/base',
                 ],
                 '[scaffold] "p/layer" extends "p/base", which is not in extra.scaffold.allowed-packages; run '
-                . '"vendor/bin/scaffold add p/base" first.',
-            ],
-            'ADD_LAYER_GROUP_TAKEN' => [
-                [
-                    'p/runtime',
-                    'nginx',
-                    'runtime',
-                    'p/runtime',
-                    'nginx',
-                    'apache',
-                ],
-                '[scaffold] "p/runtime" already takes the layer "nginx" of the group "runtime"; run '
-                . '"vendor/bin/scaffold remove p/runtime --layer=nginx --yes" first to take the layer "apache".',
-            ],
-            'ADD_LAYER_GROUP_TAKEN_PROVIDER' => [
-                [
-                    'p/runtime',
-                    'nginx',
-                    'runtime',
-                    'p/runtime',
-                    'p/runtime',
-                    '--layer=vscode --layer=frankenphp',
-                    'frankenphp',
-                ],
-                '[scaffold] "p/runtime" already takes the layer "nginx" of the group "runtime", which the project cannot '
-                . 'drop alone; run "vendor/bin/scaffold remove p/runtime --yes", then "vendor/bin/scaffold add p/runtime '
-                . '--layer=vscode --layer=frankenphp --yes" to take the layer "frankenphp".',
-            ],
-            'ADD_LAYER_TAKEN' => [
-                [
-                    'p/a',
-                    'bootstrap',
-                    'p/a',
-                    'plain',
-                ],
-                '[scaffold] "p/a" is already added with the layer "bootstrap"; run "vendor/bin/scaffold remove p/a --yes" '
-                . 'first to take the layer "plain".',
+                . '"vendor/bin/scaffold add p/base --yes" first.',
             ],
             'ADD_NOT_A_PROVIDER' => [
                 ['p/a'],
@@ -181,6 +176,17 @@ final class ConsoleMessageProvider
             'COMMAND_WORKING_DIR_NOT_FOUND' => [
                 ['/missing'],
                 '[scaffold] Working directory "/missing" does not exist.',
+            ],
+            'CONTRIBUTIONS_PROVIDER_UNREADABLE' => [
+                [
+                    'p/a',
+                    'p/b',
+                    'p/a',
+                    'p/b',
+                ],
+                '[scaffold] "p/a" cannot change while "p/b" is allowed but not installed or cannot be read, since it may '
+                . 'need what "p/a" contributes; run "composer require p/b" or repair its manifest, or check '
+                . 'extra.scaffold.allowed-packages, then run the command again.',
             ],
             'DIFF_CREATED_EMPTY' => [
                 ['a.txt'],
@@ -510,7 +516,7 @@ final class ConsoleMessageProvider
                     'p/layer',
                     'p/layer',
                 ],
-                '[scaffold] "p/base" is extended by "p/layer"; run "vendor/bin/scaffold remove p/layer" first.',
+                '[scaffold] "p/base" is extended by "p/layer"; run "vendor/bin/scaffold remove p/layer --yes" first.',
             ],
             'REMOVE_LAYER_EMPTY' => [
                 ['p/runtime'],
@@ -524,7 +530,7 @@ final class ConsoleMessageProvider
                     'p/runtime',
                 ],
                 '[scaffold] "p/runtime" ships its files only through layers and "nginx" is the only one the project '
-                . 'takes; run "vendor/bin/scaffold remove p/runtime" to remove the provider.',
+                . 'takes; run "vendor/bin/scaffold remove p/runtime --yes" to remove the provider.',
             ],
             'REMOVE_LAYER_NOT_SELECTED' => [
                 [
@@ -541,7 +547,7 @@ final class ConsoleMessageProvider
                     'vscode',
                 ],
                 '[scaffold] The layer "vscode" requires a layer of the group "runtime"; run "vendor/bin/scaffold '
-                . 'remove p/runtime --layer=vscode" first.',
+                . 'remove p/runtime --layer=vscode --yes" first.',
             ],
             'REMOVE_NOT_ALLOWED' => [
                 ['p/a'],
@@ -558,6 +564,14 @@ final class ConsoleMessageProvider
             'ROOT_CONFIRMATION_REQUIRED' => [
                 [],
                 '[scaffold] Nothing was written. Run with --yes to apply this change.',
+            ],
+            'ROOT_REQUIREMENTS_CHANGED' => [
+                [
+                    'x/a, x/b',
+                    'x/a x/b',
+                ],
+                '[scaffold] composer.json requires x/a, x/b with another constraint; run "composer update x/a x/b" so '
+                . 'Composer installs a version that matches it.',
             ],
             'ROOT_UPDATED' => [
                 ['composer.json'],
@@ -584,7 +598,8 @@ final class ConsoleMessageProvider
             ],
             'SCAFFOLD_AUTO_DISABLED' => [
                 [],
-                '[scaffold] Auto-scaffold disabled via "extra.scaffold.auto"; run "vendor/bin/scaffold" manually.',
+                '[scaffold] Auto-scaffold disabled via "extra.scaffold.auto"; run "vendor/bin/scaffold sync" '
+                . 'manually.',
             ],
             'SCAFFOLD_BASE_NOT_REMOVED' => [
                 [
@@ -666,6 +681,36 @@ final class ConsoleMessageProvider
                 ['p/a'],
                 '[scaffold] Provider root for "p/a" resolves outside vendor dir; using default path.',
             ],
+            'SCAFFOLD_SELECTION_COMPLETE' => [
+                [
+                    'p/runtime',
+                    '--layer=<runtime> --layer=<debug>',
+                    'p/runtime',
+                    'runtime (nginx, frankenphp), debug (xdebug)',
+                ],
+                '[scaffold] Run "vendor/bin/scaffold add p/runtime --layer=<runtime> --layer=<debug> --yes" with a layer '
+                . 'of each group the selection of "p/runtime" requires: runtime (nginx, frankenphp), debug (xdebug).',
+            ],
+            'SCAFFOLD_SELECTION_REPAIR' => [
+                [
+                    'p/runtime',
+                    'gone',
+                    'gone',
+                    'p/runtime',
+                ],
+                '[scaffold] Run "vendor/bin/scaffold remove p/runtime --layer=gone --yes" to take the layer "gone" out '
+                . 'of the selection of "p/runtime".',
+            ],
+            'SCAFFOLD_SELECTION_REPLACE' => [
+                [
+                    'p/runtime',
+                    'nginx, frankenphp',
+                    'gone',
+                    'p/runtime',
+                ],
+                '[scaffold] Run "vendor/bin/scaffold add p/runtime --layer=<name> --yes" with one of nginx, frankenphp to '
+                . 'take the place of the layer "gone" in the selection of "p/runtime".',
+            ],
             'SCAFFOLD_SUMMARY' => [
                 [
                     '',
@@ -674,7 +719,7 @@ final class ConsoleMessageProvider
                 '[scaffold] 3 files written, 8 unchanged, 1 conflict, 1 warning.',
             ],
             'SCAFFOLD_UNTRACKED_OVERWRITTEN' => [
-                ['a.txt'],
+                ['a.txt', 'a.txt'],
                 'Overwrote untracked existing file "a.txt"; review it with git diff or run "scaffold eject a.txt '
                 . '--yes" to keep your version.',
             ],

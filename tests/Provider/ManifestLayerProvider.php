@@ -243,7 +243,8 @@ final class ManifestLayerProvider
             ],
             ['bootstrap'],
             false,
-            'Manifest contains unknown key "layers". Allowed keys: composer, copy, exclude, extends, merge, modes, remove.',
+            'Manifest layer "bootstrap" contains unknown key "layers". Allowed keys: composer, copy, exclude, extends, '
+            . 'group, merge, modes, recommended, remove, requires-groups, requires-tools, summary.',
         ];
         yield 'layer that is not selected and does not validate' => [
             [
@@ -255,7 +256,8 @@ final class ManifestLayerProvider
             ],
             ['bootstrap'],
             false,
-            'Manifest is missing required key "copy" or it is not an array.',
+            'Manifest is missing required key "copy" or it is not an array; a provider that ships its files only '
+            . 'through "layers" may leave "copy" out.',
         ];
         yield 'layer of an inline block with a consumer key of its own' => [
             [
@@ -270,8 +272,8 @@ final class ManifestLayerProvider
             ],
             ['bootstrap'],
             true,
-            'Manifest contains unknown key "not-a-key". Allowed keys: allowed-packages, auto, composer, copy, exclude, '
-            . 'extends, ignore, layer, manifest, merge, modes, remove.',
+            'Manifest layer "bootstrap" contains unknown key "auto". Allowed keys: composer, copy, exclude, extends, '
+            . 'group, merge, modes, recommended, remove, requires-groups, requires-tools, summary.',
         ];
         yield 'selected layer that does not exist' => [
             [
@@ -355,10 +357,17 @@ final class ManifestLayerProvider
             false,
             'Manifest layer "vscode" has a "requires-groups" that is not a list of group names.',
         ];
+        yield 'required group of the layer itself' => [
+            ['layers' => ['vscode' => $grouped('ide', ['requires-groups' => ['runtime', 'ide']])]],
+            [],
+            false,
+            'Manifest layer "vscode" requires its own group "ide"; a layer can only require another group.',
+        ];
         yield 'required group that no layer declares' => [
             [
                 'layers' => [
-                    'vscode' => $grouped('ide', ['requires-groups' => ['ide', 'runtime']]),
+                    'vscode' => $grouped('ide', ['requires-groups' => ['css', 'runtime']]),
+                    'tailwind' => $grouped('css'),
                     'plain' => $layer,
                 ],
             ],
@@ -604,7 +613,10 @@ final class ManifestLayerProvider
                     '.gitignore' => 'list',
                 ],
                 'composer' => [
-                    'scripts' => ['serve' => 'layer'],
+                    'scripts' => [
+                        'build' => 'base',
+                        'serve' => 'layer',
+                    ],
                     'config' => ['sort-packages' => true],
                 ],
             ],
@@ -692,8 +704,14 @@ final class ManifestLayerProvider
                     'c.txt' => 'prepend',
                 ],
                 'composer' => [
-                    'scripts' => ['debug' => 'on'],
-                    'config' => ['ide' => 'vscode'],
+                    'scripts' => [
+                        'build' => 'base',
+                        'debug' => 'on',
+                    ],
+                    'config' => [
+                        'sort-packages' => true,
+                        'ide' => 'vscode',
+                    ],
                 ],
                 'exclude' => [
                     'src/tmp',

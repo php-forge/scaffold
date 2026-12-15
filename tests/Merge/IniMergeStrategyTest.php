@@ -7,6 +7,7 @@ namespace PHPForge\Scaffold\Tests\Merge;
 use PHPForge\Scaffold\Merge\{AbstractLineMergeStrategy, IniMergeStrategy, Lines, MergeResult};
 use PHPForge\Scaffold\Tests\Provider\MergeStrategyProvider;
 use PHPForge\Scaffold\Tests\Support\MergeAssertionsTrait;
+use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Data\DataProvider;
 use Testo\Test;
@@ -36,6 +37,26 @@ final class IniMergeStrategyTest
             $provider,
             $consumer,
             $expected,
+        );
+    }
+
+    /**
+     * Ensures removing takes out the lines only the provider ships, with the blank line that separated them, and keeps
+     * every line of the consumer and of the contents that stay.
+     *
+     * @param list<string> $kept Contents whose lines stay.
+     */
+    #[DataProvider(MergeStrategyProvider::class . '::iniRemoveCases')]
+    public function removeTakesOutTheLinesOnlyTheProviderShips(
+        string $provider,
+        string $consumer,
+        array $kept,
+        string $expected,
+    ): void {
+        Assert::same(
+            (new IniMergeStrategy())->remove($provider, $consumer, $kept),
+            $expected,
+            'The remaining content must match.',
         );
     }
 }

@@ -24,6 +24,12 @@ enum Message: string
     case BASE_THROUGH_LINK = 'Stored base "%s" passes through a symbolic link.';
 
     /**
+     * Error when a selection list of `extra.scaffold.layer` holds an entry that names no layer.
+     */
+    case CONFIG_LAYER_SELECTION_INVALID = 'The selection of "%s" in extra.scaffold.layer holds %s, which names no '
+        . 'layer; list layer names only.';
+
+    /**
      * Error when the project manifest is not valid JSON.
      */
     case CONFIG_MANIFEST_INVALID_JSON = 'Project manifest "%s" is not valid JSON: %s.';
@@ -135,7 +141,8 @@ enum Message: string
     /**
      * Error when the manifest lacks the `copy` key or it is not an array.
      */
-    case MANIFEST_COPY_MISSING = 'Manifest is missing required key "copy" or it is not an array.';
+    case MANIFEST_COPY_MISSING = 'Manifest is missing required key "copy" or it is not an array; a provider that ships '
+        . 'its files only through "layers" may leave "copy" out.';
 
     /**
      * Error when the manifest `copy` value is an associative object instead of a list.
@@ -223,6 +230,11 @@ enum Message: string
     case MANIFEST_LAYER_INVALID = 'Manifest layer "%s" must be an object.';
 
     /**
+     * Error when a layer of a manifest declares a key a layer does not accept.
+     */
+    case MANIFEST_LAYER_KEY_UNKNOWN = 'Manifest layer "%s" contains unknown key "%s". Allowed keys: %s.';
+
+    /**
      * Error when two selected layers give one pattern of `modes` or `merge` different values.
      */
     case MANIFEST_LAYER_MAP_CONFLICT = 'The layers "%s" and "%s" declare different values for the pattern "%s" of '
@@ -267,6 +279,12 @@ enum Message: string
      */
     case MANIFEST_LAYER_REQUIRES_INVALID = 'Manifest layer "%s" has a "requires-groups" that is not a list of group '
         . 'names.';
+
+    /**
+     * Error when a layer requires the group it belongs to.
+     */
+    case MANIFEST_LAYER_REQUIRES_OWN_GROUP = 'Manifest layer "%s" requires its own group "%s"; a layer can only require '
+        . 'another group.';
 
     /**
      * Error when the `summary` of a layer is not a string.
@@ -409,6 +427,12 @@ enum Message: string
     case PATH_RESERVED = 'Destination "%s" is reserved for the scaffold lock file.';
 
     /**
+     * Error when a destination addresses the root manifest of the project, which a provider only contributes to.
+     */
+    case PATH_RESERVED_MANIFEST = 'Destination "%s" is the root manifest of the project; a provider contributes to it '
+        . 'through the "composer" key of its manifest.';
+
+    /**
      * Error when a path escapes its root through a symlink.
      */
     case PATH_SYMLINK_ESCAPE = '%s path escapes the root via symlink: "%s".';
@@ -432,6 +456,13 @@ enum Message: string
      * Error when a PCRE function fails.
      */
     case REGEX_FAILED = 'Regular expression failed: %s.';
+
+    /**
+     * Error when what must go with a change of the root `composer.json` fails, the file is written back as it was, and
+     * another file the change rewrote cannot be written back.
+     */
+    case ROOT_FILES_NOT_RESTORED = '%s %s Project manifest "%s" was written back as it was; restore the other files '
+        . 'the change rewrote from version control before running the command again.';
 
     /**
      * Error when what must go with a change of the root `composer.json` fails, and writing the file back as it was

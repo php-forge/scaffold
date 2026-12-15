@@ -7,13 +7,12 @@ namespace PHPForge\Scaffold\Scaffold;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Filesystem;
 use PHPForge\Scaffold\Manifest\{FileMapping, FileMode};
-use PHPForge\Scaffold\Merge\StrategyResolver;
+use PHPForge\Scaffold\Merge\{MergeStrategy, StrategyResolver};
 use PHPForge\Scaffold\Scaffold\Lock\Hasher;
 use PHPForge\Scaffold\Scaffold\Modes\PrependMode;
 use RuntimeException;
 
 use function array_map;
-use function hash;
 
 /**
  * Reads the provider side of a mapping: one stub, or, for an `append` or `prepend` destination that several providers
@@ -34,13 +33,11 @@ final class Stub
      */
     public static function append(FileMapping $mapping, string|null $current): string
     {
-        $strategy = $mapping->mergeStrategy !== null
-            ? StrategyResolver::forKind($mapping->mergeStrategy)
-            : StrategyResolver::for($mapping->destination);
+        $strategy = self::strategy($mapping);
 
         $content = $current ?? '';
 
-        foreach (self::contents($mapping) as $stub) {
+        foreach (self::read(self::parts($mapping)) as $stub) {
             $content = $strategy->merge($stub, $content)->content;
         }
 
@@ -65,8 +62,7 @@ final class Stub
 
         // What the stubs alone leave in a file: it changes with any of them, and a file that holds nothing else has
         // this hash, which is how `prune` tells provider content from a file the project added to.
-        return 'sha256:' . hash(
-            'sha256',
+        return Hasher::content(
             $mapping->mode === FileMode::Prepend ? self::prepend($mapping, null) : self::append($mapping, null),
         );
     }
@@ -96,7 +92,7 @@ final class Stub
      */
     public static function prepend(FileMapping $mapping, string|null $current): string
     {
-        foreach (self::contents($mapping) as $stub) {
+        foreach (self::read(self::parts($mapping)) as $stub) {
             $current = PrependMode::prepend($stub, $current) ?? $current;
         }
 
@@ -104,15 +100,15 @@ final class Stub
     }
 
     /**
-     * Returns the content of every stub of `$mapping`, in the order they are applied.
+     * Returns the content of the stub of each mapping.
      *
-     * @param FileMapping $mapping Mapping whose stubs are read.
+     * @param list<FileMapping> $parts Mappings whose stubs are read.
      *
      * @throws RuntimeException when a stub cannot be read.
      *
-     * @return non-empty-list<string> Stub contents, the stubs of the stacked providers first.
+     * @return list<string> Stub contents, in the order of `$parts`.
      */
-    private static function contents(FileMapping $mapping): array
+    public static function read(array $parts): array
     {
         return array_map(
             static function (FileMapping $part): string {
@@ -120,7 +116,21 @@ final class Stub
 
                 return Filesystem::read($path, Message::MODE_SOURCE_UNREADABLE->getMessage($path));
             },
-            self::parts($mapping),
+            $parts,
         );
+    }
+
+    /**
+     * Returns the merge strategy of an `append` mapping: the one the manifest names, or the default for its file.
+     *
+     * @param FileMapping $mapping Mapping in the `append` mode.
+     *
+     * @return MergeStrategy Strategy that merges its stubs and takes their entries out.
+     */
+    public static function strategy(FileMapping $mapping): MergeStrategy
+    {
+        return $mapping->mergeStrategy !== null
+            ? StrategyResolver::forKind($mapping->mergeStrategy)
+            : StrategyResolver::for($mapping->destination);
     }
 }

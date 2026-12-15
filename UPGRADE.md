@@ -6,6 +6,23 @@ runs. Features that need neither are described in the [documentation](README.md#
 
 ## Upgrading from 0.6.x to 0.7.0
 
+### A provider cannot ship the root `composer.json` as a file
+
+In 0.6, a provider could map the root `composer.json` (or the file `COMPOSER` names) in `copy`, for example in the
+`append` mode. From 0.7.0 that destination is reserved, as `scaffold-lock.json` already was, and a provider that maps
+either fails to load on every command, before anything is written:
+`Destination "composer.json" is the root manifest of the project; a provider contributes to it through the "composer" key of its manifest.`
+Move what such a stub adds into the `composer` key of the manifest (see
+[Contributing to composer.json](docs/providers.md#contributing-to-composerjson)), which `add` writes and `remove` takes
+back. A provider that maps `scaffold-lock.json` used to fail only that file; it now fails to load like any other invalid
+manifest.
+
+### A provider listed twice in `allowed-packages` counts once
+
+In 0.6, a provider named more than once in `allowed-packages` was applied at each position unless some provider declared
+`extends`. From 0.7.0 it counts once, at its first position, in every command. Remove the repeated names; a project that
+relied on a later position must move the name there.
+
 ### A list in `extra.scaffold.layer` selects layers
 
 The release adds [groups of layers](docs/providers.md#groups-one-layer-of-each): a provider puts its layers in groups,
@@ -29,11 +46,78 @@ files only through its layers stopped the run. From 0.7.0 the list selects the l
 
 Before you upgrade, look for a list under `extra.scaffold.layer`. Replace it with the name of the layer you want, or
 take the entry out; otherwise the next run applies the layers it names, or stops when they are two layers without a
-group or a name the provider does not declare. A list of non-empty names is the only new form: an empty string, an empty
-list or a list with any other entry still selects nothing.
+group or a name the provider does not declare. A list of non-empty names is the only new form: an empty string or an
+empty list still selects nothing, and a list with any other entry stops the run for that provider with an error that
+names the entry.
+
+### A layer merges its `composer` sections with the provider's
+
+In 0.6, a `composer` section a layer declares replaced the section of the same name in the provider, so a layer that
+added one script dropped every script of the provider. From 0.7.0 the sections merge key by key: the layer adds its keys
+and wins on a key both give, a list included. A provider whose layer relied on dropping keys of the provider must leave
+those keys out of its own section. A project that already took such a layer gets the keys of the provider the next time
+`add` changes its selection.
+
+### `add` replaces the layer of a group
+
+In 0.6, `add <package> --layer=<other>` stopped when the project already took a layer of the provider, and named the
+`remove` to run first. From 0.7.0 it takes the new layer in place of the one of the same group, or of the one layer
+without a group, in one step, and shows the whole change in its plan.
 
 A provider that declares `group` or `requires-groups` needs scaffold 0.7: 0.6 rejects both keys as unknown. Raise the
 constraint of such a provider to `^0.7` when it starts using them.
+
+### `remove` takes the lines of the provider out of shared files
+
+In 0.6, `vendor/bin/scaffold remove <package>` left the lines the provider had added to an `append` or `prepend` file
+that another allowed provider also ships. From 0.7.0 those lines go, unless another allowed provider ships them too, as
+`remove --layer` takes out the lines of a layer: your lines stay, except a line of yours that is identical to one of the
+provider, which goes with it, since the two cannot be told apart. Run `remove` without `--yes` first: the plan shows the
+diff of each of those files. A file only the removed provider shipped is still an orphan for `prune`.
+
+`scaffold-lock.json` is deleted, instead of written with nothing in it, when a write would leave it recording nothing,
+as `prune --force` does after the last provider is removed. Commit the deletion.
+
+### `diff --exit-code` counts the files `status --exit-code` counts
+
+In 0.6, `diff --exit-code` exited with `1` for every file whose diff it printed, and with `0` for an orphan, so it could
+fail where `status --exit-code` passed and pass where it failed. From 0.7.0 both count the same tracked files:
+
+- A `preserve` file the project edited, and an adopted `preserve` file whose stub did not change, no longer make
+  `diff --exit-code` exit with `1`; `diff` still prints their difference to the stub.
+- An orphan makes `diff --exit-code` exit with `1`, as it makes `status --exit-code` exit with `1`; run `prune`.
+- An adopted file that its provider ships as `replace` now, which every run skips as user-modified, is `modified` in
+  `status`, or `conflict` once its stub changes, where 0.6 reported `synced`; `status --exit-code` exits with `1` for
+  it. Take the provider version with `reapply <file> --force`, or keep yours with `eject <file> --yes`.
+- An unmodified `replace` file that differs from its stub is `outdated` even when the stub did not change since the last
+  run, because the next run rewrites it.
+
+### `remove` waits for a provider that cannot be read
+
+In 0.6, `vendor/bin/scaffold remove <package>` took nothing back from `composer.json` while another allowed provider was
+not installed or could not be read, named every contribution the project still held, and removed the provider, leaving
+those values for you to review. From 0.7.0 it refuses and changes nothing:
+
+```text
+[scaffold] "acme/layer" cannot change while "acme/base" is allowed but not installed or cannot be read, since it may need what "acme/layer" contributes; run "composer require acme/base" or repair its manifest, or check extra.scaffold.allowed-packages, then run the command again.
+```
+
+Install or repair that provider, or take it out of `extra.scaffold.allowed-packages`, and run `remove` again: it then
+takes back what the provider contributed. `add` and `remove --layer` refuse a change of the selection of layers the same
+way; a first `add` of a provider is applied as before.
+
+### Commands that messages name quote their arguments
+
+A message that names a command to run writes a package, layer or file name the shell would split or expand in single
+quotes, so the command can be copied as it is: `scaffold eject 'my file.txt' --yes` where 0.6 printed
+`scaffold eject my file.txt --yes`. Names without such characters are written as before. A script that matches these
+messages for such names needs the quoted form.
+
+### `MergeStrategy` gained `remove()`
+
+`PHPForge\Scaffold\Merge\MergeStrategy` declares `remove(string $provider, string $consumer, array $kept): string`.
+Scaffold resolves only its own strategies, so this affects only code that implements the interface itself: add the
+method, returning `$consumer` unchanged when the strategy cannot take entries out.
 
 Raise the constraint to `^0.7` and run `composer update php-forge/scaffold`.
 

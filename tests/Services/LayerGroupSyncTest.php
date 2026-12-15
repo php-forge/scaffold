@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Services;
 
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
+use PHPForge\Scaffold\Exception\LayerSelectionException;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Manifest\{FileMapping, ManifestExpander, ManifestLoader, ManifestSchema, ProviderLayers};
 use PHPForge\Scaffold\Scaffold\{ExpectedState, MappingMerger, ScaffoldRunner};
-use PHPForge\Scaffold\Services\{AddService, ContributionRecord, RemoveService, SyncService};
+use PHPForge\Scaffold\Services\{AddService, ContributionRecord, RemoveService, StatusService, SyncService};
+use PHPForge\Scaffold\Services\{ProviderContributions, ProviderLines, RootManifest};
+use PHPForge\Scaffold\Tests\Provider\LayerGroupSyncProvider;
 use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, FileAssert, InspectionProject, TempDirectoryTrait};
 use stdClass;
 use Testo\Assert;
 use Testo\Codecov\Covers;
+use Testo\Data\DataProvider;
 use Testo\Test;
 
 use function array_keys;
@@ -21,6 +25,7 @@ use function file_get_contents;
 use function is_array;
 use function json_decode;
 use function json_encode;
+use function preg_match;
 use function str_contains;
 use function str_replace;
 
@@ -30,6 +35,8 @@ use const PHP_EOL;
 /**
  * Functional tests for the layers a project takes of several groups of one provider, through {@see SyncService},
  * {@see AddService} and {@see RemoveService}.
+ *
+ * {@see LayerGroupSyncProvider} for test case data providers.
  */
 #[Test]
 #[Covers(AddService::class)]
@@ -41,6 +48,11 @@ use const PHP_EOL;
 #[Covers(ProviderLayers::class)]
 #[Covers(RemoveService::class)]
 #[Covers(ScaffoldRunner::class)]
+#[Covers(ConsoleMessage::class)]
+#[Covers(LayerSelectionException::class)]
+#[Covers(ProviderContributions::class)]
+#[Covers(ProviderLines::class)]
+#[Covers(RootManifest::class)]
 final class LayerGroupSyncTest
 {
     use TempDirectoryTrait;
@@ -60,335 +72,27 @@ final class LayerGroupSyncTest
 
     JSON;
 
-    public function addLeavesASelectionOfTheSameLayersAsItIsWritten(): void
+    /**
+     * @param list<string> $layers Layers the project selects.
+     * @param string $layer Layer of the selection added again.
+     */
+    #[DataProvider(LayerGroupSyncProvider::class . '::orderedSelections')]
+    public function addLeavesASelectionOfTheSameLayersAsItIsWritten(array $layers, string $layer): void
     {
         $project = $this->project();
 
-        $results = [];
-
-        foreach ([['nginx', 'vscode'], ['xdebug', 'nginx']] as $layers) {
-            $project->file('composer.json', self::root($layers));
-
-            $results[] = [
-                (new AddService())->run(
-                    $project->context(),
-                    new BufferedOutputWriter(),
-                    'p/runtime',
-                    true,
-                    false,
-                    [$layers[1]],
-                ),
-                self::scaffold($this->tempDir)['layer'] ?? null,
-            ];
-        }
+        $project->file('composer.json', self::root($layers));
 
         Assert::same(
-            $results,
             [
-                [
-                    0,
-                    [
-                        'p/runtime' => [
-                            'nginx',
-                            'vscode',
-                        ],
-                    ],
-                ],
-                [
-                    0,
-                    [
-                        'p/runtime' => [
-                            'xdebug',
-                            'nginx',
-                        ],
-                    ],
-                ],
+                $project->change(new BufferedOutputWriter(), 'add', 'p/runtime', [$layer]),
+                self::scaffold($this->tempDir)['layer'] ?? null,
+            ],
+            [
+                0,
+                ['p/runtime' => $layers],
             ],
             'A list of the same layers in another order than the declaration must be left as it is written.',
-        );
-    }
-
-    public function addOfALayerOfAGroupTakenAfterALayerOfAnotherGroupIsRefused(): void
-    {
-        // `phpstorm` is declared, and selected, before the layer of the group `runtime` the project takes.
-        $project = $this->project()->file('composer.json', self::root(['phpstorm', 'nginx']));
-
-        $out = new BufferedOutputWriter();
-
-        Assert::same(
-            [
-                (new AddService())->run(
-                    $project->context(),
-                    $out,
-                    'p/runtime',
-                    true,
-                    false,
-                    ['frankenphp'],
-                ),
-                $out->stderrBuffer,
-                file_get_contents("{$this->tempDir}/composer.json"),
-            ],
-            [
-                1,
-                ConsoleMessage::ADD_LAYER_GROUP_TAKEN->getMessage(
-                    'p/runtime',
-                    'nginx',
-                    'runtime',
-                    'p/runtime',
-                    'nginx',
-                    'frankenphp',
-                ) . PHP_EOL,
-                self::root(['phpstorm', 'nginx']),
-            ],
-            'The layer of the group must be found past the layer of another group, and nothing must be written.',
-        );
-    }
-
-    public function addOfALayerOfAGroupTheProjectAlreadyTakesStopsAndNamesTheRemoveCommand(): void
-    {
-        $project = $this->project();
-
-        (new AddService())->run(
-            $project->context(),
-            new BufferedOutputWriter(),
-            'p/runtime',
-            true,
-            false,
-            ['nginx'],
-        );
-
-        $before = file_get_contents("{$this->tempDir}/composer.json");
-
-        $taken = new BufferedOutputWriter();
-        $ungrouped = new BufferedOutputWriter();
-
-        Assert::same(
-            [
-                (new AddService())->run(
-                    $project->context(),
-                    $taken,
-                    'p/runtime',
-                    true,
-                    false,
-                    ['frankenphp'],
-                ),
-                $taken->stderrBuffer,
-                file_get_contents("{$this->tempDir}/composer.json"),
-                (new AddService())->run(
-                    $project->context(),
-                    $ungrouped,
-                    'p/runtime',
-                    true,
-                    false,
-                    ['tailwind'],
-                ),
-                $ungrouped->stderrBuffer,
-            ],
-            [
-                1,
-                ConsoleMessage::ADD_LAYER_GROUP_TAKEN_PROVIDER->getMessage(
-                    'p/runtime',
-                    'nginx',
-                    'runtime',
-                    'p/runtime',
-                    'p/runtime',
-                    '--layer=frankenphp',
-                    'frankenphp',
-                ) . PHP_EOL,
-                $before,
-                1,
-                Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
-                    'p/runtime',
-                    'The provider has no layer "tailwind". Available layers: vscode, phpstorm, nginx, frankenphp, '
-                    . 'xdebug.',
-                ) . PHP_EOL,
-            ],
-            'A layer of a taken group must be refused, and a layer the provider does not declare must fail to load.',
-        );
-        Assert::same(
-            [
-                (new RemoveService())->run(
-                    $project->context(),
-                    new BufferedOutputWriter(),
-                    'p/runtime',
-                    true,
-                ),
-                (new AddService())->run(
-                    $project->context(),
-                    new BufferedOutputWriter(),
-                    'p/runtime',
-                    true,
-                    false,
-                    ['frankenphp'],
-                ),
-                self::scaffold($this->tempDir)['layer'] ?? null,
-            ],
-            [
-                0,
-                0,
-                ['p/runtime' => 'frankenphp'],
-            ],
-            'The commands the refusal names must take the new layer.',
-        );
-    }
-
-    public function addOfALayerOfATakenGroupNamesCommandsThatSucceed(): void
-    {
-        $project = $this->project();
-
-        $manifest = (string) file_get_contents("{$this->tempDir}/vendor/p/runtime/composer.json");
-
-        $results = [];
-
-        foreach (
-            [
-                'nginx with an independent layer' => [['nginx', 'phpstorm'], false, 'nginx', 'frankenphp', []],
-                'nginx with layers that require its group' => [
-                    ['nginx', 'vscode', 'xdebug'],
-                    false,
-                    'nginx',
-                    'frankenphp',
-                    ['vscode', 'frankenphp', 'xdebug'],
-                ],
-                'phpstorm with layers whose required group stays' => [
-                    ['phpstorm', 'nginx', 'xdebug'],
-                    false,
-                    'phpstorm',
-                    'vscode',
-                    [],
-                ],
-                'nginx alone, provider with files of its own' => [['nginx'], true, 'nginx', 'frankenphp', []],
-            ] as [$selected, $own, $taken, $asked, $whole]
-        ) {
-            $project->file('composer.json', self::root($selected));
-
-            if ($own) {
-                // The same provider with files of its own.
-                $project->file(
-                    'vendor/p/runtime/composer.json',
-                    str_replace('"scaffold":{', '"scaffold":{"copy":["layers/xdebug/docker"],', $manifest),
-                );
-            }
-
-            $out = new BufferedOutputWriter();
-
-            $code = (new AddService())->run(
-                $project->context(),
-                $out,
-                'p/runtime',
-                true,
-                false,
-                [$asked],
-            );
-
-            // What the refusal names is run as it is written: the layer dropped alone, or the provider removed and
-            // added again with the whole selection.
-            $followed = $whole === []
-                ? [
-                    (new RemoveService())->run(
-                        $project->context(),
-                        new BufferedOutputWriter(),
-                        'p/runtime',
-                        true,
-                        false,
-                        $taken,
-                    ),
-                    (new AddService())->run(
-                        $project->context(),
-                        new BufferedOutputWriter(),
-                        'p/runtime',
-                        true,
-                        false,
-                        [$asked],
-                    ),
-                ]
-                : [
-                    (new RemoveService())->run(
-                        $project->context(),
-                        new BufferedOutputWriter(),
-                        'p/runtime',
-                        true,
-                    ),
-                    (new AddService())->run(
-                        $project->context(),
-                        new BufferedOutputWriter(),
-                        'p/runtime',
-                        true,
-                        false,
-                        $whole,
-                    ),
-                ];
-
-            $results[] = [
-                $code,
-                $out->stderrBuffer,
-                ...$followed,
-                self::scaffold($this->tempDir)['layer'] ?? null,
-            ];
-        }
-
-        Assert::same(
-            $results,
-            [
-                [
-                    1,
-                    ConsoleMessage::ADD_LAYER_GROUP_TAKEN->getMessage(
-                        'p/runtime',
-                        'nginx',
-                        'runtime',
-                        'p/runtime',
-                        'nginx',
-                        'frankenphp',
-                    ) . PHP_EOL,
-                    0,
-                    0,
-                    ['p/runtime' => ['phpstorm', 'frankenphp']],
-                ],
-                [
-                    1,
-                    ConsoleMessage::ADD_LAYER_GROUP_TAKEN_PROVIDER->getMessage(
-                        'p/runtime',
-                        'nginx',
-                        'runtime',
-                        'p/runtime',
-                        'p/runtime',
-                        '--layer=vscode --layer=frankenphp --layer=xdebug',
-                        'frankenphp',
-                    ) . PHP_EOL,
-                    0,
-                    0,
-                    ['p/runtime' => ['vscode', 'frankenphp', 'xdebug']],
-                ],
-                [
-                    1,
-                    ConsoleMessage::ADD_LAYER_GROUP_TAKEN->getMessage(
-                        'p/runtime',
-                        'phpstorm',
-                        'ide',
-                        'p/runtime',
-                        'phpstorm',
-                        'vscode',
-                    ) . PHP_EOL,
-                    0,
-                    0,
-                    ['p/runtime' => ['vscode', 'nginx', 'xdebug']],
-                ],
-                [
-                    1,
-                    ConsoleMessage::ADD_LAYER_GROUP_TAKEN->getMessage(
-                        'p/runtime',
-                        'nginx',
-                        'runtime',
-                        'p/runtime',
-                        'nginx',
-                        'frankenphp',
-                    ) . PHP_EOL,
-                    0,
-                    0,
-                    ['p/runtime' => 'frankenphp'],
-                ],
-            ],
-            'Each refusal must name commands that succeed and leave the new layer selected.',
         );
     }
 
@@ -460,16 +164,16 @@ final class LayerGroupSyncTest
                 ],
                 0,
                 ConsoleMessage::ADD_NOTHING_TO_ADD->getMessage('p/runtime') . PHP_EOL,
-                '{"created":[["config"],["config","allow-plugins"],["require"],["scripts"],["require-dev"]],"entries":['
+                '{"created":[["config"],["config","allow-plugins"],["require-dev"],["require"],["scripts"]],"entries":['
                 . '{"path":["extra","runtime"],"value":"p\/runtime","providers":["p\/runtime"]},'
-                . '{"path":["config","allow-plugins","x\/nginx"],"value":true,"providers":["p\/runtime"]},'
-                . '{"path":["config","allow-plugins","x\/shared"],"value":true,"providers":["p\/runtime"]},'
-                . '{"path":["require","x\/nginx"],"value":"^1.0","providers":["p\/runtime"]},'
-                . '{"path":["scripts","serve"],"value":"nginx serve","providers":["p\/runtime"]},'
                 . '{"path":["config","allow-plugins","x\/vscode"],"value":true,"providers":["p\/runtime#vscode"]},'
-                . '{"path":["require-dev","x\/vscode"],"value":"^1.0","providers":["p\/runtime#vscode"]}]}',
+                . '{"path":["require-dev","x\/vscode"],"value":"^1.0","providers":["p\/runtime#vscode"]},'
+                . '{"path":["config","allow-plugins","x\/nginx"],"value":true,"providers":["p\/runtime#nginx"]},'
+                . '{"path":["config","allow-plugins","x\/shared"],"value":true,"providers":["p\/runtime#nginx"]},'
+                . '{"path":["require","x\/nginx"],"value":"^1.0","providers":["p\/runtime#nginx"]},'
+                . '{"path":["scripts","serve"],"value":"nginx serve","providers":["p\/runtime#nginx"]}]}',
             ],
-            'One layer is a name owned by the package; a second makes a list owned per layer; a repeat adds nothing.',
+            'One layer is owned by the package; a second records each layer as a fresh add of both; a repeat adds nothing.',
         );
         Assert::string($second->stdoutBuffer)->contains(
             ConsoleMessage::ADD_PLUGIN->getMessage('p/runtime', 'x/vscode') . PHP_EOL,
@@ -1026,19 +730,19 @@ final class LayerGroupSyncTest
                 0,
                 [
                     'allow-plugins' => [
-                        'x/shared' => true,
                         'x/base' => true,
                         'x/nginx' => true,
+                        'x/shared' => true,
                     ],
                 ],
                 ['p/runtime' => 'nginx'],
                 '{"created":[["config"],["config","allow-plugins"],["require"],["scripts"]],"entries":['
-                . '{"path":["extra","runtime"],"value":"p\\/runtime","providers":["p\\/runtime"]},'
-                . '{"path":["config","allow-plugins","x\\/shared"],"value":true,"providers":["p\\/runtime"]},'
                 . '{"path":["config","allow-plugins","x\\/base"],"value":true,"providers":["p\\/base"]},'
-                . '{"path":["config","allow-plugins","x\\/nginx"],"value":true,"providers":["p\\/runtime#nginx"]},'
-                . '{"path":["require","x\\/nginx"],"value":"^1.0","providers":["p\\/runtime#nginx"]},'
-                . '{"path":["scripts","serve"],"value":"nginx serve","providers":["p\\/runtime#nginx"]}]}',
+                . '{"path":["extra","runtime"],"value":"p\\/runtime","providers":["p\\/runtime"]},'
+                . '{"path":["config","allow-plugins","x\\/nginx"],"value":true,"providers":["p\\/runtime"]},'
+                . '{"path":["config","allow-plugins","x\\/shared"],"value":true,"providers":["p\\/runtime"]},'
+                . '{"path":["require","x\\/nginx"],"value":"^1.0","providers":["p\\/runtime"]},'
+                . '{"path":["scripts","serve"],"value":"nginx serve","providers":["p\\/runtime"]}]}',
             ],
             'Only what the dropped layer alone contributes must go; the rest stays, owned by who contributes it.',
         );
@@ -1121,11 +825,11 @@ final class LayerGroupSyncTest
                     'scripts' => ['serve' => 'nginx serve'],
                 ],
                 '{"created":[["config"],["config","allow-plugins"],["require"],["scripts"]],"entries":['
-                . '{"path":["extra","runtime"],"value":"p\/runtime","providers":["p\/runtime"]},'
-                . '{"path":["config","allow-plugins","x\/nginx"],"value":true,"providers":["p\/runtime"]},'
-                . '{"path":["config","allow-plugins","x\/shared"],"value":true,"providers":["p\/runtime"]},'
-                . '{"path":["require","x\/nginx"],"value":"^1.0","providers":["p\/runtime"]},'
-                . '{"path":["scripts","serve"],"value":"nginx serve","providers":["p\/runtime"]}]}',
+                . '{"path":["extra","runtime"],"value":"p\\/runtime","providers":["p\\/runtime"]},'
+                . '{"path":["config","allow-plugins","x\\/nginx"],"value":true,"providers":["p\\/runtime#nginx"]},'
+                . '{"path":["config","allow-plugins","x\\/shared"],"value":true,"providers":["p\\/runtime#nginx"]},'
+                . '{"path":["require","x\\/nginx"],"value":"^1.0","providers":["p\\/runtime#nginx"]},'
+                . '{"path":["scripts","serve"],"value":"nginx serve","providers":["p\\/runtime#nginx"]}]}',
             ],
             'Only the entries of the dropped layer must leave composer.json and the record, with its selection.',
         );
@@ -1144,8 +848,8 @@ final class LayerGroupSyncTest
         );
         FileAssert::contentSame(
             "{$this->tempDir}/.gitignore",
-            "/runtime/\n\n/.vscode/*\n",
-            'A file the layers add to must keep its lines, as the file of a removed provider does.',
+            "/runtime/\n",
+            'A file the layers add to must lose the lines only the dropped layer ships.',
         );
 
         $last = new BufferedOutputWriter();
@@ -1254,7 +958,7 @@ final class LayerGroupSyncTest
                     'shared' => 'shared',
                 ],
                 true,
-                '{"created":[["config"],["scripts"]],"entries":['
+                '{"created":[["config"]],"entries":['
                 . '{"path":["config","sort-packages"],"value":true,"providers":["p\\/one"]},'
                 . '{"path":["scripts","shared"],"value":"shared","providers":["p\\/one"]}]}',
             ],
@@ -1433,169 +1137,216 @@ final class LayerGroupSyncTest
         );
     }
 
-    public function requirementOfOnePackageInBothSectionsStopsTheAddOnlyBetweenTwoLayers(): void
-    {
-        $results = [];
-
-        foreach (
-            [
-                'two layers' => [
-                    [],
-                    ['require' => ['x/tool' => '^1.0']],
-                    ['require-dev' => ['x/tool' => '^2.0']],
-                ],
-                'two layers, development first' => [
-                    [],
-                    ['require-dev' => ['x/tool' => '^2.0']],
-                    ['require' => ['x/tool' => '^1.0']],
-                ],
-                'provider and layer' => [
-                    ['require' => ['x/tool' => '^1.0']],
-                    ['require-dev' => ['x/tool' => '^2.0']],
-                    [],
-                ],
-                'layer and provider' => [
-                    ['require-dev' => ['x/tool' => '^2.0']],
-                    ['require' => ['x/tool' => '^1.0']],
-                    [],
-                ],
-                'one layer' => [
-                    [],
+    /**
+     * @param array<string, mixed> $base Composer section of the provider.
+     * @param array<string, mixed> $one Composer section of the layer `a`.
+     * @param array<string, mixed> $two Composer section of the layer `b`.
+     * @param list<string> $conflict Layers named by the conflict, in order; empty when the add succeeds.
+     */
+    #[DataProvider(LayerGroupSyncProvider::class . '::requirementConflicts')]
+    public function requirementOfOnePackageInBothSectionsStopsTheAddOnlyBetweenTwoLayers(
+        array $base,
+        array $one,
+        array $two,
+        array $conflict,
+    ): void {
+        $project = $this->project()
+            ->file(
+                'vendor/p/req/composer.json',
+                json_encode(
                     [
-                        'require' => ['x/tool' => '^1.0'],
-                        'require-dev' => ['x/tool' => '^2.0'],
-                    ],
-                    [],
-                ],
-            ] as [$base, $one, $two]
-        ) {
-            $project = $this->project()
-                ->file(
-                    'vendor/p/req/composer.json',
-                    json_encode(
-                        [
-                            'name' => 'p/req',
-                            'extra' => [
-                                'scaffold' => [
-                                    'copy' => ['stubs'],
-                                    'composer' => $base,
-                                    'layers' => [
-                                        'a' => [
-                                            'group' => 'one',
-                                            'composer' => $one,
-                                        ],
-                                        'b' => [
-                                            'group' => 'two',
-                                            'composer' => $two,
-                                        ],
+                        'name' => 'p/req',
+                        'extra' => [
+                            'scaffold' => [
+                                'copy' => ['stubs'],
+                                'composer' => $base,
+                                'layers' => [
+                                    'a' => [
+                                        'group' => 'one',
+                                        'composer' => $one,
+                                    ],
+                                    'b' => [
+                                        'group' => 'two',
+                                        'composer' => $two,
                                     ],
                                 ],
                             ],
                         ],
-                        JSON_THROW_ON_ERROR,
-                    ),
-                )
-                ->file('vendor/p/req/stubs/r.txt', "r\n")
-                ->file('composer.json', self::ROOT)
-                ->installed(
-                    [
-                        'p/runtime' => '1.0.0',
-                        'p/req' => '1.0.0',
                     ],
-                );
-
-            $out = new BufferedOutputWriter();
-
-            $results[] = [
-                (new AddService())->run(
-                    $project->context(),
-                    $out,
-                    'p/req',
-                    true,
-                    false,
-                    [
-                        'b',
-                        'a',
-                    ],
+                    JSON_THROW_ON_ERROR,
                 ),
-                $out->stderrBuffer,
-            ];
-        }
+            )
+            ->file('vendor/p/req/stubs/r.txt', "r\n")
+            ->file('composer.json', self::ROOT)
+            ->installed(
+                [
+                    'p/runtime' => '1.0.0',
+                    'p/req' => '1.0.0',
+                ],
+            );
+
+        $out = new BufferedOutputWriter();
 
         Assert::same(
-            $results,
             [
-                [
-                    1,
-                    Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
-                        'p/req',
-                        Message::MANIFEST_LAYER_REQUIREMENT_CONFLICT->getMessage('a', 'b', 'x/tool'),
-                    ) . PHP_EOL,
-                ],
-                [
-                    1,
-                    Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
-                        'p/req',
-                        Message::MANIFEST_LAYER_REQUIREMENT_CONFLICT->getMessage('b', 'a', 'x/tool'),
-                    ) . PHP_EOL,
-                ],
-                [0, ''],
-                [0, ''],
-                [0, ''],
+                $project->change($out, 'add', 'p/req', ['b', 'a']),
+                $out->stderrBuffer,
             ],
-            'Only two layers that require one package in both sections must stop the add.',
+            $conflict === []
+                ? [0, '']
+                : [
+                    1,
+                    Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
+                        'p/req',
+                        Message::MANIFEST_LAYER_REQUIREMENT_CONFLICT->getMessage(...[...$conflict, 'x/tool']),
+                    ) . PHP_EOL,
+                ],
+            'Only two layers that require one package in both sections may stop the add.',
         );
     }
 
-    public function selectionsTheProviderCannotHonourFailTheRun(): void
+    /**
+     * Ensures a selection that lacks groups its layers require names the command that repairs it, one `add` that takes
+     * a layer of each group when every group offers one, and that command repairs it.
+     *
+     * @param array<string, array<string, mixed>> $layers Layers the provider declares.
+     * @param bool $own Whether the provider ships a file of its own.
+     * @param list<string> $selected Layers the project selects.
+     * @param string $hint Hint `sync` prints.
+     * @param string $command Command the hint names, `add` or `remove`.
+     * @param list<string> $given Layers given to the command.
+     * @param string $selection Selection left, encoded as JSON.
+     */
+    #[DataProvider(LayerGroupSyncProvider::class . '::incompleteSelections')]
+    public function selectionLeftWithoutRequiredGroupsIsRepairedByTheCommandItsHintNames(
+        array $layers,
+        bool $own,
+        array $selected,
+        string $hint,
+        string $command,
+        array $given,
+        string $selection,
+    ): void {
+        $project = (new InspectionProject($this->tempDir))
+            ->file('composer.json', self::root($selected))
+            ->installed(['p/runtime' => '1.0.0'])
+            ->file('vendor/p/runtime/own.txt', "own\n")
+            ->file(
+                'vendor/p/runtime/composer.json',
+                json_encode(
+                    [
+                        'name' => 'p/runtime',
+                        'extra' => [
+                            'scaffold' => [
+                                ...($own ? ['copy' => [['from' => 'own.txt', 'to' => 'own.txt']]] : []),
+                                'layers' => $layers,
+                            ],
+                        ],
+                    ],
+                    JSON_THROW_ON_ERROR,
+                ),
+            );
+
+        foreach (array_keys($layers) as $name) {
+            $project->file("vendor/p/runtime/{$name}.txt", "{$name}\n");
+        }
+
+        $out = new BufferedOutputWriter();
+
+        (new SyncService())->run($project->context(), $out);
+
+        Assert::same(
+            [
+                preg_match('/^\[scaffold\] Run "[^\r\n]*/m', $out->stderrBuffer, $named) === 1 ? $named[0] : '',
+                $project->change(new BufferedOutputWriter(), $command, 'p/runtime', $given),
+                json_encode(self::scaffold($this->tempDir)['layer'] ?? null),
+                (new SyncService())->run($project->context(), new BufferedOutputWriter()),
+            ],
+            [
+                $hint,
+                0,
+                $selection,
+                0,
+            ],
+            'The hint must name the command that repairs the selection, and that command must repair it.',
+        );
+    }
+
+    /**
+     * @param list<string> $selected Layers the project selects.
+     * @param string $command Command that repairs the selection, `add` or `remove`, the one the hint names.
+     * @param list<string> $layers Layers given to the command, one of those the hint lists for `add`.
+     * @param string $hint Hint `status` prints; empty when it names no command.
+     * @param string $selection Selection left, encoded as JSON.
+     */
+    #[DataProvider(LayerGroupSyncProvider::class . '::staleSelections')]
+    public function selectionsLeftStaleByAProviderUpdateAreRepairedByOneCommand(
+        array $selected,
+        string $command,
+        array $layers,
+        string $hint,
+        string $selection,
+    ): void {
+        $project = $this->project();
+
+        $project->file('composer.json', self::root($selected));
+
+        $status = new BufferedOutputWriter();
+
+        (new StatusService())->run($project->context(), $status);
+
+        Assert::same(
+            [
+                preg_match('/^\[scaffold\] Run "[^\r\n]*/m', $status->stderrBuffer, $named) === 1 ? $named[0] : '',
+                $project->change(
+                    new BufferedOutputWriter(),
+                    $command,
+                    'p/runtime',
+                    $layers,
+                ),
+                json_encode(self::scaffold($this->tempDir)['layer'] ?? null),
+                (new SyncService())->run(
+                    $project->context(),
+                    new BufferedOutputWriter(),
+                ),
+            ],
+            [
+                $hint,
+                0,
+                $selection,
+                0,
+            ],
+            'Status must name the command that repairs the selection, and that command must repair it.',
+        );
+    }
+
+    /**
+     * @param list<string> $layers Layers the project selects.
+     * @param string $reason Error of the manifest that cannot honour the selection.
+     * @param string $hint Hint that names the command repairing the selection.
+     */
+    #[DataProvider(LayerGroupSyncProvider::class . '::unhonouredSelections')]
+    public function selectionsTheProviderCannotHonourFailTheRun(array $layers, string $reason, string $hint): void
     {
         $project = $this->project();
 
-        $results = [];
+        $project->file('composer.json', self::root($layers));
 
-        foreach ([['nginx', 'frankenphp'], ['nginx', 'tailwind'], ['vscode']] as $layers) {
-            $project->file('composer.json', self::root($layers));
+        $out = new BufferedOutputWriter();
 
-            $out = new BufferedOutputWriter();
-
-            $results[] = [
+        Assert::same(
+            [
                 (new SyncService())->run(
                     $project->context(),
                     $out,
                 ),
                 $out->stderrBuffer,
-            ];
-        }
-
-        Assert::same(
-            $results,
-            [
-                [
-                    1,
-                    Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
-                        'p/runtime',
-                        Message::MANIFEST_LAYER_GROUP_MANY->getMessage('nginx', 'frankenphp', 'runtime'),
-                    ) . PHP_EOL,
-                ],
-                [
-                    1,
-                    Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
-                        'p/runtime',
-                        Message::MANIFEST_LAYER_UNKNOWN->getMessage(
-                            'tailwind',
-                            'vscode, phpstorm, nginx, frankenphp, xdebug',
-                        ),
-                    ) . PHP_EOL,
-                ],
-                [
-                    1,
-                    Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
-                        'p/runtime',
-                        Message::MANIFEST_LAYER_GROUP_MISSING->getMessage('vscode', 'runtime', 'nginx, frankenphp'),
-                    ) . PHP_EOL,
-                ],
             ],
-            'Two layers of one group, an unknown layer and a missing required group must each fail the run.',
+            [
+                1,
+                Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage('p/runtime', $reason) . PHP_EOL . $hint . PHP_EOL,
+            ],
+            'The stale selection must fail the run and name the command that repairs it.',
         );
     }
 
