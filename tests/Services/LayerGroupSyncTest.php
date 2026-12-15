@@ -1230,7 +1230,7 @@ final class LayerGroupSyncTest
 
         Assert::same(
             [
-                preg_match('/^\[scaffold\] Run ".*$/m', $status->stderrBuffer, $named) === 1 ? $named[0] : '',
+                preg_match('/^\[scaffold\] Run "[^\r\n]*/m', $status->stderrBuffer, $named) === 1 ? $named[0] : '',
                 $project->change(
                     new BufferedOutputWriter(),
                     $command,
