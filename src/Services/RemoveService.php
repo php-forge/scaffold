@@ -141,7 +141,7 @@ final class RemoveService
                         $package,
                         $layer,
                         $document,
-                        $dropped['contributions'],
+                        $dropped['kept'],
                         [
                             $package => $dropped['kept'],
                             ...$remaining,

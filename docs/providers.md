@@ -167,6 +167,10 @@ laid over it in the order the provider declares them, whatever the order of the 
   across [providers](#layering-on-another-provider): the stub of the earlier layer is merged first. Any other
   destination two layers ship stops the run:
   `The layers "nginx" and "xdebug" both ship "compose.yaml"; two layers ship one file only when both add to it in the "append" or "prepend" mode.`
+- That check sees only the modes of the provider that ships the layers: declare `append` or `prepend` for the
+  destination in its `modes`, or in both layers. A mode the destination would inherit from a provider it
+  [extends](#layering-on-another-provider) is applied later, so two layers that leave the mode undeclared stop the run
+  with the message above, although one layer alone inherits the mode.
 - Two selected layers that declare one pattern of `modes` or `merge` give it the same value; two spellings of a pattern,
   such as `./.gitignore` and `.gitignore`, are one pattern. Different values stop the run:
   `The layers "nginx" and "vscode" declare different values for the pattern ".gitignore" of "modes".`

@@ -532,9 +532,13 @@ vendor/bin/scaffold remove acme/starter-runtime --layer=vscode --yes
   away. The sync then treats the files only that layer shipped as orphans, as above.
 - A file the layer added to in the `append` or `prepend` mode keeps the lines the layer added, because those modes never
   remove lines (see [Several providers, one file](modes.md#several-providers-one-file)). Delete them by hand.
-- What `add` recorded for the layer is taken back by the rules above. An entry recorded for the provider while the
-  project took only that layer is taken back too, unless the provider with its other layers, or another allowed
-  provider, still contributes it.
+- What `add` recorded for the layer is taken back by the rules above. An entry recorded for the provider itself, as
+  `add` records what one selected layer writes, is taken back too, unless the provider with the layers that stay, or
+  another allowed provider, still contributes it; a value you changed stays and is named.
+- A value the layer gave to a key that the provider also declares stays, since the provider still contributes that key,
+  and the provider entries the layer replaced are not written. Run `vendor/bin/scaffold add <package> --yes` afterwards:
+  it adds the entries the project lacks and names the value it keeps, for example
+  `[scaffold] composer.json keeps its own "scripts.build"; the value "acme/starter-runtime" contributes is not taken.`
 - It refuses, and changes nothing, when another layer the project takes requires the group of the layer, when the
   project does not take the layer, and when the layer is the only one of a provider that ships files only through its
   layers:

@@ -228,15 +228,16 @@ final class ContributionRecord
     /**
      * Takes out of `$document` what the record holds for one layer of `$provider` and the project has not changed.
      *
-     * An entry recorded for the layer, or recorded for the provider before the project took several of its layers and
-     * contributed by the layer, leaves its record. One that other names still record stays, recorded for them; one
-     * that a provider in `$remaining` contributes stays, recorded for the first such provider. The rest is taken back
-     * as {@see self::takeBack()} does.
+     * An entry recorded for the layer leaves its record, and so does one recorded for the provider itself, by a
+     * selection of one layer or before the project took several, unless the provider with the layers the project keeps
+     * still contributes it: the record cannot tell which part of the provider wrote it. One that other names still
+     * record stays, recorded for them; one that a provider in `$remaining` contributes stays, recorded for the first
+     * such provider. The rest is taken back as {@see self::takeBack()} does.
      *
      * @param string $provider Composer package name of the provider.
      * @param string $layer Layer of the provider the project drops.
      * @param stdClass $document Decoded `composer.json` of the project; changed in place.
-     * @param stdClass $contributions Decoded contributions of the layer, keyed by section.
+     * @param stdClass $kept Decoded contributions of the provider with the layers the project keeps, keyed by section.
      * @param array<string, stdClass|null> $remaining Contributions of the provider with the layers the project keeps,
      * and of every other provider the project allows, keyed by name; `null` for one whose contributions cannot be
      * read.
@@ -247,7 +248,7 @@ final class ContributionRecord
         string $provider,
         string $layer,
         stdClass $document,
-        stdClass $contributions,
+        stdClass $kept,
         array $remaining,
     ): array {
         $apply = !in_array(null, $remaining, true);
@@ -262,7 +263,7 @@ final class ContributionRecord
                 array_filter(
                     $entry['providers'],
                     static fn(string $name): bool => $name !== $owner
-                        && ($name !== $provider || !self::contributes($contributions, $entry)),
+                        && ($name !== $provider || self::contributes($kept, $entry)),
                 ),
             );
 

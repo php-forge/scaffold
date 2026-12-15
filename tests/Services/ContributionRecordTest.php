@@ -210,7 +210,8 @@ final class ContributionRecordTest
 
     /**
      * Ensures taking back one layer drops the entries recorded for it, and the entries recorded for its provider that
-     * the layer contributes, keeping what other names record or other contributions hold.
+     * the provider with the kept layers no longer contributes, keeping what other names record or other contributions
+     * hold, and naming a value the project changed.
      *
      * @param array<string, string|null> $remaining Contributions of the provider with the kept layers and of the other
      * providers as JSON, keyed by name.
@@ -220,7 +221,7 @@ final class ContributionRecordTest
     public function takeBackLayerFollowsTheLayerAndWhatStays(
         string $lock,
         string $document,
-        string $contributions,
+        string $kept,
         array $remaining,
         string $expected,
         array $named,
@@ -229,16 +230,16 @@ final class ContributionRecordTest
         $record = ContributionRecord::fromLock(self::decode($lock));
 
         $current = self::decode($document);
-        $layer = self::decode($contributions);
+        $provider = self::decode($kept);
 
         $result = null;
 
-        if ($current instanceof stdClass && $layer instanceof stdClass) {
+        if ($current instanceof stdClass && $provider instanceof stdClass) {
             $result = $record->takeBackLayer(
                 'p/a',
                 'x',
                 $current,
-                $layer,
+                $provider,
                 array_map(
                     static function (string|null $json): stdClass|null {
                         $decoded = $json === null ? null : self::decode($json);

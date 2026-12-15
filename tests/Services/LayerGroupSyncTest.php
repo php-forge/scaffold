@@ -21,6 +21,8 @@ use function file_get_contents;
 use function is_array;
 use function json_decode;
 use function json_encode;
+use function str_contains;
+use function str_replace;
 
 use const JSON_THROW_ON_ERROR;
 use const PHP_EOL;
@@ -103,6 +105,42 @@ final class LayerGroupSyncTest
                 ],
             ],
             'A list of the same layers in another order than the declaration must be left as it is written.',
+        );
+    }
+
+    public function addOfALayerOfAGroupTakenAfterALayerOfAnotherGroupIsRefused(): void
+    {
+        // `phpstorm` is declared, and selected, before the layer of the group `runtime` the project takes.
+        $project = $this->project()->file('composer.json', self::root(['phpstorm', 'nginx']));
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            [
+                (new AddService())->run(
+                    $project->context(),
+                    $out,
+                    'p/runtime',
+                    true,
+                    false,
+                    ['frankenphp'],
+                ),
+                $out->stderrBuffer,
+                file_get_contents("{$this->tempDir}/composer.json"),
+            ],
+            [
+                1,
+                ConsoleMessage::ADD_LAYER_GROUP_TAKEN->getMessage(
+                    'p/runtime',
+                    'nginx',
+                    'runtime',
+                    'p/runtime',
+                    'nginx',
+                    'frankenphp',
+                ) . PHP_EOL,
+                self::root(['phpstorm', 'nginx']),
+            ],
+            'The layer of the group must be found past the layer of another group, and nothing must be written.',
         );
     }
 
@@ -1141,6 +1179,86 @@ final class LayerGroupSyncTest
             ],
             'One layer left must be written as its name, and the last layer of a provider that ships only layers '
             . 'must stay.',
+        );
+    }
+
+    public function removeOfALayerTakesBackWhatItsProviderRecordedUnlessWhatStaysContributesIt(): void
+    {
+        $manifest = static fn(array $x): string => json_encode(
+            [
+                'name' => 'p/one',
+                'extra' => [
+                    'scaffold' => [
+                        'copy' => ['stubs'],
+                        'composer' => ['config' => ['sort-packages' => true]],
+                        'layers' => [
+                            'x' => [
+                                'group' => 'one',
+                                'composer' => ['scripts' => $x],
+                            ],
+                            'y' => [
+                                'group' => 'two',
+                                'composer' => ['scripts' => ['shared' => 'shared']],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            JSON_THROW_ON_ERROR,
+        );
+
+        $project = $this->project()
+            ->file(
+                'vendor/p/one/composer.json',
+                $manifest(['legacy' => 'x legacy', 'edited' => 'x edited', 'shared' => 'shared']),
+            )
+            ->file('vendor/p/one/stubs/one.txt', "one\n")
+            ->installed(
+                [
+                    'p/runtime' => '1.0.0',
+                    'p/one' => '1.0.0',
+                ],
+            );
+
+        $add = new AddService();
+
+        // One layer is recorded under the package name, as before groups; the second layer writes nothing new.
+        $add->run($project->context(), new BufferedOutputWriter(), 'p/one', true, false, ['x']);
+        $add->run($project->context(), new BufferedOutputWriter(), 'p/one', true, false, ['y']);
+
+        // A provider update takes `legacy` out of the layer, and the project changes `edited`.
+        $project->file('vendor/p/one/composer.json', $manifest(['edited' => 'x edited', 'shared' => 'shared']));
+        $project->file(
+            'composer.json',
+            str_replace('"x edited"', '"mine"', (string) file_get_contents("{$this->tempDir}/composer.json")),
+        );
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            [
+                (new RemoveService())->run($project->context(), $out, 'p/one', true, false, 'x'),
+                self::document($this->tempDir)['config'] ?? null,
+                self::document($this->tempDir)['scripts'] ?? null,
+                str_contains(
+                    $out->stdoutBuffer,
+                    ConsoleMessage::REMOVE_CONTRIBUTION_LEFT->getMessage('scripts.edited', 'p/one'),
+                ),
+                json_encode($project->lock()->composer()),
+            ],
+            [
+                0,
+                ['sort-packages' => true],
+                [
+                    'edited' => 'mine',
+                    'shared' => 'shared',
+                ],
+                true,
+                '{"created":[["config"],["scripts"]],"entries":['
+                . '{"path":["config","sort-packages"],"value":true,"providers":["p\\/one"]},'
+                . '{"path":["scripts","shared"],"value":"shared","providers":["p\\/one"]}]}',
+            ],
+            'What the provider and the kept layer contribute must stay, an edited value must be named, the rest must go.',
         );
     }
 
