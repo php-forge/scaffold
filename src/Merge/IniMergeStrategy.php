@@ -39,6 +39,39 @@ use function trim;
 final class IniMergeStrategy extends AbstractLineMergeStrategy
 {
     /**
+     * Identifies a line as the merge reads it: a header by its section, a key line by its section and its text, and a
+     * comment by its text.
+     *
+     * @param list<string> $lines Lines without terminators.
+     *
+     * @return array<int, string|null> Identity of each line; `null` for a blank line.
+     */
+    protected function identify(array $lines): array
+    {
+        $section = '';
+        $identities = [];
+
+        foreach ($lines as $index => $line) {
+            $trimmed = trim($line);
+
+            $id = self::sectionId($trimmed);
+
+            if ($id !== null) {
+                $section = $id;
+            }
+
+            $identities[$index] = match (true) {
+                $trimmed === '' => null,
+                $id !== null => "\0{$id}",
+                self::isComment($trimmed) => $trimmed,
+                default => "{$section}\0{$trimmed}",
+            };
+        }
+
+        return $identities;
+    }
+
+    /**
      * Plans missing preamble keys, missing keys inside existing sections and missing sections appended whole.
      *
      * @param list<string> $provider Provider lines.
@@ -123,6 +156,30 @@ final class IniMergeStrategy extends AbstractLineMergeStrategy
             'insertAfter' => $insertAfter,
             'blocks' => $blocks,
         ];
+    }
+
+    /**
+     * Keeps a header whose section still holds a line of the consumer, so no line moves to another section, and a
+     * comment whose block still holds one, so it never loses its comment.
+     *
+     * @param array<int, string|null> $identities Identity of each consumer line.
+     * @param array<int, string|null> $removed Identity of each line the provider alone holds, keyed by index.
+     *
+     * @return array<int, string|null> Lines to take out, keyed by index.
+     */
+    protected function settle(array $identities, array $removed): array
+    {
+        $header = null;
+
+        foreach ($identities as $index => $identity) {
+            if ($identity !== null && str_starts_with($identity, "\0")) {
+                $header = $index;
+            } elseif ($header !== null && $identity !== null && !isset($removed[$index])) {
+                unset($removed[$header]);
+            }
+        }
+
+        return self::keepComments($identities, $removed, self::isComment(...));
     }
 
     /**
@@ -260,6 +317,8 @@ final class IniMergeStrategy extends AbstractLineMergeStrategy
      */
     private static function sectionId(string $trimmed): string|null
     {
-        return preg_match('/^(\[.*\])\s*(?:[#;].*)?$/', $trimmed, $matches) === 1 ? $matches[1] : null;
+        return preg_match('/^(\[.*\])\s*(?:[#;].*)?$/', $trimmed, $matches) === 1
+            ? $matches[1]
+            : null;
     }
 }

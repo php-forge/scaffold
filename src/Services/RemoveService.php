@@ -15,7 +15,10 @@ use stdClass;
 use Throwable;
 
 use function array_diff;
+use function array_diff_assoc;
+use function array_diff_key;
 use function array_filter;
+use function array_keys;
 use function array_map;
 use function array_unique;
 use function array_values;
@@ -25,13 +28,15 @@ use function implode;
 use function in_array;
 use function is_array;
 use function is_string;
+use function json_decode;
 
 /**
  * Removes a provider from a project: takes it out of `extra.scaffold.allowed-packages` and syncs, so its files change
- * owner or become orphans. What `add` wrote for it into the root `composer.json` is taken back when the project has not
- * changed it and no other provider contributes it; what stays is named, and so are the packages it no longer requires:
- * uninstalling them is left to Composer. With a layer, only that layer and what it contributes leave, and the provider
- * stays. The plan is shown first and applied with `--yes`.
+ * owner or become orphans, and its lines leave the `append` and `prepend` files another provider ships. What `add`
+ * wrote for it into the root `composer.json` is taken back when the project has not changed it and no other provider
+ * contributes it; what stays is named, and so are the packages it no longer requires: uninstalling them is left to
+ * Composer. With a layer, only that layer and what it contributes leave, and the provider stays. The plan is shown
+ * first and applied with `--yes`.
  */
 final class RemoveService
 {
@@ -72,7 +77,7 @@ final class RemoveService
 
         $loader = new ManifestLoader(new ManifestSchema(), new ManifestExpander());
 
-        $manifests = self::manifests($context, $loader);
+        $manifests = ProviderContributions::manifests($context, $loader);
 
         // What a dropped layer leaves, or `null` when the provider goes; an error stops either.
         $dropped = $layer === ''
@@ -127,25 +132,38 @@ final class RemoveService
 
         $named = [];
 
+        $proposed = JsonMergeStrategy::encodeLike($document, $root->content);
+
         // The project configuration read the package from the list, so the document is an object.
         if ($document instanceof stdClass) {
-            $remaining = self::remaining($context, $loader, $manifests, $package);
+            $remaining = ProviderContributions::remaining($context, $loader, $manifests, $package);
 
-            $named = $dropped === null
-                ? [
+            if ($dropped === null) {
+                $named = [
                     ...$record->takeBack($package, $document, $remaining),
-                    ...$record->held($document, self::contributed($loader, $manifests[$package] ?? null)),
-                ]
-                : [
-                    ...$record->takeBackLayer(
-                        $package,
-                        $layer,
-                        $document,
-                        $dropped['kept'],
-                        $remaining,
-                    ),
-                    ...$record->held($document, $dropped['contributions']),
+                    ...$record->held($document, ProviderContributions::contributed($loader, $manifests[$package] ?? null)),
                 ];
+
+                $proposed = JsonMergeStrategy::encodeLike($document, $root->content);
+            } else {
+                // What the layer contributes and the project holds unrecorded is named before the record changes.
+                $held = $record->held($document, $dropped['contributions']);
+
+                // The provider is taken back and merged again with the layers that stay, as a fresh `add` of them.
+                [$proposed, $changed] = $record->reapply(
+                    $package,
+                    $document,
+                    $root->content,
+                    $dropped['kept'],
+                    $dropped['parts'],
+                    $remaining,
+                );
+
+                $named = [
+                    ...$held,
+                    ...$changed,
+                ];
+            }
         }
 
         foreach (array_unique($named) as $path) {
@@ -154,20 +172,36 @@ final class RemoveService
             );
         }
 
-        // A requirement taken back leaves its package installed until Composer updates it; a lock refresh does not.
-        $released = array_diff($required, self::required($document));
+        $requires = self::required(json_decode($proposed));
 
-        $proposed = JsonMergeStrategy::encodeLike($document, $root->content);
+        // A requirement taken back leaves its package installed until Composer updates it; a lock refresh does not.
+        $released = array_keys(array_diff_key($required, $requires));
+
+        // A provider the change would break is reported as a sync would report it, and nothing is written.
+        [$current, $next] = $root->states($context, $proposed);
+
+        $broken = RootManifest::breaks($current, $next, $package);
+
+        if ($broken !== null) {
+            $out->writeStderr(
+                $broken,
+            );
+
+            return ExitCode::Error->value;
+        }
+
+        // The lines the provider, or the dropped layer, added to `append` and `prepend` files that stay go.
+        $files = ProviderLines::changes($current, $next, $package, $context->projectRoot);
 
         // The entries taken back, and the ones of the provider that stay in the project, leave the record. A write the
         // lock cannot follow is undone, or the provider would be unlisted with its entries still recorded and unsynced.
-        $commit = $lock->composer() === null
-            ? null
-            : static function () use ($lock, $record): void {
-                $lock->write([...$lock->read(), 'composer' => $record->toLock()]);
-            };
+        $recorded = $record->toLock();
 
-        if (!$root->propose($proposed, $confirmed, $out, $decorated, $released !== [], $commit)) {
+        $commit = RootManifest::recorder($lock, $recorded, $files);
+
+        $changed = $released !== [] || array_diff_assoc($requires, $required) !== [];
+
+        if (!$root->propose($proposed, $confirmed, $out, $decorated, $changed, $commit, $files)) {
             return ExitCode::Ok->value;
         }
 
@@ -185,25 +219,6 @@ final class RemoveService
         return $exitCode;
     }
 
-    /**
-     * Returns what the provider contributes to the root `composer.json`.
-     *
-     * @param ManifestLoader $loader Loader of the provider files.
-     * @param array{ProviderManifest, string, list<string>}|null $provider Manifest, root and selected layers of the
-     * provider, or `null` when its manifest did not load.
-     *
-     * @return stdClass|null Contributions keyed by section; `null` when the manifest did not load or cannot be read
-     * again.
-     */
-    private static function contributed(ManifestLoader $loader, array|null $provider): stdClass|null
-    {
-        try {
-            return $provider === null ? null : $loader->contributions(...$provider);
-        } catch (Throwable) {
-            // A provider file with a number that cannot be read exactly contributes nothing that can be compared.
-            return null;
-        }
-    }
 
     /**
      * Returns what dropping one layer of the provider leaves, or why it cannot be dropped.
@@ -213,9 +228,14 @@ final class RemoveService
      * @param string $package Composer package name of the provider.
      * @param string $layer Layer to drop.
      *
-     * @return array{keep: list<string>, contributions: stdClass, kept: stdClass}|string The layers the project keeps,
-     * in declaration order, what the layer contributes to the root `composer.json`, and what the provider contributes
-     * with the layers that are kept; or the error that stops the removal.
+     * @return array{
+     *   keep: list<string>,
+     *   contributions: stdClass,
+     *   kept: stdClass,
+     *   parts: array<array-key, stdClass>,
+     * }|string The layers the project keeps, in declaration order, what the layer contributes to the root
+     * `composer.json`, what the provider contributes with the layers that are kept, and that split as `add` records it;
+     * or the error that stops the removal.
      */
     private static function dropped(
         ProjectContext $context,
@@ -255,10 +275,14 @@ final class RemoveService
             // layers that ship one file, so what the layer contributes is read without expanding it.
             $next = $loader->manifestFromPath($package, $root, $keep);
 
+            $kept = $loader->contributions($next, $root, $keep);
+
             return [
                 'keep' => $keep,
                 'contributions' => $loader->parts($next, $root, $selected)[$layer] ?? new stdClass(),
-                'kept' => $loader->contributions($next, $root, $keep),
+                'kept' => $kept,
+                // Recorded as `add` records the layers that stay: each one for itself when there are several.
+                'parts' => count($keep) > 1 ? $loader->parts($next, $root, $keep) : ['' => $kept],
             ];
         } catch (Throwable $e) {
             return ExceptionMessage::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($package, $e->getMessage());
@@ -285,77 +309,14 @@ final class RemoveService
         return null;
     }
 
-    /**
-     * Returns the manifest and the root of every allowed and installed provider that loads; one that does not load is
-     * left out.
-     *
-     * @param ProjectContext $context Project whose providers are loaded.
-     * @param ManifestLoader $loader Loader of the provider manifests.
-     *
-     * @return array<string, array{ProviderManifest, string, list<string>}> Manifest, root and selected layers of each
-     * provider, keyed by its name.
-     */
-    private static function manifests(ProjectContext $context, ManifestLoader $loader): array
-    {
-        // The paths recorded in the lock find a provider when the installed packages are unknown.
-        $recorded = (new LockFile($context->projectRoot))->read()['providers'];
 
-        $manifests = [];
-
-        foreach ($context->providers($recorded)['providers'] as $name => $provider) {
-            $root = (string) $provider->installPath;
-
-            try {
-                $layers = $context->config->layers($name);
-
-                $manifests[$name] = [
-                    $loader->manifestFromPath($name, $root, $layers),
-                    $root,
-                    $layers,
-                ];
-            } catch (Throwable) {
-                // A provider that cannot be read extends nothing that can be checked, and contributes nothing known.
-            }
-        }
-
-        return $manifests;
-    }
 
     /**
-     * Returns what every other provider the project allows contributes, so the entries they need stay.
-     *
-     * @param ProjectContext $context Project the provider is removed from.
-     * @param ManifestLoader $loader Loader of the provider files.
-     * @param array<string, array{ProviderManifest, string, list<string>}> $manifests Manifest and root of each provider
-     * that loads, keyed by its name.
-     * @param string $package Composer package name of the provider that is removed.
-     *
-     * @return array<string, stdClass|null> Contributions keyed by provider name, in `allowed-packages` order; `null`
-     * for a provider that is not installed or cannot be read.
-     */
-    private static function remaining(
-        ProjectContext $context,
-        ManifestLoader $loader,
-        array $manifests,
-        string $package,
-    ): array {
-        $remaining = [];
-
-        foreach ($context->config->allowedPackages as $name) {
-            if ($name !== $package) {
-                $remaining[$name] = self::contributed($loader, $manifests[$name] ?? null);
-            }
-        }
-
-        return $remaining;
-    }
-
-    /**
-     * Returns the packages the document requires.
+     * Returns the packages the document requires, with the constraint of each.
      *
      * @param mixed $document Decoded `composer.json`.
      *
-     * @return list<string> Package names of `require`, then of `require-dev`.
+     * @return array<string, string> Signature of the constraint, keyed by package name, `require` first.
      */
     private static function required(mixed $document): array
     {
@@ -364,8 +325,8 @@ final class RemoveService
         foreach (['require', 'require-dev'] as $section) {
             $requirements = JsonMergeStrategy::at($document, $section);
 
-            foreach ($requirements instanceof stdClass ? get_object_vars($requirements) : [] as $name => $_) {
-                $names[] = (string) $name;
+            foreach ($requirements instanceof stdClass ? get_object_vars($requirements) : [] as $name => $constraint) {
+                $names[(string) $name] = JsonMergeStrategy::signature($constraint);
             }
         }
 

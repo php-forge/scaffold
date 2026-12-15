@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Scaffold\ThreeWay;
 
+use PHPForge\Scaffold\Scaffold\Lock\Hasher;
 use RuntimeException;
 
 use function explode;
-use function hash;
 
 /**
  * Finds the content scaffold last wrote for a destination, which a three-way merge uses as its base.
@@ -63,7 +63,7 @@ final readonly class BaseFinder
             if (
                 $version !== null
                 && $version['code'] === 0
-                && 'sha256:' . hash('sha256', $version['output']) === $hash
+                && Hasher::content($version['output']) === $hash
             ) {
                 return $version['output'];
             }

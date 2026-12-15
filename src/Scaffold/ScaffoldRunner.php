@@ -87,8 +87,8 @@ final readonly class ScaffoldRunner
      * @param string $projectRoot Absolute path to the project root.
      * @param bool $force Whether to overwrite user-modified and adopted `replace` destinations.
      *
-     * @throws ScaffoldException when the manifest of an allowed and installed provider cannot be loaded; the message
-     * is written to stderr first and nothing is applied.
+     * @throws ScaffoldException when the manifest of an allowed and installed provider cannot be loaded, or its selected
+     * layers cannot stack on the mode they inherit; the message is written to stderr first and nothing is applied.
      * @throws \RuntimeException when the lock file cannot be read or written.
      *
      * @return ScaffoldSummary Counters of the run; a mapping that fails to apply is reported, counted in
@@ -136,16 +136,7 @@ final readonly class ScaffoldRunner
 
             // The failure recorded while loading the manifests is reported in the turn of its provider.
             if ($failure !== null) {
-                $message = Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($name, $failure->getMessage());
-
-                $this->out->writeStderr(
-                    $message,
-                );
-
-                $this->summary->errors++;
-
-                // Applying the other providers could write the wrong owner of a shared destination: abort first.
-                throw new ScaffoldException($message, previous: $failure);
+                $this->abort($name, $failure);
             }
 
             $manifest = $manifests[$name] ?? new ProviderManifest([]);
@@ -177,7 +168,14 @@ final readonly class ScaffoldRunner
                 continue;
             }
 
-            foreach (MappingMerger::merge($merged, $mappings) as [$mapping, $previous]) {
+            try {
+                $merges = MappingMerger::merge($merged, $mappings);
+            } catch (RuntimeException $e) {
+                // Layers that cannot stack on the mode they inherit fail their provider, as a manifest that fails to load.
+                $this->abort($name, $e);
+            }
+
+            foreach ($merges as [$mapping, $previous]) {
                 $overrides[$mapping->destination] = [$mapping->providerName, $previous->providerName];
             }
         }
@@ -272,6 +270,36 @@ final readonly class ScaffoldRunner
         $this->reportOrphans(new ExpectedState($merged), $lockData['files']);
 
         return $this->summary;
+    }
+
+    /**
+     * Reports the provider whose mappings cannot be applied and stops the run, since applying the other providers could
+     * write the wrong owner of a shared destination.
+     *
+     * @param string $name Provider package name.
+     * @param Throwable $failure Why its manifest failed to load, or its mappings to merge.
+     *
+     * @throws ScaffoldException always, with the reported message.
+     */
+    private function abort(string $name, Throwable $failure): never
+    {
+        $message = Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($name, $failure->getMessage());
+
+        $this->out->writeStderr(
+            $message,
+        );
+
+        $repair = ConsoleMessage::repair($failure, $name);
+
+        if ($repair !== null) {
+            $this->out->writeStderr(
+                $repair,
+            );
+        }
+
+        $this->summary->errors++;
+
+        throw new ScaffoldException($message, previous: $failure);
     }
 
     /**
@@ -509,7 +537,7 @@ final readonly class ScaffoldRunner
                     $name,
                     $provider,
                     $provider->installPath,
-                    $config->layers($name),
+                    $config->selection($name),
                 );
             } catch (Throwable $e) {
                 $failures[$name] = $e;

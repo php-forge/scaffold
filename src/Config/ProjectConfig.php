@@ -19,6 +19,7 @@ use function is_array;
 use function is_file;
 use function is_string;
 use function json_decode;
+use function json_encode;
 
 /**
  * Represents the consumer settings read from the project `composer.json`: `extra.scaffold` and `config.vendor-dir`.
@@ -37,6 +38,8 @@ final readonly class ProjectConfig
      * slashes.
      * @param array<string, non-empty-list<string>> $layers Layers the project selects of each provider that ships
      * layers, keyed by package name, each name once.
+     * @param array<string, string> $invalid First entry of a selection list that names no layer, encoded as JSON, keyed
+     * by package name.
      */
     public function __construct(
         public array $allowedPackages = [],
@@ -46,6 +49,7 @@ final readonly class ProjectConfig
         public string|null $vendorDir = null,
         public array $ignore = [],
         public array $layers = [],
+        public array $invalid = [],
     ) {}
 
     /**
@@ -97,6 +101,7 @@ final readonly class ProjectConfig
             is_string($vendorDir) && $vendorDir !== '' ? $vendorDir : null,
             $config->ignore,
             $config->layers,
+            $config->invalid,
         );
     }
 
@@ -145,19 +150,42 @@ final readonly class ProjectConfig
 
         $rawLayers = $scaffold['layer'] ?? null;
         $layers = [];
+        $invalid = [];
 
-        if (is_array($rawLayers)) {
-            foreach ($rawLayers as $package => $layer) {
-                $names = is_string($layer) ? [$layer] : $layer;
+        foreach (is_array($rawLayers) ? $rawLayers : [] as $package => $layer) {
+            // A project selects layers of a provider by name, one or a list of them; anything else selects none, but a
+            // list with an entry that names no layer is a mistake, reported when the provider loads.
+            $names = is_string($layer) ? [$layer] : $layer;
 
-                // a project selects layers of a provider by name, one or a list of them; anything else selects none.
-                if (is_string($package) && self::isNames($names)) {
-                    $layers[$package] = array_values(array_unique($names));
+            if (!is_string($package) || !is_array($names) || $names === [] || !array_is_list($names)) {
+                continue;
+            }
+
+            $valid = array_filter($names, static fn(mixed $name): bool => is_string($name) && $name !== '');
+
+            if ($valid !== [] && (is_array($layer) || $valid === $names)) {
+                $layers[$package] = array_values(array_unique($valid));
+            }
+
+            foreach (is_array($layer) ? $names : [] as $name) {
+                if (!in_array($name, $valid, true)) {
+                    $invalid[$package] = (string) json_encode($name);
+
+                    break;
                 }
             }
         }
 
-        return new self($allowed, ($scaffold['auto'] ?? null) !== false, $ignored, true, null, $ignore, $layers);
+        return new self(
+            $allowed,
+            ($scaffold['auto'] ?? null) !== false,
+            $ignored,
+            true,
+            null,
+            $ignore,
+            $layers,
+            $invalid,
+        );
     }
 
     /**
@@ -186,19 +214,22 @@ final readonly class ProjectConfig
     }
 
     /**
-     * Returns whether `$value` is a non-empty list of non-empty strings.
+     * Returns the layers the project selects of a provider, for loading it.
      *
-     * @param mixed $value Raw selection of one provider.
+     * @param string $packageName Package name of the provider.
      *
-     * @return bool `true` when every entry names a layer, `false` otherwise.
+     * @throws RuntimeException when the selection is a list with an entry that names no layer.
      *
-     * @phpstan-assert-if-true non-empty-list<non-empty-string> $value
+     * @return list<string> Names of the layers, as {@see self::layers()} returns them.
      */
-    private static function isNames(mixed $value): bool
+    public function selection(string $packageName): array
     {
-        return is_array($value)
-            && $value !== []
-            && array_is_list($value)
-            && array_filter($value, static fn(mixed $name): bool => !is_string($name) || $name === '') === [];
+        if (isset($this->invalid[$packageName])) {
+            throw new RuntimeException(
+                Message::CONFIG_LAYER_SELECTION_INVALID->getMessage($packageName, $this->invalid[$packageName]),
+            );
+        }
+
+        return $this->layers($packageName);
     }
 }

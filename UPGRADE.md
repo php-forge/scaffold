@@ -29,11 +29,57 @@ files only through its layers stopped the run. From 0.7.0 the list selects the l
 
 Before you upgrade, look for a list under `extra.scaffold.layer`. Replace it with the name of the layer you want, or
 take the entry out; otherwise the next run applies the layers it names, or stops when they are two layers without a
-group or a name the provider does not declare. A list of non-empty names is the only new form: an empty string, an empty
-list or a list with any other entry still selects nothing.
+group or a name the provider does not declare. A list of non-empty names is the only new form: an empty string or an
+empty list still selects nothing, and a list with any other entry stops the run for that provider with an error that
+names the entry.
+
+### A layer merges its `composer` sections with the provider's
+
+In 0.6, a `composer` section a layer declares replaced the section of the same name in the provider, so a layer that
+added one script dropped every script of the provider. From 0.7.0 the sections merge key by key: the layer adds its keys
+and wins on a key both give, a list included. A provider whose layer relied on dropping keys of the provider must leave
+those keys out of its own section. A project that already took such a layer gets the keys of the provider the next time
+`add` changes its selection.
+
+### `add` replaces the layer of a group
+
+In 0.6, `add <package> --layer=<other>` stopped when the project already took a layer of the provider, and named the
+`remove` to run first. From 0.7.0 it takes the new layer in place of the one of the same group, or of the one layer
+without a group, in one step, and shows the whole change in its plan.
 
 A provider that declares `group` or `requires-groups` needs scaffold 0.7: 0.6 rejects both keys as unknown. Raise the
 constraint of such a provider to `^0.7` when it starts using them.
+
+### `remove` takes the lines of the provider out of shared files
+
+In 0.6, `vendor/bin/scaffold remove <package>` left the lines the provider had added to an `append` or `prepend` file
+that another allowed provider also ships. From 0.7.0 those lines go, unless another allowed provider ships them too, as
+`remove --layer` takes out the lines of a layer: your lines stay, and so does a line of yours that is identical to one
+of the provider, since the two cannot be told apart. Run `remove` without `--yes` first: the plan shows the diff of each
+of those files. A file only the removed provider shipped is still an orphan for `prune`.
+
+`scaffold-lock.json` is deleted, instead of written with nothing in it, when a write would leave it recording nothing,
+as `prune --force` does after the last provider is removed. Commit the deletion.
+
+### `diff --exit-code` counts the files `status --exit-code` counts
+
+In 0.6, `diff --exit-code` exited with `1` for every file whose diff it printed, and with `0` for an orphan, so it could
+fail where `status --exit-code` passed and pass where it failed. From 0.7.0 both count the same tracked files:
+
+- A `preserve` file the project edited, and an adopted `preserve` file whose stub did not change, no longer make
+  `diff --exit-code` exit with `1`; `diff` still prints their difference to the stub.
+- An orphan makes `diff --exit-code` exit with `1`, as it makes `status --exit-code` exit with `1`; run `prune`.
+- An adopted file that its provider ships as `replace` now, which every run skips as user-modified, is `modified` in
+  `status`, or `conflict` once its stub changes, where 0.6 reported `synced`; `status --exit-code` exits with `1` for
+  it. Take the provider version with `reapply <file> --force`, or keep yours with `eject <file> --yes`.
+- An unmodified `replace` file that differs from its stub is `outdated` even when the stub did not change since the last
+  run, because the next run rewrites it.
+
+### `MergeStrategy` gained `remove()`
+
+`PHPForge\Scaffold\Merge\MergeStrategy` declares `remove(string $provider, string $consumer, array $kept): string`.
+Scaffold resolves only its own strategies, so this affects only code that implements the interface itself: add the
+method, returning `$consumer` unchanged when the strategy cannot take entries out.
 
 Raise the constraint to `^0.7` and run `composer update php-forge/scaffold`.
 

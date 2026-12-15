@@ -90,12 +90,12 @@ final class DiffService
      * @param OutputWriter $out Output sink.
      * @param string|null $file Destination path as recorded in `scaffold-lock.json`, or `null` for every file.
      * @param bool $decorated Whether to wrap the diff lines in ANSI color escape codes.
-     * @param bool $exitCode Whether to return `1` when applying the provider would change any file.
+     * @param bool $exitCode Whether to return `1` when a file it covers is one `status --exit-code` counts.
      *
      * @throws RuntimeException when the lock file cannot be read.
      *
      * @return int `1` when the file is not tracked, an entry is unsafe, its provider is not allowed, or a file cannot
-     * be read, or with `$exitCode` when any file would change; `0` otherwise.
+     * be read, or with `$exitCode` when a file it covers is one `status --exit-code` counts; `0` otherwise.
      */
     public function run(
         ProjectContext $context,
@@ -123,12 +123,15 @@ final class DiffService
         // A named file is tracked, so it is the only entry to inspect.
         $entries = $file === null ? $data['files'] : [$file => $data['files'][$file]];
 
+        // The exit code follows `status --exit-code`, so a file the project owns counts only as `status` counts it.
+        $drifted = $exitCode ? (new StatusService())->drifted($context, $data, $expected) : [];
+
         $errors = 0;
-        $changes = 0;
+        $counted = 0;
 
         foreach ($entries as $destination => $entry) {
             // PHP turns integer-like destinations ("123") into integer array keys.
-            $outcome = $this->diffEntry(
+            $failed = $this->diffEntry(
                 (string) $destination,
                 $entry,
                 $context,
@@ -138,18 +141,14 @@ final class DiffService
                 $decorated,
             );
 
-            match ($outcome) {
-                EntryOutcome::Changed => $changes++,
-                EntryOutcome::Failed => $errors++,
-                EntryOutcome::Skipped, EntryOutcome::Unchanged => null,
-            };
+            if ($failed) {
+                $errors++;
+            } elseif (isset($drifted[$destination])) {
+                $counted++;
+            }
         }
 
-        if ($errors > 0) {
-            return ExitCode::Error->value;
-        }
-
-        return $exitCode && $changes > 0 ? ExitCode::Error->value : ExitCode::Ok->value;
+        return $errors > 0 || $counted > 0 ? ExitCode::Error->value : ExitCode::Ok->value;
     }
 
     /**
@@ -163,8 +162,8 @@ final class DiffService
      * @param bool $named Whether the file was named on the command line; only then an ejected file is reported.
      * @param bool $decorated Whether to wrap the diff lines in ANSI color escape codes.
      *
-     * @return EntryOutcome `Changed` or `Unchanged` for a rendered diff, `Skipped` for an ejected file or an orphan,
-     * or `Failed` when the entry is unsafe, its provider is not allowed or failed to load, or a file cannot be read.
+     * @return bool `true` when the entry is unsafe, its provider is not allowed or failed to load, or a file cannot be
+     * read; `false` for a rendered diff, an ejected file and an orphan.
      */
     private function diffEntry(
         string $destination,
@@ -174,7 +173,7 @@ final class DiffService
         OutputWriter $out,
         bool $named,
         bool $decorated,
-    ): EntryOutcome {
+    ): bool {
         if (($entry['ejected'] ?? false) === true) {
             if ($named) {
                 $out->writeStdout(
@@ -182,7 +181,7 @@ final class DiffService
                 );
             }
 
-            return EntryOutcome::Skipped;
+            return false;
         }
 
         $validator = new PathValidator();
@@ -193,9 +192,7 @@ final class DiffService
             $mapping = $expected->mapping($destination);
 
             if ($mapping === null) {
-                return $this->reportUnmapped($destination, $entry['provider'], $context, $expected, $out)
-                    ? EntryOutcome::Failed
-                    : EntryOutcome::Skipped;
+                return $this->reportUnmapped($destination, $entry['provider'], $context, $expected, $out);
             }
 
             foreach (Stub::parts($mapping) as $part) {
@@ -206,7 +203,7 @@ final class DiffService
                 Message::COMMAND_UNSAFE_ENTRY->getMessage($destination, $e->getMessage()),
             );
 
-            return EntryOutcome::Failed;
+            return true;
         }
 
         try {
@@ -216,10 +213,12 @@ final class DiffService
                 Message::COMMAND_FILE_ERROR->getMessage($destination, $e->getMessage()),
             );
 
-            return EntryOutcome::Failed;
+            return true;
         }
 
-        return $this->renderPreview($preview, $out, $decorated) ? EntryOutcome::Changed : EntryOutcome::Unchanged;
+        $this->renderPreview($preview, $out, $decorated);
+
+        return false;
     }
 
     /**

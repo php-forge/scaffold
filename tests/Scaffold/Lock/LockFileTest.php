@@ -155,7 +155,7 @@ final class LockFileTest
 
         $lock->write(
             [
-                'providers' => [],
+                'providers' => ['p/a' => ['version' => '1.0.0']],
                 'files' => [],
             ],
         );
@@ -453,7 +453,7 @@ final class LockFileTest
         try {
             $lock->write(
                 [
-                    'providers' => [],
+                    'providers' => ['p/a' => ['version' => '1.0.0']],
                     'files' => [],
                 ],
             );
@@ -490,7 +490,7 @@ final class LockFileTest
                 . '.*\): Failed to open stream: No such file or directory\.$/',
             );
 
-        $lock->write(['providers' => [], 'files' => []]);
+        $lock->write(['providers' => ['p/a' => ['version' => '1.0.0']], 'files' => []]);
     }
 
     /**
@@ -528,6 +528,47 @@ final class LockFileTest
         );
     }
 
+    /**
+     * Ensures a write that would record nothing deletes the lock, or writes none, and that the record it took away does
+     * not come back with a later write.
+     */
+    public function writeDeletesALockThatWouldRecordNothing(): void
+    {
+        $lock = new LockFile($this->tempDir);
+
+        $lock->write(
+            [
+                'providers' => ['p/a' => ['version' => '1.0.0']],
+                'files' => [],
+                'composer' => (object) ['entries' => []],
+            ],
+        );
+
+        $written = $lock->exists();
+
+        $lock->write(['providers' => [], 'files' => [], 'composer' => null]);
+
+        $deleted = $lock->exists();
+
+        $lock->write(['providers' => [], 'files' => []]);
+
+        $absent = $lock->exists();
+
+        $lock->write(['providers' => ['p/a' => ['version' => '1.0.0']], 'files' => []]);
+
+        Assert::same(
+            [$written, $deleted, $absent, (string) file_get_contents($lock->getPath())],
+            [
+                true,
+                false,
+                false,
+                "{\n    \"providers\": {\n        \"p/a\": {\n            \"version\": \"1.0.0\"\n        }\n    },\n"
+                . "    \"files\": {}\n}\n",
+            ],
+            'An empty lock must go, none may be written, and the record taken away must stay away.',
+        );
+    }
+
     public function writeEncodesEmptyMapsAsObjects(): void
     {
         $lock = new LockFile($this->tempDir);
@@ -536,6 +577,7 @@ final class LockFileTest
             [
                 'providers' => [],
                 'files' => [],
+                'note' => 'kept',
             ],
         );
 
@@ -544,7 +586,8 @@ final class LockFileTest
             <<<JSON
             {
                 "providers": {},
-                "files": {}
+                "files": {},
+                "note": "kept"
             }
 
             JSON,

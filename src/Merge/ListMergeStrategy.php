@@ -18,6 +18,21 @@ use function trim;
 final class ListMergeStrategy extends AbstractLineMergeStrategy
 {
     /**
+     * Identifies a line by its trimmed text, comments included, as the merge compares entries.
+     *
+     * @param list<string> $lines Lines without terminators.
+     *
+     * @return array<int, string|null> Trimmed text of each line; `null` for a blank line.
+     */
+    protected function identify(array $lines): array
+    {
+        return array_map(
+            static fn(string $line): string|null => trim($line) === '' ? null : trim($line),
+            $lines,
+        );
+    }
+
+    /**
      * Plans missing entries under the consumer's matching comment header, or as new commented blocks at the end.
      *
      * @param list<string> $provider Provider lines.
@@ -64,6 +79,23 @@ final class ListMergeStrategy extends AbstractLineMergeStrategy
             'insertAfter' => $insertAfter,
             'blocks' => $blocks,
         ];
+    }
+
+    /**
+     * Keeps a comment line whose block still holds an entry of the consumer, so an entry never loses its header.
+     *
+     * @param array<int, string|null> $identities Identity of each consumer line.
+     * @param array<int, string|null> $removed Identity of each line the provider alone holds, keyed by index.
+     *
+     * @return array<int, string|null> Lines to take out, keyed by index.
+     */
+    protected function settle(array $identities, array $removed): array
+    {
+        return self::keepComments(
+            $identities,
+            $removed,
+            static fn(string $identity): bool => str_starts_with($identity, '#'),
+        );
     }
 
     /**

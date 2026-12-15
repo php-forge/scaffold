@@ -6,6 +6,7 @@ namespace PHPForge\Scaffold\Tests\Services;
 
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
+use PHPForge\Scaffold\Services\ProviderContributions;
 use PHPForge\Scaffold\Services\{RemoveService, RootManifest, SyncService};
 use PHPForge\Scaffold\Tests\Support\{
     BufferedOutputWriter,
@@ -32,6 +33,7 @@ use function strstr;
 #[Test]
 #[Covers(RemoveService::class)]
 #[Covers(RootManifest::class)]
+#[Covers(ProviderContributions::class)]
 final class RemoveServiceTest
 {
     use TempDirectoryTrait;

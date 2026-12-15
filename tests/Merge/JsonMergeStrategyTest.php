@@ -44,6 +44,26 @@ final class JsonMergeStrategyTest
     }
 
     /**
+     * Ensures removing takes out the keys and list items only the provider ships where the consumer holds its values,
+     * and an object left empty by that.
+     *
+     * @param list<string> $kept Documents whose entries stay.
+     */
+    #[DataProvider(JsonMergeStrategyProvider::class . '::removeCases')]
+    public function removeTakesOutTheEntriesOnlyTheProviderShips(
+        string $provider,
+        string $consumer,
+        array $kept,
+        string $expected,
+    ): void {
+        Assert::same(
+            (new JsonMergeStrategy())->remove($provider, $consumer, $kept),
+            $expected,
+            'The remaining document must match.',
+        );
+    }
+
+    /**
      * Ensures a document that is not valid JSON is rejected with the side it comes from.
      */
     #[DataProvider(JsonMergeStrategyProvider::class . '::invalidDocuments')]
@@ -76,4 +96,5 @@ final class JsonMergeStrategyTest
 
         (new JsonMergeStrategy())->merge($provider, $consumer);
     }
+
 }

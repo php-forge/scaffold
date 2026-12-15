@@ -27,6 +27,17 @@ final class HasherTest
     use TempDirectoryTrait;
 
     #[DataSet(['hello', 'sha256:2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824'], 'content')]
+    #[DataSet(['', 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'], 'empty content')]
+    public function contentReturnsTheHashOfAFileHoldingIt(string $content, string $expected): void
+    {
+        Assert::same(
+            Hasher::content($content),
+            $expected,
+            'Hash must be the prefixed SHA-256 digest of the bytes.',
+        );
+    }
+
+    #[DataSet(['hello', 'sha256:2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824'], 'content')]
     #[DataSet(['', 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'], 'empty file')]
     public function hashReturnsPrefixedSha256Digest(string $content, string $expected): void
     {

@@ -22,7 +22,8 @@ use function get_object_vars;
 final class FileMappingTest
 {
     /**
-     * Ensures the constructor assigns every property, with no merge strategy, a declared mode and no stack by default.
+     * Ensures the constructor assigns every property, with no merge strategy, a declared mode, no stack and no layers by
+     * default.
      */
     public function constructorAssignsEveryProperty(): void
     {
@@ -45,6 +46,7 @@ final class FileMappingTest
                 'mergeStrategy' => null,
                 'modeDeclared' => true,
                 'stack' => [],
+                'layers' => [],
             ],
             "Properties must hold the constructor arguments, a 'null' merge strategy, a declared mode and no stack.",
         );

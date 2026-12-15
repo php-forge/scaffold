@@ -24,6 +24,12 @@ enum Message: string
     case BASE_THROUGH_LINK = 'Stored base "%s" passes through a symbolic link.';
 
     /**
+     * Error when a selection list of `extra.scaffold.layer` holds an entry that names no layer.
+     */
+    case CONFIG_LAYER_SELECTION_INVALID = 'The selection of "%s" in extra.scaffold.layer holds %s, which names no '
+        . 'layer; list layer names only.';
+
+    /**
      * Error when the project manifest is not valid JSON.
      */
     case CONFIG_MANIFEST_INVALID_JSON = 'Project manifest "%s" is not valid JSON: %s.';
@@ -135,7 +141,8 @@ enum Message: string
     /**
      * Error when the manifest lacks the `copy` key or it is not an array.
      */
-    case MANIFEST_COPY_MISSING = 'Manifest is missing required key "copy" or it is not an array.';
+    case MANIFEST_COPY_MISSING = 'Manifest is missing required key "copy" or it is not an array; a provider that ships '
+        . 'its files only through "layers" may leave "copy" out.';
 
     /**
      * Error when the manifest `copy` value is an associative object instead of a list.
@@ -223,6 +230,11 @@ enum Message: string
     case MANIFEST_LAYER_INVALID = 'Manifest layer "%s" must be an object.';
 
     /**
+     * Error when a layer of a manifest declares a key a layer does not accept.
+     */
+    case MANIFEST_LAYER_KEY_UNKNOWN = 'Manifest layer "%s" contains unknown key "%s". Allowed keys: %s.';
+
+    /**
      * Error when two selected layers give one pattern of `modes` or `merge` different values.
      */
     case MANIFEST_LAYER_MAP_CONFLICT = 'The layers "%s" and "%s" declare different values for the pattern "%s" of '
@@ -267,6 +279,12 @@ enum Message: string
      */
     case MANIFEST_LAYER_REQUIRES_INVALID = 'Manifest layer "%s" has a "requires-groups" that is not a list of group '
         . 'names.';
+
+    /**
+     * Error when a layer requires the group it belongs to.
+     */
+    case MANIFEST_LAYER_REQUIRES_OWN_GROUP = 'Manifest layer "%s" requires its own group "%s"; a layer can only require '
+        . 'another group.';
 
     /**
      * Error when the `summary` of a layer is not a string.

@@ -7,7 +7,7 @@ namespace PHPForge\Scaffold\Services;
 use PHPForge\Scaffold\Config\ProjectContext;
 use PHPForge\Scaffold\Console\{ExitCode, Message, OutputWriter};
 use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
-use PHPForge\Scaffold\Manifest\{ManifestExpander, ManifestLoader, ManifestSchema, ProviderLayers};
+use PHPForge\Scaffold\Manifest\{ManifestExpander, ManifestLoader, ManifestSchema};
 use PHPForge\Scaffold\Merge\{JsonMergeStrategy, MergeResult};
 use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use RuntimeException;
@@ -53,16 +53,16 @@ final class AddService
      * @param string $package Composer package name of the provider.
      * @param bool $confirmed Whether to write `composer.json` and sync; `false` only shows the plan.
      * @param bool $decorated Whether to wrap the diff lines in ANSI color escape codes.
-     * @param list<string> $layers Layers of the provider to take, added to the ones the project already selects and
-     * recorded in `extra.scaffold.layer`; empty names are ignored, and none keeps the selection of the project.
+     * @param list<string> $layers Layers of the provider to take, added to the ones the project already selects, each in
+     * place of the one the project takes in its group, and recorded in `extra.scaffold.layer`; empty names are ignored,
+     * and none keeps the selection of the project.
      *
      * @throws RuntimeException when `composer.json` cannot be read, merged or written, or the lock cannot be read or
      * written.
      *
-     * @return int `1` when the package is not installed, the project already takes another layer of the group of a
-     * layer asked for, the package is not a provider, has an invalid manifest, no such layer or a selection it cannot
-     * honour, extends a provider that is not allowed, cannot be listed, or the sync fails; `0` otherwise, also for a
-     * plan.
+     * @return int `1` when the package is not installed, is not a provider, has an invalid manifest, no such layer or a
+     * selection it cannot honour, extends a provider that is not allowed, cannot be listed, the change would break a
+     * provider, or the sync fails; `0` otherwise, also for a plan.
      */
     public function run(
         ProjectContext $context,
@@ -100,19 +100,15 @@ final class AddService
             return ExitCode::Error->value;
         }
 
-        // One layer of a group at a time: taking another one means dropping the one the project takes first, which
-        // shows what the old layer leaves behind.
-        $taken = self::taken($package, $catalog, $allowed ? $selected : [], $layers);
+        // A layer asked for takes the place of the one the project takes in its group, in one step.
+        $groups = array_map($catalog->group(...), $layers);
 
-        if ($taken !== null) {
-            $out->writeStderr(
-                $taken,
-            );
+        $kept = array_filter(
+            $allowed ? $selected : [],
+            static fn(string $layer): bool => !in_array($catalog->group($layer), $groups, true),
+        );
 
-            return ExitCode::Error->value;
-        }
-
-        $selection = $catalog->order($layers === [] ? $selected : [...($allowed ? $selected : []), ...$layers]);
+        $selection = $catalog->order($layers === [] ? $selected : [...$kept, ...$layers]);
 
         try {
             $manifest = $loader->manifestFromPath($package, $providerRoot, $selection);
@@ -148,6 +144,7 @@ final class AddService
 
         $root = RootManifest::read($context->projectRoot);
 
+        $before = $root->decode();
         $ours = $root->decode();
 
         $lock = new LockFile($context->projectRoot);
@@ -155,17 +152,34 @@ final class AddService
         // Read before `composer.json` is written, so a lock that cannot be read stops the add first.
         $record = ContributionRecord::fromLock($lock->composer());
 
-        // A package is required once: the section the project chose for it stays, and the provider's is left out.
-        $elsewhere = self::elsewhere($ours, $theirs);
+        $named = [];
 
-        $strategy = new JsonMergeStrategy();
+        // What the merge writes is recorded, so `remove` can take back what the project leaves unchanged. A selection
+        // that changes takes the provider back first, so the project ends as a fresh `add` of the new selection.
+        $changes = $allowed && $ours instanceof stdClass && !self::selects($selected, $selection);
 
-        $contributed = $strategy->merge(JsonMergeStrategy::encodeLike($theirs, ''), $root->content);
+        if ($changes) {
+            [$contributed, $named, $elsewhere] = $record->reapply(
+                $package,
+                $ours,
+                $root->content,
+                $theirs,
+                $parts,
+                ProviderContributions::remaining(
+                    $context,
+                    $loader,
+                    ProviderContributions::manifests($context, $loader),
+                    $package,
+                ),
+            );
+        } else {
+            [$contributed, $elsewhere] = $record->merge($package, $ours, $root->content, $theirs, $parts);
+        }
 
         // The package is one more list item, so the merge that adds the contributions also lists the provider.
-        $listed = $strategy->merge(
+        $listed = (new JsonMergeStrategy())->merge(
             (string) json_encode(['extra' => ['scaffold' => ['allowed-packages' => [$package]]]]),
-            $contributed->content,
+            $contributed,
         );
 
         $content = $listed->content;
@@ -212,54 +226,82 @@ final class AddService
             return ExitCode::Ok->value;
         }
 
+        // A provider the change would break is reported as a sync would report it, and nothing is written.
+        [$current, $next] = $root->states($context, $proposed->content);
+
+        $broken = RootManifest::breaks($current, $next, $package);
+
+        if ($broken !== null) {
+            $out->writeStderr(
+                $broken,
+            );
+
+            return ExitCode::Error->value;
+        }
+
+        // The lines the old selection added to `append` and `prepend` files go, and the new one merges again.
+        $files = $changes ? ProviderLines::changes($current, $next, $package, $context->projectRoot) : [];
+
         foreach ($elsewhere as [$name, $held, $asked]) {
             $out->writeStdout(
                 Message::ADD_REQUIREMENT_ELSEWHERE->getMessage($name, $held, $package, $asked),
             );
         }
 
-        foreach (self::plugins($ours, $theirs) as $plugin) {
+        foreach (self::plugins($before, $theirs) as $plugin) {
             $out->writeStdout(
                 Message::ADD_PLUGIN->getMessage($package, $plugin),
             );
         }
 
-        foreach (self::kept($ours, $theirs, '') as $path) {
+        $kept = self::kept($ours, $theirs, '');
+
+        foreach ($kept as $path) {
             $out->writeStdout(
                 Message::ADD_VALUE_KEPT->getMessage($path, $package),
             );
         }
 
-        $required = self::required($ours, $document);
-
-        // What the merge writes is recorded, so `remove` can take back what the project leaves unchanged; a write the
-        // lock cannot record is undone, or a later `add` would find nothing to add and the record would stay lost.
-        foreach ($parts as $layer => $part) {
-            self::elsewhere($ours, $part);
-
-            $record->record($layer === '' ? $package : ContributionRecord::owner($package, $layer), $ours, $part);
+        // A value of the provider the project changed, and the new selection no longer contributes, stays.
+        foreach (array_diff($named, $kept) as $path) {
+            $out->writeStdout(
+                Message::REMOVE_CONTRIBUTION_LEFT->getMessage($path, $package),
+            );
         }
 
+        $required = self::required($before, $document);
+        $released = self::required($document, $before);
+
+        // A write the lock cannot record is undone, or a later `add` would find nothing to add and the record would stay
+        // lost.
         $recorded = $record->toLock();
 
-        $commit = $recorded === null
-            ? null
-            : static function () use ($lock, $recorded): void {
-                $lock->write(
-                    [
-                        ...$lock->read(),
-                        'composer' => $recorded,
-                    ],
-                );
-            };
+        $commit = RootManifest::recorder($lock, $recorded, $files);
 
-        if (!$root->propose($proposed->content, $confirmed, $out, $decorated, $required !== [], $commit)) {
+        if (
+            !$root->propose(
+                $proposed->content,
+                $confirmed,
+                $out,
+                $decorated,
+                $required !== [] || $released !== [],
+                $commit,
+                $files,
+            )
+        ) {
             return ExitCode::Ok->value;
         }
 
         $exitCode = (new SyncService())
             ->run($root
             ->contextAfterWrite($context), $out);
+
+        // A requirement the old selection took leaves its package installed until Composer updates it.
+        if ($released !== []) {
+            $out->writeStderr(
+                Message::REMOVE_REQUIREMENTS_RELEASED->getMessage(implode(', ', $released), implode(' ', $released)),
+            );
+        }
 
         // `add` never runs Composer, so the packages it has just required are not installed yet.
         if ($required !== []) {
@@ -271,73 +313,6 @@ final class AddService
         return $exitCode;
     }
 
-    /**
-     * Returns whether `remove --layer` can leave the project with `$keep`, by the rules it checks.
-     *
-     * @param ProviderLayers $catalog Layers of the provider.
-     * @param list<string> $keep Layers the project would keep.
-     *
-     * @return bool `false` when no layer is kept of a provider that ships files only through its layers, or a kept
-     * layer requires a group of which no layer is kept; `true` otherwise.
-     */
-    private static function droppable(ProviderLayers $catalog, array $keep): bool
-    {
-        if ($keep === []) {
-            return !$catalog->required;
-        }
-
-        $groups = array_map($catalog->group(...), $keep);
-
-        foreach ($keep as $layer) {
-            foreach ($catalog->requires[$layer] ?? [] as $group) {
-                if (!in_array($group, $groups, true)) {
-                    return false;
-                }
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Takes out of the contributions every package the project already requires in the other section, and a section
-     * left empty by that.
-     *
-     * @param mixed $ours Decoded `composer.json` of the project.
-     * @param stdClass $theirs Decoded contributions of the provider; changed in place.
-     *
-     * @return list<array{string, string, string}> Package name, section of the project that holds it and section the
-     * provider asks for, in the order the provider declares them.
-     */
-    private static function elsewhere(mixed $ours, stdClass $theirs): array
-    {
-        $found = [];
-
-        foreach (self::REQUIREMENTS as $section => $other) {
-            $asked = JsonMergeStrategy::at($theirs, $section);
-            $held = JsonMergeStrategy::at($ours, $other);
-
-            if (!$asked instanceof stdClass || !$held instanceof stdClass) {
-                continue;
-            }
-
-            $own = get_object_vars($held);
-
-            foreach (get_object_vars($asked) as $name => $_) {
-                if (array_key_exists($name, $own)) {
-                    $found[] = [(string) $name, $other, $section];
-
-                    unset($asked->{$name});
-                }
-            }
-
-            if (get_object_vars($asked) === []) {
-                unset($theirs->{$section});
-            }
-        }
-
-        return $found;
-    }
 
     /**
      * Returns the paths where the project already holds a value other than the one the provider contributes, so the
@@ -472,71 +447,4 @@ final class AddService
         return $names === $layers;
     }
 
-    /**
-     * Returns the error for the first layer asked for whose group the project already takes with another layer.
-     *
-     * The command it names is one that succeeds: `remove --layer` when the layer the project takes can be dropped
-     * alone, and otherwise the removal of the provider followed by one `add` of the whole selection the project asks
-     * for.
-     *
-     * @param string $package Composer package name of the provider.
-     * @param ProviderLayers $catalog Layers of the provider.
-     * @param list<string> $selected Layers the project selects of the provider.
-     * @param array<string> $layers Layers asked for.
-     *
-     * @return string|null Error that names the layer the project takes and the commands that replace it, or `null`
-     * when every layer asked for is in a group the project does not take otherwise.
-     */
-    private static function taken(string $package, ProviderLayers $catalog, array $selected, array $layers): string|null
-    {
-        foreach ($layers as $layer) {
-            $group = $catalog->group($layer);
-
-            foreach ($selected as $taken) {
-                if ($taken === $layer || $catalog->group($taken) !== $group) {
-                    continue;
-                }
-
-                if ($group === '') {
-                    return Message::ADD_LAYER_TAKEN->getMessage($package, $taken, $package, $layer);
-                }
-
-                if (self::droppable($catalog, $catalog->order(array_diff($selected, [$taken])))) {
-                    return Message::ADD_LAYER_GROUP_TAKEN->getMessage(
-                        $package,
-                        $taken,
-                        $group,
-                        $package,
-                        $taken,
-                        $layer,
-                    );
-                }
-
-                // The layers asked for take the place of the ones the project takes in their groups.
-                $groups = array_map($catalog->group(...), $layers);
-                $kept = array_filter(
-                    $selected,
-                    static fn(string $other): bool => !in_array($catalog->group($other), $groups, true),
-                );
-
-                return Message::ADD_LAYER_GROUP_TAKEN_PROVIDER->getMessage(
-                    $package,
-                    $taken,
-                    $group,
-                    $package,
-                    $package,
-                    implode(
-                        ' ',
-                        array_map(
-                            static fn(string $name): string => "--layer={$name}",
-                            $catalog->order([...$kept, ...$layers]),
-                        ),
-                    ),
-                    $layer,
-                );
-            }
-        }
-
-        return null;
-    }
 }

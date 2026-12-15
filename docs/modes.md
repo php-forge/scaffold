@@ -37,8 +37,10 @@ How each mode uses them:
 | `prepend`  | Nothing during a run; the block search decides what to write.                        | Whether `prune` treats an orphan as provider-only content.                    |
 
 A `replace` or `preserve` file recorded with `adopted: true` existed before scaffold tracked it, so scaffold never
-treats it as pristine: if the provider later switches it to `replace`, it is skipped as user-modified until
-`reapply <file> --force` or `sync --force`.
+treats it as pristine: if the provider later switches it to `replace`, it is skipped as user-modified, and `status`
+reports it as `modified` (`conflict` once the stub changes), until `reapply <file> --force` or `sync --force`. An
+unmodified `replace` file that differs from the current stub is `outdated` even when `stub-hash` matches, because the
+next run rewrites it.
 
 ## replace
 
@@ -216,11 +218,16 @@ merged in the order the providers are applied, with the strategy of the provider
 - The run prints no override notice for a stacked file: nothing is overridden.
 - Selected [layers](providers.md#groups-one-layer-of-each) of one provider that ship the same destination stack the same
   way, in the order the provider declares them, after the stubs of the providers applied before it. The lock records the
-  provider, with the source of the last layer. Two layers that ship a destination in another mode stop the run.
-- A layer dropped with [`remove --layer`](console.md#remove) leaves in the file the lines it added, because `append` and
-  `prepend` never remove lines. Delete by hand the lines that no remaining layer or provider ships: the next run does
-  not add them back, and the file stays `synced`. A line that a kept layer or another provider also ships comes back on
-  the next run, and until then `status` reports the file `outdated`.
+  provider, with the source of the last layer. Layers that name no mode for the destination take it from the provider
+  applied before, as one layer does. Two layers that ship a destination in another mode stop the run.
+- A layer dropped with [`remove --layer`](console.md#remove), or replaced with `add --layer`, takes out of the file the
+  entries of its stub that no layer that stays and no other allowed provider ships, as the strategy of the file tells
+  one entry from another, with the blank line that separated them; the stubs of the provider then merge again in the
+  order they are applied, so the file holds what one `add` of the new selection writes. An entry of yours stays, unless
+  it is an entry of that stub too, since the two cannot be told apart.
+- A provider removed with [`remove`](console.md#remove) takes its entries out the same way from every file another
+  allowed provider still ships. A file only that provider shipped keeps its entries and becomes an orphan, which `prune`
+  deletes when it holds nothing else.
 
 ## prepend
 

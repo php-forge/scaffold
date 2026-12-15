@@ -20,7 +20,9 @@ and `php-forge/coding-standard` are plain `library` packages.
 Rules:
 
 - Any other key is rejected, so a typo such as `mode` fails the Composer run instead of silently changing a mode:
-  `Manifest contains unknown key "mode". Allowed keys: composer, copy, exclude, extends, merge, modes, remove.`
+  `Manifest contains unknown key "mode". Allowed keys: composer, copy, exclude, extends, layers, merge, modes, remove.`
+  Inside a layer the error names the layer and the keys a layer accepts:
+  `Manifest layer "vscode" contains unknown key "mode". Allowed keys: composer, copy, exclude, extends, group, merge, modes, recommended, remove, requires-groups, requires-tools, summary.`
 - Every path and pattern must be relative and must not contain `..` segments; absolute paths, `\` prefixes and Windows
   drive letters are rejected. A path listed in `copy` must exist in the provider.
 - Paths and patterns are read with forward slashes and without empty or `.` segments, so `./a.txt`, `.\a.txt` and
@@ -113,9 +115,10 @@ name whatever the layer.
 What the project gets is the body of the provider with the selected layer laid over it:
 
 - `copy`, `exclude`, `extends` and `remove` of the layer follow the ones of the provider.
-- An entry of `modes` or `merge`, or a section of `composer`, replaces the entry of the provider with the same name. A
-  pattern is one name whatever its spelling, `./.gitignore` or `.gitignore`; when one body spells it twice, the first
-  spelling counts.
+- An entry of `modes` or `merge` replaces the entry of the provider with the same name. A pattern is one name whatever
+  its spelling, `./.gitignore` or `.gitignore`; when one body spells it twice, the first spelling counts.
+- A section of `composer` merges with the section of the provider key by key: the layer adds its keys, and wins on a key
+  both give. Two objects merge at each level; any other value, a list of scripts included, is the layer's.
 - `summary` (a string), `requires-tools` (a list of executable names) and `recommended` (`true` or `false`) describe the
   layer to a tool that offers the choice; scaffold checks their shape and does nothing else with them. A provider
   recommends at most one layer of each group, the one a chooser offers already selected; a project still gets a layer
@@ -169,17 +172,20 @@ laid over it in the order the provider declares them, whatever the order of the 
   across [providers](#layering-on-another-provider): the stub of the earlier layer is merged first. Any other
   destination two layers ship stops the run:
   `The layers "nginx" and "xdebug" both ship "compose.yaml"; two layers ship one file only when both add to it in the "append" or "prepend" mode.`
-- That check sees only the modes of the provider that ships the layers: declare `append` or `prepend` for the
-  destination in its `modes`, or in both layers. A mode the destination would inherit from a provider it
-  [extends](#layering-on-another-provider) is applied later, so two layers that leave the mode undeclared stop the run
-  with the message above, although one layer alone inherits the mode.
+- When the provider names no mode for the destination, the layers take the mode of the provider applied before it, as
+  one layer does, and stack when that mode is `append` or `prepend`. Without such a provider, or on any other mode they
+  inherit, the run stops with the same message. `add` and `remove` refuse, before writing anything, a change that would
+  leave the layers of a provider in that state.
 - Two selected layers that declare one pattern of `modes` or `merge` give it the same value; two spellings of a pattern,
   such as `./.gitignore` and `.gitignore`, are one pattern. Different values stop the run:
   `The layers "nginx" and "vscode" declare different values for the pattern ".gitignore" of "modes".`
-- The `composer` sections of the selected layers are merged key by key. Two layers that give one key different values
-  stop `add`: `The layers "nginx" and "vscode" contribute different values to "scripts.serve" of composer.json.`
-- `group` is a non-empty string, and `requires-groups` a list of group names that some layer of the provider declares.
-  Like `summary`, both are also read by tools that offer the choice.
+- The `composer` sections of the selected layers are merged with the provider and with one another key by key. Two
+  layers that give one key different values stop `add`:
+  `The layers "nginx" and "vscode" contribute different values to "scripts.serve" of composer.json.`
+- `group` is a non-empty string, and `requires-groups` a list of other groups that some layer of the provider declares;
+  a layer that names its own group is rejected:
+  `Manifest layer "vscode" requires its own group "ide"; a layer can only require another group.` Like `summary`, both
+  are also read by tools that offer the choice.
 
 Rules that are checked before anything is written:
 
@@ -189,12 +195,12 @@ Rules that are checked before anything is written:
   `The layer "vscode" requires a layer of the group "runtime"; select one of: nginx, frankenphp.`
 - `recommended` marks at most one layer of each group.
 
-Changing the selection changes what the provider ships: the files only the old layer shipped become orphans (see
-`prune`), and the files of the new layer are written on the next run. A selection changed by hand leaves the
-[`composer` contributions](#contributing-to-composerjson) of the old layer in `composer.json`; to switch them too, run
-`vendor/bin/scaffold remove <package> --yes`, then `add <package> --layer=<name> --yes`. For a project that takes
-several layers, `remove <package> --layer=<name> --yes` drops one of them and what it contributed (see
-[remove](console.md#remove)).
+Changing the selection with `add` or `remove --layer` leaves the project as one `add` of the new selection would: the
+[`composer` contributions](#contributing-to-composerjson) and the lines in `append` and `prepend` files follow the new
+selection, whatever the route. The files only the old layer shipped become orphans (see `prune`). A selection changed by
+hand in `composer.json` changes only the files on the next run; take a layer with
+`vendor/bin/scaffold add <package> --layer=<name> --yes`, in place of the one the project takes in its group, and drop
+one with `remove <package> --layer=<name> --yes` (see [add](console.md#add) and [remove](console.md#remove)).
 
 ## Contributing to composer.json
 

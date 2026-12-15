@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Console;
 
+use PHPForge\Scaffold\Exception\LayerSelectionException;
 use PHPForge\Scaffold\MessageTemplate;
+use Throwable;
 
 /**
  * Represents the message templates of the console output written by the scaffold plugin.
@@ -23,27 +25,7 @@ enum Message: string
      * Error when the provider to add extends a provider the project does not allow.
      */
     case ADD_EXTENDS_NOT_ALLOWED = '[scaffold] "%s" extends "%s", which is not in extra.scaffold.allowed-packages; run '
-        . '"vendor/bin/scaffold add %s" first.';
-
-    /**
-     * Error when the project already takes another layer of the group of a layer to add.
-     */
-    case ADD_LAYER_GROUP_TAKEN = '[scaffold] "%s" already takes the layer "%s" of the group "%s"; run '
-        . '"vendor/bin/scaffold remove %s --layer=%s --yes" first to take the layer "%s".';
-
-    /**
-     * Error when the project already takes another layer of the group of a layer to add, and cannot drop that layer
-     * alone because another layer it takes requires the group or the provider ships files only through its layers.
-     */
-    case ADD_LAYER_GROUP_TAKEN_PROVIDER = '[scaffold] "%s" already takes the layer "%s" of the group "%s", which the '
-        . 'project cannot drop alone; run "vendor/bin/scaffold remove %s --yes", then "vendor/bin/scaffold add %s %s '
-        . '--yes" to take the layer "%s".';
-
-    /**
-     * Error when the project already takes another layer of the provider without a group.
-     */
-    case ADD_LAYER_TAKEN = '[scaffold] "%s" is already added with the layer "%s"; run "vendor/bin/scaffold remove %s '
-        . '--yes" first to take the layer "%s".';
+        . '"vendor/bin/scaffold add %s --yes" first.';
 
     /**
      * Error when the package to add ships no scaffold manifest.
@@ -448,7 +430,8 @@ enum Message: string
     /**
      * Error when another allowed provider extends the provider to remove.
      */
-    case REMOVE_EXTENDED = '[scaffold] "%s" is extended by "%s"; run "vendor/bin/scaffold remove %s" first.';
+    case REMOVE_EXTENDED = '[scaffold] "%s" is extended by "%s"; run "vendor/bin/scaffold remove %s --yes" '
+        . 'first.';
 
     /**
      * Error when `--layer` of `remove` is given without a layer name.
@@ -461,7 +444,7 @@ enum Message: string
      * layers.
      */
     case REMOVE_LAYER_LAST = '[scaffold] "%s" ships its files only through layers and "%s" is the only one the project '
-        . 'takes; run "vendor/bin/scaffold remove %s" to remove the provider.';
+        . 'takes; run "vendor/bin/scaffold remove %s --yes" to remove the provider.';
 
     /**
      * Error when the project does not take the layer to drop.
@@ -472,7 +455,7 @@ enum Message: string
      * Error when another layer the project takes requires the group of the layer to drop.
      */
     case REMOVE_LAYER_REQUIRED = '[scaffold] The layer "%s" requires a layer of the group "%s"; run '
-        . '"vendor/bin/scaffold remove %s --layer=%s" first.';
+        . '"vendor/bin/scaffold remove %s --layer=%s --yes" first.';
 
     /**
      * Error when the provider to remove is not allowed.
@@ -521,7 +504,7 @@ enum Message: string
      * Notice when `extra.scaffold.auto` disables the Composer hooks.
      */
     case SCAFFOLD_AUTO_DISABLED = '[scaffold] Auto-scaffold disabled via "extra.scaffold.auto"; run '
-        . '"vendor/bin/scaffold" manually.';
+        . '"vendor/bin/scaffold sync" manually.';
 
     /**
      * Warning when the stored base of a file that is no longer a merged one cannot be removed.
@@ -600,6 +583,12 @@ enum Message: string
         . 'default path.';
 
     /**
+     * Hint after an error of a selection of layers the provider cannot honour, which names the command that repairs it.
+     */
+    case SCAFFOLD_SELECTION_REPAIR = '[scaffold] Run "vendor/bin/scaffold remove %s --layer=%s --yes" to take the layer '
+        . '"%s" out of the selection of "%s".';
+
+    /**
      * Summary line of a scaffold run.
      */
     case SCAFFOLD_SUMMARY = '[scaffold] %s%s.';
@@ -665,4 +654,20 @@ enum Message: string
      * Notice when `allowed-packages` is empty or missing.
      */
     case SYNC_NO_ALLOWED_PACKAGES = '[scaffold] No allowed-packages configured. Nothing to sync.';
+
+    /**
+     * Returns the hint that names the command repairing the selection of a provider, when `$failure` comes from a
+     * selection of layers the provider cannot honour.
+     *
+     * @param Throwable $failure Error that stopped loading the provider.
+     * @param string $package Composer package name of the provider.
+     *
+     * @return string|null Hint, or `null` for any other error.
+     */
+    public static function repair(Throwable $failure, string $package): string|null
+    {
+        return $failure instanceof LayerSelectionException
+            ? self::SCAFFOLD_SELECTION_REPAIR->getMessage($package, $failure->layer, $failure->layer, $package)
+            : null;
+    }
 }

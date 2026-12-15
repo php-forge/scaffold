@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Manifest;
 
 use BackedEnum;
-use PHPForge\Scaffold\Exception\Message;
+use PHPForge\Scaffold\Exception\{LayerSelectionException, Message};
 use PHPForge\Scaffold\Merge\MergeStrategyKind;
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
@@ -17,7 +17,6 @@ use function array_flip;
 use function array_is_list;
 use function array_key_exists;
 use function array_keys;
-use function array_replace;
 use function count;
 use function implode;
 use function in_array;
@@ -182,8 +181,9 @@ final class ManifestSchema
 
         foreach ($layers as $layer) {
             if (!array_key_exists($layer, $bodies)) {
-                throw new RuntimeException(
+                throw new LayerSelectionException(
                     Message::MANIFEST_LAYER_UNKNOWN->getMessage($layer, implode(', ', array_keys($bodies))),
+                    $layer,
                 );
             }
         }
@@ -197,10 +197,11 @@ final class ManifestSchema
             $other = $taken[$group] ?? null;
 
             if ($other !== null) {
-                throw new RuntimeException(
+                throw new LayerSelectionException(
                     $group === ''
                         ? Message::MANIFEST_LAYER_UNGROUPED_MANY->getMessage($other, $layer)
                         : Message::MANIFEST_LAYER_GROUP_MANY->getMessage($other, $layer, $group),
+                    "{$layer}",
                 );
             }
 
@@ -213,12 +214,13 @@ final class ManifestSchema
         foreach ($selected as $layer => $body) {
             foreach ($catalog->requires[$layer] ?? [] as $group) {
                 if (!array_key_exists($group, $taken)) {
-                    throw new RuntimeException(
+                    throw new LayerSelectionException(
                         Message::MANIFEST_LAYER_GROUP_MISSING->getMessage(
                             $layer,
                             $group,
                             implode(', ', $catalog->members($group)),
                         ),
+                        "{$layer}",
                     );
                 }
             }
@@ -316,6 +318,33 @@ final class ManifestSchema
         }
 
         return $declared;
+    }
+
+    /**
+     * Rejects a key outside `$accepted`, with an error that names the keys valid at that position.
+     *
+     * @param array<mixed> $raw Raw manifest or layer body.
+     * @param list<string> $accepted Keys `$raw` may hold.
+     * @param list<string> $valid Keys valid at that position, named in the error.
+     * @param string|null $layer Name of the layer `$raw` is the body of; `null` for the manifest itself.
+     *
+     * @throws RuntimeException when a key is not accepted.
+     */
+    private static function assertKeys(array $raw, array $accepted, array $valid, string|null $layer = null): void
+    {
+        sort($valid);
+
+        foreach ($raw as $key => $_) {
+            $key = (string) $key;
+
+            if (!in_array($key, $accepted, true)) {
+                throw new RuntimeException(
+                    $layer === null
+                        ? Message::MANIFEST_KEY_UNKNOWN->getMessage($key, implode(', ', $valid))
+                        : Message::MANIFEST_LAYER_KEY_UNKNOWN->getMessage($layer, $key, implode(', ', $valid)),
+                );
+            }
+        }
     }
 
     /**
@@ -422,6 +451,13 @@ final class ManifestSchema
                 );
             }
 
+            // A layer is always in its own group, so requiring it would require nothing.
+            if (in_array($group, $needs, true)) {
+                throw new RuntimeException(
+                    Message::MANIFEST_LAYER_REQUIRES_OWN_GROUP->getMessage($name, $group),
+                );
+            }
+
             if ($recommends) {
                 $recommended[$group][] = $name;
             }
@@ -432,6 +468,8 @@ final class ManifestSchema
 
             $groups[$name] = $group;
             $bodies[$name] = array_diff_key($body, array_flip(self::LAYER_KEYS));
+
+            self::assertKeys($bodies[$name], self::MANIFEST_KEYS, [...self::LAYER_KEYS, ...self::MANIFEST_KEYS], "{$name}");
 
             $this->validate(self::overlay($raw, $bodies[$name]), $inline);
         }
@@ -461,6 +499,40 @@ final class ManifestSchema
             'bodies' => $bodies,
             'layers' => new ProviderLayers($groups, $requires, $bodies !== [] && !array_key_exists('copy', $raw)),
         ];
+    }
+
+    /**
+     * Lays a map of a layer over the one of its provider key by key: two objects are merged at each level, and any
+     * other value of the layer, a list included, replaces the one of the provider.
+     *
+     * @param array<mixed> $base Map of the provider.
+     * @param array<mixed> $layer Map of the layer.
+     *
+     * @return array<mixed> Merged map; a name PHP stores as an integer key keeps it.
+     */
+    private static function combine(array $base, array $layer): array
+    {
+        foreach ($layer as $key => $value) {
+            $own = $base[$key] ?? null;
+
+            $base[$key] = is_array($own) && is_array($value) && !self::isList($own) && !self::isList($value)
+                ? self::combine($own, $value)
+                : $value;
+        }
+
+        return $base;
+    }
+
+    /**
+     * Returns whether `$value` is a list with items, which a layer replaces whole.
+     *
+     * @param array<mixed> $value Decoded value.
+     *
+     * @return bool `true` for a non-empty list; `false` for an object or an empty value.
+     */
+    private static function isList(array $value): bool
+    {
+        return $value !== [] && array_is_list($value);
     }
 
     /**
@@ -499,9 +571,8 @@ final class ManifestSchema
                 !is_array($own) || !is_array($value) => $value,
                 in_array($key, self::LIST_KEYS, true) => [...$own, ...$value],
                 $key === 'modes' || $key === 'merge' => self::replace($own, $value),
-                // A `composer` section of the layer replaces the one with its name. `array_replace` keeps a name PHP
-                // stores as an integer key.
-                default => array_replace($own, $value),
+                // The `composer` sections are merged key by key, the layer winning on a key both give.
+                default => self::combine($own, $value),
             };
         }
 
@@ -826,17 +897,7 @@ final class ManifestSchema
     {
         $allowed = $inline ? [...self::MANIFEST_KEYS, ...self::CONSUMER_KEYS] : self::MANIFEST_KEYS;
 
-        sort($allowed);
-
-        foreach ($raw as $key => $_) {
-            $key = (string) $key;
-
-            if (!in_array($key, $allowed, true)) {
-                throw new RuntimeException(
-                    Message::MANIFEST_KEY_UNKNOWN->getMessage($key, implode(', ', $allowed)),
-                );
-            }
-        }
+        self::assertKeys($raw, $allowed, [...$allowed, 'layers']);
     }
 
     /**

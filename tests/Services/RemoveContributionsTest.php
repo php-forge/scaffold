@@ -9,6 +9,7 @@ use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
 use PHPForge\Scaffold\Merge\JsonMergeStrategy;
 use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use PHPForge\Scaffold\Services\{AddService, ContributionRecord, PruneService, RemoveService, RootManifest};
+use PHPForge\Scaffold\Services\ProviderContributions;
 use PHPForge\Scaffold\Tests\Provider\RemoveContributionsProvider;
 use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, HookedOutputWriter, InspectionProject, TempDirectoryTrait};
 use RuntimeException;
@@ -45,6 +46,7 @@ use function unlink;
 #[Covers(AddService::class)]
 #[Covers(ContributionRecord::class)]
 #[Covers(RemoveService::class)]
+#[Covers(ProviderContributions::class)]
 final class RemoveContributionsTest
 {
     use TempDirectoryTrait;
@@ -926,7 +928,10 @@ final class RemoveContributionsTest
 
         $takenCode = $add->run($project->context(), $taken, 'p/frontend', true, false, ['inertia-vue']);
 
-        $refused = file_get_contents("{$this->tempDir}/composer.json");
+        $switched = [
+            file_get_contents("{$this->tempDir}/composer.json"),
+            json_encode($project->lock()->composer()),
+        ];
 
         (new RemoveService())->run(
             $project->context(),
@@ -952,22 +957,28 @@ final class RemoveContributionsTest
             ['inertia-vue']
         );
 
+        $expected = [
+            file_get_contents("{$this->tempDir}/fresh/composer.json"),
+            json_encode($fresh->lock()->composer()),
+        ];
+
         Assert::same(
             [
                 $takenCode,
-                $taken->stderrBuffer,
-                $refused,
-                file_get_contents("{$this->tempDir}/composer.json"),
-                json_encode($project->lock()->composer()),
+                $switched,
+                $bootstrap !== $switched[0],
+                [
+                    file_get_contents("{$this->tempDir}/composer.json"),
+                    json_encode($project->lock()->composer()),
+                ],
             ],
             [
-                1,
-                Message::ADD_LAYER_TAKEN->getMessage('p/frontend', 'bootstrap', 'p/frontend', 'inertia-vue') . PHP_EOL,
-                $bootstrap,
-                file_get_contents("{$this->tempDir}/fresh/composer.json"),
-                json_encode($fresh->lock()->composer()),
+                0,
+                $expected,
+                true,
+                $expected,
             ],
-            'A direct switch must be refused, and remove then add must match a project that took the new layer.',
+            'A direct switch, and remove then add, must each match a project that took the new layer.',
         );
     }
 

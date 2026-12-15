@@ -24,6 +24,7 @@ use Testo\Test;
 
 use function file_get_contents;
 use function file_put_contents;
+use function is_file;
 use function json_encode;
 use function realpath;
 
@@ -91,6 +92,34 @@ final class ReapplyDryRunTest
             $out->stdoutBuffer,
             $expectedStdout,
             'Preview and summary must match.',
+        );
+    }
+
+    public function dryRunOfADeletedDestinationPreviewsTheFileItWouldCreate(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/a'])
+            ->provider('p/a', ['a.txt' => "a1\n"])
+            ->file('a.txt', "a1\n")
+            ->track('a.txt', 'p/a')
+            ->delete('a.txt');
+
+        $out = new BufferedOutputWriter();
+
+        $this->reapply($project, $out, dryRun: true);
+
+        Assert::same(
+            [
+                $out->stdoutBuffer,
+                is_file("{$this->tempDir}/a.txt"),
+            ],
+            [
+                ConsoleMessage::DIFF_PREVIEW_HEADER->getMessage('a.txt', 'replace', 'p/a', '') . PHP_EOL
+                . "--- a/a.txt\n+++ b/a.txt\n@@ -0,0 +1 @@\n+a1" . PHP_EOL
+                . ExpectedSummary::reapplyDryRun(1, 0, 0, 0) . PHP_EOL,
+                false,
+            ],
+            'The preview must add every line of the stub, and the dry run must not create the file.',
         );
     }
 

@@ -322,7 +322,7 @@ final class ManifestLoaderTest
         $this->seed('scaffold.json', '{"copy": ["src"], "allowed-packages": ["a/b"]}');
 
         Expect::exception(RuntimeException::class)
-            ->withMessage(Message::MANIFEST_KEY_UNKNOWN->getMessage('allowed-packages', 'composer, copy, exclude, extends, merge, modes, remove'));
+            ->withMessage(Message::MANIFEST_KEY_UNKNOWN->getMessage('allowed-packages', 'composer, copy, exclude, extends, layers, merge, modes, remove'));
 
         $this
             ->loader()

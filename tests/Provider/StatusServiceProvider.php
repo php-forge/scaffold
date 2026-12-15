@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Provider;
 
 use Closure;
-use PHPForge\Scaffold\Tests\Services\StatusServiceTest;
+use PHPForge\Scaffold\Tests\Services\{DiffServiceTest, StatusServiceTest};
 use PHPForge\Scaffold\Tests\Support\InspectionProject;
 
 use function mkdir;
 
 /**
- * Data provider for {@see StatusServiceTest} test cases.
+ * Data provider for {@see StatusServiceTest} and {@see DiffServiceTest} test cases.
  */
 final class StatusServiceProvider
 {
@@ -106,6 +106,48 @@ final class StatusServiceProvider
             ['ecs.php' => 'modified'],
             0,
         ];
+        yield 'preserve adopted from a file the project had' => [
+            static function (InspectionProject $project): void {
+                $project
+                    ->provider('p/a', ['ecs.php' => "v1\n"], ['ecs.php' => 'preserve'])
+                    ->file('ecs.php', "mine\n")
+                    ->track('ecs.php', 'p/a', 'preserve', ['adopted' => true]);
+            },
+            ['ecs.php' => 'synced'],
+            0,
+        ];
+        yield 'preserve adopted from a file the project had, with a new stub' => [
+            static function (InspectionProject $project): void {
+                $project
+                    ->provider('p/a', ['ecs.php' => "v1\n"], ['ecs.php' => 'preserve'])
+                    ->file('ecs.php', "mine\n")
+                    ->track('ecs.php', 'p/a', 'preserve', ['adopted' => true])
+                    ->stub('p/a', 'ecs.php', "v2\n");
+            },
+            ['ecs.php' => 'outdated'],
+            1,
+        ];
+        yield 'adopted file recorded as preserve that its provider ships as replace now' => [
+            static function (InspectionProject $project): void {
+                $project
+                    ->provider('p/a', ['ecs.php' => "v1\n"])
+                    ->file('ecs.php', "mine\n")
+                    ->track('ecs.php', 'p/a', 'preserve', ['adopted' => true]);
+            },
+            ['ecs.php' => 'modified'],
+            1,
+        ];
+        yield 'adopted file recorded as preserve that its provider ships as replace now, with a new stub' => [
+            static function (InspectionProject $project): void {
+                $project
+                    ->provider('p/a', ['ecs.php' => "v1\n"])
+                    ->file('ecs.php', "mine\n")
+                    ->track('ecs.php', 'p/a', 'preserve', ['adopted' => true])
+                    ->stub('p/a', 'ecs.php', "v2\n");
+            },
+            ['ecs.php' => 'conflict'],
+            1,
+        ];
         yield 'preserve without stub hash differing from the stub' => [
             static function (InspectionProject $project): void {
                 $project
@@ -140,6 +182,16 @@ final class StatusServiceProvider
         yield 'replace with a new stub' => [
             static function (InspectionProject $project): void {
                 self::replace($project)->stub('p/a', 'a.txt', "v2\n");
+            },
+            ['a.txt' => 'outdated'],
+            1,
+        ];
+        yield 'replace recorded with other content than its unchanged stub' => [
+            static function (InspectionProject $project): void {
+                $project
+                    ->provider('p/a', ['a.txt' => "v1\n"])
+                    ->file('a.txt', "v0\n")
+                    ->track('a.txt', 'p/a');
             },
             ['a.txt' => 'outdated'],
             1,

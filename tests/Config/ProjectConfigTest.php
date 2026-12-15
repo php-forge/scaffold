@@ -164,6 +164,7 @@ final class ProjectConfigTest
                         'p/not-a-name' => [
                             'a',
                             5,
+                            '',
                         ],
                         'p/map' => ['ide' => 'vscode'],
                         'p/empty' => '',
@@ -181,6 +182,8 @@ final class ProjectConfigTest
                 $config->layers('p/runtime'),
                 $config->layers('p/empty-list'),
                 $config->layers('p/other'),
+                $config->invalid,
+                $config->selection('p/runtime'),
                 ProjectConfig::fromExtra(['scaffold' => ['layer' => 'bootstrap']])->layers,
                 ProjectConfig::fromExtra(['scaffold' => ['allowed-packages' => []]])->layers,
             ],
@@ -193,6 +196,8 @@ final class ProjectConfigTest
                         'xdebug',
                     ],
                     'p/digits' => ['8'],
+                    'p/empty-name' => ['a'],
+                    'p/not-a-name' => ['a'],
                 ],
                 ['bootstrap'],
                 [
@@ -202,10 +207,19 @@ final class ProjectConfigTest
                 ],
                 [],
                 [],
+                [
+                    'p/empty-name' => '""',
+                    'p/not-a-name' => '5',
+                ],
+                [
+                    'vscode',
+                    'nginx',
+                    'xdebug',
+                ],
                 [],
                 [],
             ],
-            'A non-empty name, or a non-empty list of them, under a package name must be a selection, each name once.',
+            'A name or a list of them must be a selection, each name once, and a list must name its first invalid entry.',
         );
     }
 
@@ -293,4 +307,19 @@ final class ProjectConfigTest
 
         ProjectConfig::fromComposerJson("{$this->tempDir}/composer.json");
     }
+
+    /**
+     * Ensures loading a provider whose selection list holds an entry that names no layer fails with the package and
+     * the entry.
+     */
+    public function throwRuntimeExceptionWhenTheSelectionListHoldsAnEntryThatNamesNoLayer(): void
+    {
+        $config = ProjectConfig::fromExtra(['scaffold' => ['layer' => ['p/runtime' => ['nginx', '']]]]);
+
+        Expect::exception(RuntimeException::class)
+            ->withMessage(Message::CONFIG_LAYER_SELECTION_INVALID->getMessage('p/runtime', '""'));
+
+        $config->selection('p/runtime');
+    }
+
 }

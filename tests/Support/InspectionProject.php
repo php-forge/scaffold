@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Support;
 
 use PHPForge\Scaffold\Config\ProjectContext;
+use PHPForge\Scaffold\Console\OutputWriter;
 use PHPForge\Scaffold\Scaffold\Lock\{Hasher, LockFile};
+use PHPForge\Scaffold\Services\{AddService, RemoveService};
 use RuntimeException;
 
 use function array_filter;
@@ -29,6 +31,23 @@ final readonly class InspectionProject
      * @param string $root Absolute path to the project root; it must exist.
      */
     public function __construct(public string $root) {}
+
+    /**
+     * Runs `add` of `$layers`, or `remove` of the one layer in `$layers` or of the provider when it is empty, with
+     * `--yes`.
+     *
+     * @param string $command Command to run, `add` or `remove`.
+     * @param string $package Composer package name of the provider.
+     * @param list<string> $layers Layers given to `add`, or the one layer given to `remove`.
+     *
+     * @return int Exit code of the command.
+     */
+    public function change(OutputWriter $out, string $command, string $package, array $layers = []): int
+    {
+        return $command === 'add'
+            ? (new AddService())->run($this->context(), $out, $package, true, false, $layers)
+            : (new RemoveService())->run($this->context(), $out, $package, true, false, $layers[0] ?? '');
+    }
 
     /**
      * Writes the root `composer.json` with the given `allowed-packages` and `ignore`.

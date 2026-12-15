@@ -11,9 +11,18 @@ use PHPForge\Scaffold\Console\{DiffColorizer, Message, OutputWriter};
 use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
 use PHPForge\Scaffold\Filesystem;
 use PHPForge\Scaffold\Merge\JsonMergeStrategy;
+use PHPForge\Scaffold\Scaffold\ExpectedState;
+use PHPForge\Scaffold\Scaffold\Lock\{Hasher, LockFile};
 use RuntimeException;
+use stdClass;
 
 use function basename;
+use function dirname;
+use function json_decode;
+use function strlen;
+use function substr;
+
+use const JSON_THROW_ON_ERROR;
 
 /**
  * Represents the root `composer.json` of a project as the `add` and `remove` commands edit it: its content is shown
@@ -29,6 +38,28 @@ final readonly class RootManifest
      * @param string $content Content of the file.
      */
     private function __construct(public string $path, public string $content) {}
+
+    /**
+     * Returns the error of the first allowed provider that fails in `$next` and not in `$current`, such as selected
+     * layers that could not stack on the mode they inherit, so the change is refused before anything is written;
+     * `$package` is reported whenever it fails in `$next`.
+     *
+     * @param ExpectedState $current Mappings the project expects now.
+     * @param ExpectedState $next Mappings the project expects after the change.
+     * @param string $package Composer package name of the provider the command adds or changes.
+     *
+     * @return string|null Error of that provider, as a run would report it; `null` when the change fails no provider.
+     */
+    public static function breaks(ExpectedState $current, ExpectedState $next, string $package): string|null
+    {
+        foreach ($next->failedProviders() as $name) {
+            if ($name === $package || !$current->hasFailed($name)) {
+                return ExceptionMessage::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($name, (string) $next->reason($name));
+            }
+        }
+
+        return null;
+    }
 
     /**
      * Returns the context to sync with after this file was written: the configuration as it is on disk now, with the
@@ -79,6 +110,9 @@ final readonly class RootManifest
      * nothing.
      * @param (Closure(): void)|null $commit Work that must succeed with the write, such as recording in the lock what
      * the write contributes; `null` for none.
+     * @param array<string, array{string, string}> $files Other files of the project the change rewrites: their content
+     * now and after the change, keyed by absolute path; their diffs follow the one of this file, and they are written
+     * before `$commit` runs, and written back with this file when it fails.
      *
      * @throws RuntimeException when the file cannot be written, or `$commit` fails; the message then also tells whether
      * the file is back as it was.
@@ -92,10 +126,20 @@ final readonly class RootManifest
         bool $decorated,
         bool $requires = false,
         Closure|null $commit = null,
+        array $files = [],
     ): bool {
         $name = basename($this->path);
+        $root = dirname($this->path);
 
-        $diff = (new UnifiedDiffRenderer())->render($this->content, $proposed, "a/{$name}", "b/{$name}");
+        $renderer = new UnifiedDiffRenderer();
+
+        $diff = $renderer->render($this->content, $proposed, "a/{$name}", "b/{$name}");
+
+        foreach ($files as $path => [$before, $after]) {
+            $relative = substr($path, strlen($root) + 1);
+
+            $diff .= $renderer->render($before, $after, "a/{$relative}", "b/{$relative}");
+        }
 
         $out->writeStdout(
             $decorated ? (new DiffColorizer())->colorize($diff) : $diff,
@@ -115,12 +159,17 @@ final readonly class RootManifest
             ExceptionMessage::ROOT_MANIFEST_UNWRITABLE->getMessage($this->path),
         );
 
-        if ($commit !== null) {
-            try {
-                $commit();
-            } catch (RuntimeException $e) {
-                throw $this->restore($e);
+        try {
+            // Written in place, as a run writes an `append` or `prepend` file, so each one keeps its permissions.
+            foreach ($files as $path => [, $after]) {
+                Filesystem::write($path, $after, ExceptionMessage::MODE_WRITE_FAILED->getMessage($path));
             }
+
+            if ($commit !== null) {
+                $commit();
+            }
+        } catch (RuntimeException $e) {
+            throw $this->restore($e, $files);
         }
 
         $out->writeStdout(
@@ -150,16 +199,87 @@ final readonly class RootManifest
     }
 
     /**
-     * Writes the file back as it was read, after `$failure` stopped the change written to it.
+     * Returns the work that records a change in the lock: what `add` wrote into this file, and the content each other
+     * file the change rewrote now holds, so the lock follows the files it tracks.
+     *
+     * @param LockFile $lock Lock of the project.
+     * @param stdClass|null $recorded Record of the contributions, as {@see ContributionRecord::toLock()} returns it.
+     * @param array<string, array{string, string}> $files Other files the change rewrites, as {@see self::propose()}
+     * takes them.
+     *
+     * @return (Closure(): void)|null Work to pass to {@see self::propose()}; `null` when the lock has nothing to record.
+     */
+    public static function recorder(LockFile $lock, stdClass|null $recorded, array $files): Closure|null
+    {
+        if ($lock->composer() === null && $recorded === null && $files === []) {
+            return null;
+        }
+
+        return static function () use ($lock, $recorded, $files): void {
+            $data = [...$lock->read(), 'composer' => $recorded];
+            $root = dirname($lock->getPath());
+
+            foreach ($files as $path => [, $after]) {
+                $destination = substr($path, strlen($root) + 1);
+
+                if (isset($data['files'][$destination])) {
+                    $data['files'][$destination]['hash'] = Hasher::content($after);
+                }
+            }
+
+            $lock->write($data);
+        };
+    }
+
+    /**
+     * Returns the mappings the project expects now, and the ones it would expect with `$proposed` written.
+     *
+     * @param ProjectContext $context Context the command started with.
+     * @param string $proposed Content the command would write, a valid project manifest.
+     *
+     * @throws \JsonException when `$proposed` is not valid JSON.
+     * @throws RuntimeException when the lock cannot be read.
+     *
+     * @return array{ExpectedState, ExpectedState} Mappings now, and mappings after the write.
+     */
+    public function states(ProjectContext $context, string $proposed): array
+    {
+        $recorded = (new LockFile($context->projectRoot))->read()['providers'];
+
+        /** @var array{extra?: array<mixed>} $document Both commands write an object with an `extra` object. */
+        $document = json_decode($proposed, true, flags: JSON_THROW_ON_ERROR);
+
+        return [
+            ExpectedState::build($context, $recorded),
+            ExpectedState::build(
+                new ProjectContext(
+                    $context->projectRoot,
+                    $context->vendorDir,
+                    ProjectConfig::fromExtra($document['extra'] ?? []),
+                    $context->installed,
+                ),
+                $recorded,
+            ),
+        ];
+    }
+
+    /**
+     * Writes the file back as it was read, and the other files the change rewrote, after `$failure` stopped the change.
      *
      * @param RuntimeException $failure Error that stopped the change.
+     * @param array<string, array{string, string}> $files Other files the change rewrote, as {@see self::propose()}
+     * takes them.
      *
      * @return RuntimeException Error that reports `$failure` and whether the file is back as it was, with the error of
      * writing it back when that fails too.
      */
-    private function restore(RuntimeException $failure): RuntimeException
+    private function restore(RuntimeException $failure, array $files = []): RuntimeException
     {
         try {
+            foreach ($files as $path => [$before]) {
+                Filesystem::write($path, $before, ExceptionMessage::MODE_WRITE_FAILED->getMessage($path));
+            }
+
             Filesystem::writeAtomic(
                 $this->path,
                 $this->content,

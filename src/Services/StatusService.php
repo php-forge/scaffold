@@ -18,7 +18,6 @@ use Throwable;
 
 use function array_column;
 use function array_count_values;
-use function array_diff_key;
 use function array_filter;
 use function count;
 use function file_exists;
@@ -39,6 +38,21 @@ use function json_encode;
 final class StatusService
 {
     /**
+     * Returns the files `--exit-code` counts: every file that is neither `synced` nor `ejected`, `pending` included,
+     * except a `modified` file the provider ships in the `preserve` mode.
+     *
+     * @param ProjectContext $context Project to evaluate.
+     * @param array{providers: array<string, mixed>, files: array<array-key, LockEntry>} $data Lock data.
+     * @param ExpectedState $expected Mappings the providers recorded in `$data` ship now.
+     *
+     * @return array<array-key, true> Destinations `--exit-code` counts.
+     */
+    public function drifted(ProjectContext $context, array $data, ExpectedState $expected): array
+    {
+        return $this->evaluate($context, $data, $expected)['drifted'];
+    }
+
+    /**
      * Renders the status of all files tracked in `scaffold-lock.json` of the project, as a table followed by a
      * summary line or as a JSON document, with notices and provider version drift on stderr.
      *
@@ -55,7 +69,9 @@ final class StatusService
      */
     public function run(ProjectContext $context, OutputWriter $out, bool $json = false, bool $exitCode = false): int
     {
-        $report = $this->evaluate($context);
+        $data = (new LockFile($context->projectRoot))->read();
+
+        $report = $this->evaluate($context, $data, ExpectedState::build($context, $data['providers']));
 
         foreach ($report['notices'] as $notice) {
             $out->writeStderr(
@@ -96,17 +112,7 @@ final class StatusService
             return ExitCode::Error->value;
         }
 
-        // A `preserve` file is seeded once for the project to edit, so one it edited has not drifted from anything.
-        $unclean = array_diff_key(
-            array_filter(
-                $statuses,
-                static fn(array $info): bool => $info['status'] !== FileStatus::Synced->value
-                    && $info['status'] !== FileStatus::Ejected->value,
-            ),
-            $report['edited'],
-        );
-
-        return $exitCode && $unclean !== [] ? ExitCode::Error->value : ExitCode::Ok->value;
+        return $exitCode && $report['drifted'] !== [] ? ExitCode::Error->value : ExitCode::Ok->value;
     }
 
     /**
@@ -140,25 +146,27 @@ final class StatusService
 
         $stubHash = Hasher::hash($stubPath);
         $destHash = Hasher::hash($destPath);
-        $lockMatches = $destHash === $entry['hash'];
 
-        if (isset($entry['stub-hash'])) {
-            $stubChanged = $stubHash !== $entry['stub-hash'];
-        } else {
+        $recordedStubHash = $entry['stub-hash'] ?? null;
+
+        $replace = $mapping->mode === FileMode::Replace;
+
+        if ($recordedStubHash === null) {
             $lackingStubHash++;
-
-            // Without a recorded stub hash, an unmodified replace file is outdated exactly when it differs from the
-            // current stub.
-            $stubChanged = $mapping->mode === FileMode::Replace
-                && $lockMatches
-                && $destHash !== $stubHash;
         }
 
-        if (!$lockMatches) {
-            return $mapping->mode === FileMode::Replace && $stubChanged ? FileStatus::Conflict : FileStatus::Modified;
+        $stubChanged = $recordedStubHash !== null && $stubHash !== $recordedStubHash;
+
+        // An adopted file holds the content the project had, so a `replace` run skips it as user-modified.
+        if ($destHash !== $entry['hash'] || ($replace && ($entry['adopted'] ?? false) === true)) {
+            return $replace && $stubChanged ? FileStatus::Conflict : FileStatus::Modified;
         }
 
-        return $stubChanged ? FileStatus::Outdated : FileStatus::Synced;
+        // The next run rewrites an unmodified `replace` file that differs from the current stub, whatever the lock
+        // recorded.
+        return $stubChanged || ($replace && $destHash !== $stubHash)
+            ? FileStatus::Outdated
+            : FileStatus::Synced;
     }
 
     /**
@@ -216,19 +224,19 @@ final class StatusService
      * Evaluates every lock entry against the disk, the expected provider mappings and the current stubs.
      *
      * @param ProjectContext $context Project to evaluate.
+     * @param array{providers: array<string, mixed>, files: array<array-key, LockEntry>} $data Lock data.
+     * @param ExpectedState $expected Mappings the providers recorded in `$data` ship now.
      *
      * @return array{
      *   files: array<array-key, FileReport>,
      *   providers: array<string, array{lock: string|null, installed: string|null}>,
      *   notices: list<string>,
-     *   edited: array<array-key, true>,
+     *   drifted: array<array-key, true>,
      * } File statuses, provider versions from the lock and the installed packages, stderr notices, and the
-     * destinations of the `modified` files whose provider ships them in the `preserve` mode now.
+     * destinations `--exit-code` counts.
      */
-    private function evaluate(ProjectContext $context): array
+    private function evaluate(ProjectContext $context, array $data, ExpectedState $expected): array
     {
-        $data = (new LockFile($context->projectRoot))->read();
-
         $providers = [];
 
         foreach ($data['providers'] as $name => $info) {
@@ -240,11 +248,9 @@ final class StatusService
             ];
         }
 
-        $expected = ExpectedState::build($context, $data['providers']);
-
         $notices = $expected->warnings;
         $files = [];
-        $edited = [];
+        $drifted = [];
         $lackingStubHash = 0;
 
         foreach ($data['files'] as $destination => $entry) {
@@ -267,9 +273,12 @@ final class StatusService
                 'status' => $status->value,
             ];
 
-            // The mode the provider ships the file in now decides, not the one the lock recorded for it.
-            if ($status === FileStatus::Modified && $mapping?->mode === FileMode::Preserve) {
-                $edited[$destination] = true;
+            // A `preserve` file is seeded once for the project to edit, so one it edited has not drifted from anything;
+            // the mode the provider ships the file in now decides, not the one the lock recorded for it.
+            $edited = $status === FileStatus::Modified && $mapping?->mode === FileMode::Preserve;
+
+            if ($status !== FileStatus::Synced && $status !== FileStatus::Ejected && !$edited) {
+                $drifted[$destination] = true;
             }
 
             // Another provider ships the file now, so it is the owner once a run writes the file. An ejected file is
@@ -293,6 +302,7 @@ final class StatusService
                     'mode' => $mapping->mode->value,
                     'status' => FileStatus::Pending->value,
                 ];
+                $drifted[$destination] = true;
             }
         }
 
@@ -311,7 +321,7 @@ final class StatusService
             'files' => $files,
             'providers' => $providers,
             'notices' => $notices,
-            'edited' => $edited,
+            'drifted' => $drifted,
         ];
     }
 

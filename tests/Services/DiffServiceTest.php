@@ -4,16 +4,21 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Services;
 
+use Closure;
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
+use PHPForge\Scaffold\Manifest\{FileMapping, FileMode};
 use PHPForge\Scaffold\Scaffold\PathResolver;
-use PHPForge\Scaffold\Services\DiffService;
+use PHPForge\Scaffold\Services\{ApplyPreview, DiffService, StatusService};
+use PHPForge\Scaffold\Tests\Provider\StatusServiceProvider;
 use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, InspectionProject, TempDirectoryTrait};
 use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Core\Exception\SkipTest;
+use Testo\Data\DataProvider;
 use Testo\Test;
 
+use function array_map;
 use function dirname;
 use function file_get_contents;
 use function mkdir;
@@ -285,6 +290,31 @@ final class DiffServiceTest
         );
     }
 
+    /**
+     * Ensures the exit code with `--exit-code` is the one `status --exit-code` returns, state by state.
+     *
+     * @param Closure(InspectionProject): void $arrange Arranges the project.
+     * @param array<string, string> $states States `status` reports, keyed by destination.
+     */
+    #[DataProvider(StatusServiceProvider::class . '::states')]
+    public function exitCodeAgreesWithStatusForEveryState(Closure $arrange, array $states, int $exitCode): void
+    {
+        $project = (new InspectionProject($this->tempDir))->composer(['p/a', 'other/pkg']);
+
+        $arrange($project);
+
+        Assert::same(
+            (new DiffService())->run($project->context(), new BufferedOutputWriter(), exitCode: true),
+            $exitCode,
+            "Exit code with '--exit-code' must match the one of 'status --exit-code'.",
+        );
+        Assert::same(
+            (new StatusService())->run($project->context(), new BufferedOutputWriter(), exitCode: true),
+            $exitCode,
+            "Exit code of 'status --exit-code' must match the expected one.",
+        );
+    }
+
     public function missingDestinationDiffsFromEmpty(): void
     {
         $project = $this->project()
@@ -433,6 +463,33 @@ final class DiffServiceTest
                 ConsoleMessage::FRAGMENT_PRESERVE_PREVIEW->getMessage(),
             ) . PHP_EOL . "--- a/ecs.php\n+++ b/ecs.php\n@@ -1 +1 @@\n-mine\n+stub" . PHP_EOL,
             'Preserve diff must be labelled.',
+        );
+    }
+
+    /**
+     * Ensures rendering a preview tells whether applying it would create or change the file, line endings included.
+     */
+    public function renderPreviewReturnsWhetherApplyingWouldChangeTheFile(): void
+    {
+        $mapping = new FileMapping('a.txt', 'stubs/a.txt', FileMode::Replace, 'p/a', "{$this->tempDir}/vendor/p/a");
+
+        $rendered = array_map(
+            static fn(ApplyPreview $preview): bool => (new DiffService())->renderPreview(
+                $preview,
+                new BufferedOutputWriter(),
+            ),
+            [
+                new ApplyPreview($mapping, true, "a\n", "a\n"),
+                new ApplyPreview($mapping, true, "a\r\n", "a\n"),
+                new ApplyPreview($mapping, false, '', ''),
+                new ApplyPreview($mapping, true, "a\n", "b\n"),
+            ],
+        );
+
+        Assert::same(
+            $rendered,
+            [false, true, true, true],
+            'Only a file that would stay as it is may report no change.',
         );
     }
 

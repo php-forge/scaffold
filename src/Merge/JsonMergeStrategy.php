@@ -9,8 +9,11 @@ use PHPForge\Scaffold\Exception\Message;
 use RuntimeException;
 use stdClass;
 
+use function array_diff;
+use function array_filter;
 use function array_key_exists;
 use function array_map;
+use function array_values;
 use function get_object_vars;
 use function implode;
 use function in_array;
@@ -157,6 +160,36 @@ final class JsonMergeStrategy implements MergeStrategy
     }
 
     /**
+     * Takes out of the consumer the keys and list items of the provider that no content in `$kept` holds, where the
+     * consumer holds the value of the provider; an object left empty by that goes too.
+     *
+     * @param string $provider Provider document whose entries are taken out.
+     * @param string $consumer Consumer document.
+     * @param list<string> $kept Documents whose entries stay.
+     *
+     * @throws RuntimeException when a document is not valid JSON.
+     *
+     * @return string Consumer document without those entries, written with its own formatting; `$consumer` itself when
+     * it holds none of them.
+     */
+    public function remove(string $provider, string $consumer, array $kept): string
+    {
+        $theirs = self::decode($provider, Message::MERGE_JSON_PROVIDER_INVALID);
+        $ours = self::decode($consumer, Message::MERGE_JSON_CONSUMER_INVALID);
+
+        $staying = array_map(
+            static fn(string $content): mixed => self::decode($content, Message::MERGE_JSON_PROVIDER_INVALID),
+            $kept,
+        );
+
+        $left = self::without($ours, $theirs, $staying);
+
+        return json_encode($left, self::FLAGS) === json_encode($ours, self::FLAGS)
+            ? $consumer
+            : self::encodeLike($left, $consumer);
+    }
+
+    /**
      * Returns a string that is the same for two values that are equal as JSON: same type and value, objects compared
      * whatever the order of their keys, lists in their order.
      *
@@ -224,5 +257,73 @@ final class JsonMergeStrategy implements MergeStrategy
         }
 
         return is_array($value) ? array_map(self::sorted(...), $value) : $value;
+    }
+
+    /**
+     * Returns `$ours` without what `$theirs` holds and none of `$kept` holds at the same keys.
+     *
+     * @param mixed $ours Value of the consumer.
+     * @param mixed $theirs Value of the provider at the same keys.
+     * @param list<mixed> $kept Values of the contents that stay, at the same keys.
+     *
+     * @return mixed What is left; an object keeps the keys it holds otherwise.
+     */
+    private static function without(mixed $ours, mixed $theirs, array $kept): mixed
+    {
+        if ($ours instanceof stdClass && $theirs instanceof stdClass) {
+            $left = get_object_vars($ours);
+
+            foreach (get_object_vars($theirs) as $key => $value) {
+                if (!array_key_exists($key, $left)) {
+                    continue;
+                }
+
+                $staying = [];
+
+                foreach ($kept as $other) {
+                    $fields = $other instanceof stdClass ? get_object_vars($other) : [];
+
+                    if (array_key_exists($key, $fields)) {
+                        $staying[] = $fields[$key];
+                    }
+                }
+
+                $rest = self::without($left[$key], $value, $staying);
+
+                // A list or an object the provider filled goes with its key once empty, unless a content that stays
+                // holds the key; an empty one the provider never filled, as against a scalar, stays.
+                $emptied = ($rest === [] && is_array($value))
+                    || ($rest instanceof stdClass && $value instanceof stdClass && get_object_vars($rest) === []);
+
+                if ($rest === null || ($emptied && $staying === [])) {
+                    unset($left[$key]);
+                } else {
+                    $left[$key] = $rest;
+                }
+            }
+
+            return (object) $left;
+        }
+
+        if (is_array($ours) && is_array($theirs)) {
+            $staying = [];
+
+            foreach ($kept as $other) {
+                foreach (is_array($other) ? $other : [] as $item) {
+                    $staying[] = self::signature($item);
+                }
+            }
+
+            $gone = array_diff(array_map(self::signature(...), $theirs), $staying);
+
+            return array_values(
+                array_filter($ours, static fn(mixed $item): bool => !in_array(self::signature($item), $gone, true)),
+            );
+        }
+
+        // A value the consumer changed, or that a content that stays holds, stays.
+        return $kept === [] && self::signature($ours) === self::signature($theirs)
+            ? null
+            : $ours;
     }
 }

@@ -154,6 +154,25 @@ final class PrependModeTest
         );
     }
 
+    /**
+     * Ensures retracting takes the block of the stub out of the destination, unless a stub that stays prepends it.
+     *
+     * @param list<string> $kept Stubs that stay.
+     */
+    #[DataProvider(ModeProvider::class . '::prependRetractions')]
+    public function retractTakesTheBlockOutUnlessAStubThatStaysPrependsIt(
+        string $source,
+        string $existing,
+        array $kept,
+        string $expected,
+    ): void {
+        Assert::same(
+            PrependMode::retract($source, $existing, $kept),
+            $expected,
+            'The remaining content must match.',
+        );
+    }
+
     public function skipsDestinationHoldingTheBlock(): void
     {
         (new InspectionProject($this->tempDir))

@@ -6,7 +6,7 @@ namespace PHPForge\Scaffold\Tests\Services;
 
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
-use PHPForge\Scaffold\Services\{AddService, RootManifest, SyncService};
+use PHPForge\Scaffold\Services\{AddService, ContributionRecord, RootManifest, SyncService};
 use PHPForge\Scaffold\Tests\Provider\AddServiceProvider;
 use PHPForge\Scaffold\Tests\Support\{
     BufferedOutputWriter,
@@ -43,6 +43,7 @@ use function strstr;
 #[Test]
 #[Covers(AddService::class)]
 #[Covers(RootManifest::class)]
+#[Covers(ContributionRecord::class)]
 final class AddServiceTest
 {
     use TempDirectoryTrait;
@@ -899,10 +900,11 @@ final class AddServiceTest
     }
 
     /**
-     * Ensures the layer a project takes decides the requirements: its `require` section replaces the one of the
-     * provider, and a section only the provider declares is still contributed.
+     * Ensures the `require` section of the layer a project takes merges with the one of the provider key by key, the
+     * layer deciding the constraint of a package both require, and a section only the provider declares is still
+     * contributed.
      */
-    public function requirementsOfTheSelectedLayerReplaceTheOnesOfTheProvider(): void
+    public function requirementsOfTheSelectedLayerMergeWithTheOnesOfTheProviderKeyByKey(): void
     {
         $project = (new InspectionProject($this->tempDir))
             ->file('composer.json', '{"extra": {}}')
@@ -921,7 +923,7 @@ final class AddServiceTest
                                 "require-dev": {"x/debug": "^2.0"}
                             },
                             "layers": {
-                                "worker": {"composer": {"require": {"x/worker": "^3.0"}}}
+                                "worker": {"composer": {"require": {"x/server": "^2.0", "x/worker": "^3.0"}}}
                             }
                         }
                     }
@@ -955,12 +957,15 @@ final class AddServiceTest
             [
                 0,
                 [
-                    ['x/worker' => '^3.0'],
+                    [
+                        'x/server' => '^2.0',
+                        'x/worker' => '^3.0',
+                    ],
                     ['x/debug' => '^2.0'],
                 ],
-                ConsoleMessage::ADD_REQUIREMENTS_ADDED->getMessage('x/worker, x/debug') . PHP_EOL,
+                ConsoleMessage::ADD_REQUIREMENTS_ADDED->getMessage('x/server, x/worker, x/debug') . PHP_EOL,
             ],
-            'The layer section must replace the provider section, and the packages must be named after the sync.',
+            'The sections must merge key by key, and the packages must be named after the sync.',
         );
     }
 

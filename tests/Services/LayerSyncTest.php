@@ -153,9 +153,9 @@ final class LayerSyncTest
                 0,
                 0,
                 0,
-                1,
+                0,
             ],
-            'A plan, the first add and a repeated add must pass; another layer of an added provider must fail.',
+            'A plan, the first add, a repeated add and another layer in place of the first must pass.',
         );
         Assert::string($plan->stdoutBuffer)
             ->contains(
@@ -166,7 +166,7 @@ final class LayerSyncTest
             [
                 $added,
                 $again->stdoutBuffer,
-                $taken->stderrBuffer,
+                self::scaffold($this->tempDir)['layer'] ?? null,
             ],
             [
                 [
@@ -180,9 +180,12 @@ final class LayerSyncTest
                     ],
                 ],
                 ConsoleMessage::ADD_NOTHING_TO_ADD->getMessage('p/frontend') . PHP_EOL,
-                ConsoleMessage::ADD_LAYER_TAKEN->getMessage('p/frontend', 'plain', 'p/frontend', 'bootstrap') . PHP_EOL,
+                [
+                    'p/other' => 'x',
+                    'p/frontend' => 'bootstrap',
+                ],
             ],
-            'The layer must be recorded next to the others, kept by a repeated add, and not replaced by another.',
+            'The layer must be recorded next to the others, kept by a repeated add, and replaced by another.',
         );
         FileAssert::contentSame(
             "{$this->tempDir}/plain.css",
@@ -330,10 +333,10 @@ final class LayerSyncTest
             [
                 [0, ['p/frontend' => 'plain']],
                 [0, ['p/frontend' => 'plain']],
-                [1, ['p/frontend' => ['bootstrap']]],
+                [0, ['p/frontend' => 'plain']],
                 [0, ['p/frontend' => 'plain']],
             ],
-            'An empty selection or a list for the whole key must give way; a list for the provider selects its layers.',
+            'An empty selection, a list for the whole key and the layer the provider takes must give way.',
         );
         FileAssert::contentSame(
             "{$this->tempDir}/plain.css",
@@ -342,7 +345,7 @@ final class LayerSyncTest
         );
     }
 
-    public function contributionsOfTheSelectedLayerReplaceTheSectionOfTheProvider(): void
+    public function contributionsOfTheSelectedLayerOverrideTheKeysOfTheProvider(): void
     {
         $this->project('bootstrap');
 
@@ -381,7 +384,7 @@ final class LayerSyncTest
                 '{"scripts":{"build":"base"},"config":{"sort-packages":true}}',
                 '{"scripts":{"build":"base"},"config":{"sort-packages":true}}',
             ],
-            'A section of the layer must replace the same section of the provider, and the others must stay.',
+            'A key of the layer must win over the same key of the provider, and the other keys must stay.',
         );
     }
 
