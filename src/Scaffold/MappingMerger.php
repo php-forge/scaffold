@@ -7,7 +7,6 @@ namespace PHPForge\Scaffold\Scaffold;
 use PHPForge\Scaffold\Manifest\{FileMapping, FileMode, Glob};
 
 use function array_filter;
-use function array_values;
 
 /**
  * Merges provider file mappings by destination: a later provider overrides an earlier one for the same destination, or
@@ -53,7 +52,8 @@ final class MappingMerger
                 && ($mapping->mode === FileMode::Append || $mapping->mode === FileMode::Prepend);
 
             if ($previous !== null && $stacks) {
-                // Both providers add to the file: the earlier stubs are merged first, each provider once.
+                // Both providers add to the file: the earlier stubs are merged first, each provider once, and the
+                // stubs of the earlier layers of this provider just before its own.
                 $mapping = new FileMapping(
                     $mapping->destination,
                     $mapping->source,
@@ -62,12 +62,13 @@ final class MappingMerger
                     $mapping->providerPath,
                     $mapping->mergeStrategy,
                     $mapping->modeDeclared,
-                    array_values(
-                        array_filter(
+                    [
+                        ...array_filter(
                             [...$previous->stack, $previous],
                             static fn(FileMapping $part): bool => $part->providerName !== $mapping->providerName,
                         ),
-                    ),
+                        ...$mapping->stack,
+                    ],
                 );
             } elseif ($previous !== null && !$sameProvider) {
                 $overrides[] = [$mapping, $previous];

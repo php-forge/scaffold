@@ -11,6 +11,13 @@ use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 use stdClass;
 
+use function array_column;
+use function array_key_exists;
+use function array_slice;
+use function count;
+use function get_object_vars;
+use function implode;
+use function in_array;
 use function is_array;
 use function is_file;
 use function is_string;
@@ -34,35 +41,79 @@ final readonly class ManifestLoader
      * Returns what the provider contributes to the root `composer.json`, read again from its files so every value
      * keeps its JSON type: an object stays an object, also when it is empty or has numeric keys.
      *
+     * A section that a selected layer declares replaces the section of the provider with the same name; the sections
+     * of several selected layers are merged key by key.
+     *
      * @param ProviderManifest $manifest Manifest loaded from the same provider, whose `composer` sections are valid.
      * @param string $packagePath Absolute path to the provider root.
-     * @param string|null $layer Layer of the provider the project selects, or `null` for none.
+     * @param list<string> $layers Layers of the provider the project selects; empty for none.
      *
      * @throws RuntimeException when a provider file cannot be read, is not valid JSON, or holds a number beyond the
-     * native range.
+     * native range, or when two selected layers contribute different values at one key.
      *
      * @return stdClass Contributions keyed by section, only for the sections of `$manifest`.
      */
-    public function contributions(ProviderManifest $manifest, string $packagePath, string|null $layer = null): stdClass
+    public function contributions(ProviderManifest $manifest, string $packagePath, array $layers = []): stdClass
     {
-        $scaffold = JsonMergeStrategy::at(self::decodeExact("{$packagePath}/composer.json"), 'extra', 'scaffold');
-        $external = JsonMergeStrategy::at($scaffold, 'manifest');
-
-        if (is_string($external)) {
-            $scaffold = self::decodeExact("{$packagePath}/{$external}");
-        }
-
         $contributions = new stdClass();
 
-        foreach ($manifest->composer as $section => $_) {
-            // a section of the selected layer replaces the section of the provider with the same name.
-            $contributions->{$section} = ($layer === null
-                ? null
-                : JsonMergeStrategy::at($scaffold, 'layers', $layer, 'composer', $section))
-                ?? JsonMergeStrategy::at($scaffold, 'composer', $section);
+        foreach (self::split($manifest, $packagePath, $layers) as $section => $values) {
+            $merged = null;
+            $seen = [];
+
+            foreach ($values as $owner => $value) {
+                // A key two layers both contribute must hold one value, whichever layer is applied last.
+                foreach ($seen as $earlier => $held) {
+                    $clash = self::clash($held, $value, [$section]);
+
+                    if ($clash !== null) {
+                        throw new RuntimeException(
+                            Message::MANIFEST_LAYER_COMPOSER_CONFLICT->getMessage(
+                                $earlier,
+                                $owner,
+                                implode('.', $clash),
+                            ),
+                        );
+                    }
+                }
+
+                $merged = $seen === [] ? $value : self::combine($merged, $value);
+
+                $seen[$owner] = $value;
+            }
+
+            $contributions->{$section} = $merged;
         }
 
         return $contributions;
+    }
+
+    /**
+     * Returns the layers the provider declares, from the `composer.json` at the provider root.
+     *
+     * @param string $packageName Composer package name of the provider.
+     * @param string $packagePath Absolute path to the provider root.
+     *
+     * @throws RuntimeException when the provider `composer.json` or the manifest file is missing, unreadable or
+     * invalid, or the layers do not validate.
+     * @throws \JsonException when the provider `composer.json` or the external manifest file is not valid JSON.
+     *
+     * @return ProviderLayers Layers of the provider; none when the package declares no `extra.scaffold` object.
+     */
+    public function layersFromPath(string $packageName, string $packagePath): ProviderLayers
+    {
+        $composerJson = $this->decodeFile(
+            "{$packagePath}/composer.json",
+            $packageName,
+            'composer.json',
+        );
+
+        $extra = $composerJson['extra'] ?? null;
+        $found = $this->scaffold(is_array($extra) ? $extra : [], $packageName, $packagePath);
+
+        return $found === null
+            ? new ProviderLayers()
+            : $this->schema->layers($found['manifest'], $found['inline']);
     }
 
     /**
@@ -72,7 +123,7 @@ final readonly class ManifestLoader
      * @param array<mixed> $extra `extra` section of the provider package.
      * @param string $packageName Composer package name of the provider.
      * @param string $packagePath Absolute path to the provider root.
-     * @param string|null $layer Layer of the provider the project selects, or `null` for none.
+     * @param list<string> $layers Layers of the provider the project selects; empty for none.
      *
      * @throws RuntimeException when the manifest file is missing or unreadable, the manifest is invalid, the layer
      * does not exist, or a `copy[]` path does not exist.
@@ -84,9 +135,9 @@ final readonly class ManifestLoader
         array $extra,
         string $packageName,
         string $packagePath,
-        string|null $layer = null,
+        array $layers = [],
     ): array {
-        return $this->manifestFromExtra($extra, $packageName, $packagePath, $layer)->mappings;
+        return $this->manifestFromExtra($extra, $packageName, $packagePath, $layers)->mappings;
     }
 
     /**
@@ -95,7 +146,7 @@ final readonly class ManifestLoader
      *
      * @param string $packageName Composer package name of the provider.
      * @param string $packagePath Absolute path to the provider root.
-     * @param string|null $layer Layer of the provider the project selects, or `null` for none.
+     * @param list<string> $layers Layers of the provider the project selects; empty for none.
      *
      * @throws RuntimeException when the provider `composer.json` or the manifest file is missing, unreadable or
      * invalid, the layer does not exist, or a `copy[]` path does not exist.
@@ -103,9 +154,9 @@ final readonly class ManifestLoader
      *
      * @return list<FileMapping> File mappings; empty when the package declares no `extra.scaffold` object.
      */
-    public function loadFromPath(string $packageName, string $packagePath, string|null $layer = null): array
+    public function loadFromPath(string $packageName, string $packagePath, array $layers = []): array
     {
-        return $this->manifestFromPath($packageName, $packagePath, $layer)->mappings;
+        return $this->manifestFromPath($packageName, $packagePath, $layers)->mappings;
     }
 
     /**
@@ -115,7 +166,7 @@ final readonly class ManifestLoader
      * @param array<mixed> $extra `extra` section of the provider package.
      * @param string $packageName Composer package name of the provider.
      * @param string $packagePath Absolute path to the provider root.
-     * @param string|null $layer Layer of the provider the project selects, or `null` for none.
+     * @param list<string> $layers Layers of the provider the project selects; empty for none.
      *
      * @throws RuntimeException when the manifest file is missing or unreadable, the manifest is invalid, the layer
      * does not exist, or a `copy[]` path does not exist.
@@ -127,32 +178,35 @@ final readonly class ManifestLoader
         array $extra,
         string $packageName,
         string $packagePath,
-        string|null $layer = null,
+        array $layers = [],
     ): ProviderManifest {
-        $scaffold = $extra['scaffold'] ?? null;
+        $found = $this->scaffold($extra, $packageName, $packagePath);
 
-        if (!is_array($scaffold)) {
+        if ($found === null) {
             // a package that is no provider has no layers either: the selection is a mistake, not something to skip.
-            if ($layer !== null) {
+            if ($layers !== []) {
                 throw new RuntimeException(
-                    Message::MANIFEST_LAYER_NONE->getMessage($layer),
+                    Message::MANIFEST_LAYER_NONE->getMessage($layers[0]),
                 );
             }
 
             return new ProviderManifest([]);
         }
 
-        // The inline block may carry consumer-side keys ('manifest', 'allowed-packages', 'auto'); an external manifest
-        // body may not.
-        $inline = !isset($scaffold['manifest']);
+        $inline = $found['inline'];
 
-        $raw = $inline ? $scaffold : $this->readExternal($scaffold['manifest'], $packageName, $packagePath);
-
-        // The provider is one package whatever layer the project selects: the layer only decides what it ships.
-        $validated = $this->schema->validate($this->schema->resolve($raw, $layer, $inline), $inline);
+        // The provider is one package whatever layers the project selects: the layers only decide what it ships.
+        $selection = $this->schema->select($found['manifest'], $layers, $inline);
+        $validated = $this->schema->validate($selection['manifest'], $inline);
 
         return new ProviderManifest(
-            $this->expander->expand($validated, $packagePath, $packageName),
+            $this->stack(
+                $this->expander->expand($validated, $packagePath, $packageName),
+                $selection,
+                $inline,
+                $packagePath,
+                $packageName,
+            ),
             $validated['extends'],
             $validated['remove'],
             $validated['composer'],
@@ -165,7 +219,7 @@ final readonly class ManifestLoader
      *
      * @param string $packageName Composer package name of the provider.
      * @param string $packagePath Absolute path to the provider root.
-     * @param string|null $layer Layer of the provider the project selects, or `null` for none.
+     * @param list<string> $layers Layers of the provider the project selects; empty for none.
      *
      * @throws RuntimeException when the provider `composer.json` or the manifest file is missing, unreadable or
      * invalid, the layer does not exist, or a `copy[]` path does not exist.
@@ -176,7 +230,7 @@ final readonly class ManifestLoader
     public function manifestFromPath(
         string $packageName,
         string $packagePath,
-        string|null $layer = null,
+        array $layers = [],
     ): ProviderManifest {
         $composerJson = $this->decodeFile(
             $packagePath . '/composer.json',
@@ -186,7 +240,88 @@ final readonly class ManifestLoader
 
         $extra = $composerJson['extra'] ?? [];
 
-        return $this->manifestFromExtra(is_array($extra) ? $extra : [], $packageName, $packagePath, $layer);
+        return $this->manifestFromExtra(is_array($extra) ? $extra : [], $packageName, $packagePath, $layers);
+    }
+
+    /**
+     * Returns what the provider contributes to the root `composer.json`, as {@see self::contributions()} reads it,
+     * split by the part of the provider that contributes it.
+     *
+     * @param ProviderManifest $manifest Manifest loaded from the same provider, whose `composer` sections are valid.
+     * @param string $packagePath Absolute path to the provider root.
+     * @param list<string> $layers Layers of the provider the project selects; empty for none.
+     *
+     * @throws RuntimeException when a provider file cannot be read, is not valid JSON, or holds a number beyond the
+     * native range.
+     *
+     * @return array<array-key, stdClass> Sections each part contributes, keyed by the name of the selected layer that
+     * declares them, or by an empty string for the sections of the provider that no selected layer declares.
+     */
+    public function parts(ProviderManifest $manifest, string $packagePath, array $layers = []): array
+    {
+        $parts = [];
+
+        foreach (self::split($manifest, $packagePath, $layers) as $section => $values) {
+            foreach ($values as $owner => $value) {
+                $parts[$owner] ??= new stdClass();
+                $parts[$owner]->{$section} = $value;
+            }
+        }
+
+        return $parts;
+    }
+
+    /**
+     * Returns the keys of the first value that `$ours` and `$theirs` hold differently.
+     *
+     * @param mixed $ours Value one layer contributes.
+     * @param mixed $theirs Value another layer contributes at the same keys.
+     * @param non-empty-list<array-key> $path Section and keys of both values.
+     *
+     * @return non-empty-list<array-key>|null Section and keys of the first value that differs, or `null` when two
+     * objects hold the same value at every key they share, or the values are equal.
+     */
+    private static function clash(mixed $ours, mixed $theirs, array $path): array|null
+    {
+        if ($ours instanceof stdClass && $theirs instanceof stdClass) {
+            $own = get_object_vars($ours);
+
+            foreach (get_object_vars($theirs) as $key => $value) {
+                $clash = array_key_exists($key, $own) ? self::clash($own[$key], $value, [...$path, $key]) : null;
+
+                if ($clash !== null) {
+                    return $clash;
+                }
+            }
+
+            return null;
+        }
+
+        return JsonMergeStrategy::signature($ours) === JsonMergeStrategy::signature($theirs) ? null : $path;
+    }
+
+    /**
+     * Returns `$ours` with the keys of `$theirs` that it lacks, two objects merged key by key.
+     *
+     * @param mixed $ours Value merged so far, which does not {@see self::clash()} with `$theirs`.
+     * @param mixed $theirs Value another layer contributes at the same keys.
+     *
+     * @return mixed Merged object, or `$ours` itself when `$theirs` is not an object and so equals it.
+     */
+    private static function combine(mixed $ours, mixed $theirs): mixed
+    {
+        if (!$theirs instanceof stdClass) {
+            return $ours;
+        }
+
+        /** @var stdClass $ours An object meets an object, or the two values clash. */
+        $merged = get_object_vars($ours);
+
+        foreach (get_object_vars($theirs) as $key => $value) {
+            $merged[$key] = array_key_exists($key, $merged) ? self::combine($merged[$key], $value) : $value;
+        }
+
+        return (object) $merged;
     }
 
     /**
@@ -270,5 +405,156 @@ final readonly class ManifestLoader
         }
 
         return $this->decodeFile($packagePath . '/' . $manifestPath, $packageName, 'manifest file');
+    }
+
+    /**
+     * Returns the manifest that the `extra` section of a provider declares, inline or in the file it names.
+     *
+     * @param array<mixed> $extra `extra` section of the provider package.
+     * @param string $packageName Provider package name, used in error messages.
+     * @param string $packagePath Absolute path to the provider root.
+     *
+     * @throws RuntimeException when the manifest file is missing or unreadable, or its path is invalid.
+     * @throws \JsonException when the external manifest file is not valid JSON.
+     *
+     * @return array{manifest: array<mixed>, inline: bool}|null Raw manifest and whether it is the inline block, which
+     * may carry the consumer-side keys too; `null` when `$extra` declares no `scaffold` object.
+     */
+    private function scaffold(array $extra, string $packageName, string $packagePath): array|null
+    {
+        $scaffold = $extra['scaffold'] ?? null;
+
+        if (!is_array($scaffold)) {
+            return null;
+        }
+
+        // The inline block may carry consumer-side keys ('manifest', 'allowed-packages', 'auto'); an external manifest
+        // body may not.
+        $inline = !isset($scaffold['manifest']);
+
+        return [
+            'manifest' => $inline ? $scaffold : $this->readExternal($scaffold['manifest'], $packageName, $packagePath),
+            'inline' => $inline,
+        ];
+    }
+
+    /**
+     * Returns the values of each `composer` section of the provider, keyed by the part of the provider that
+     * contributes them.
+     *
+     * @param ProviderManifest $manifest Manifest loaded from the same provider, whose `composer` sections are valid.
+     * @param string $packagePath Absolute path to the provider root.
+     * @param list<string> $layers Layers of the provider the project selects; empty for none.
+     *
+     * @throws RuntimeException when a provider file cannot be read, is not valid JSON, or holds a number beyond the
+     * native range.
+     *
+     * @return array<string, non-empty-array<array-key, mixed>> Values of each section of `$manifest`, keyed by the
+     * name of each selected layer that declares the section, in declaration order, or by an empty string for the
+     * section of the provider when no selected layer declares it.
+     */
+    private static function split(ProviderManifest $manifest, string $packagePath, array $layers): array
+    {
+        $scaffold = JsonMergeStrategy::at(self::decodeExact("{$packagePath}/composer.json"), 'extra', 'scaffold');
+        $external = JsonMergeStrategy::at($scaffold, 'manifest');
+
+        if (is_string($external)) {
+            $scaffold = self::decodeExact("{$packagePath}/{$external}");
+        }
+
+        $declared = JsonMergeStrategy::at($scaffold, 'layers');
+
+        $selected = [];
+
+        foreach ($declared instanceof stdClass ? get_object_vars($declared) : [] as $name => $body) {
+            if (in_array((string) $name, $layers, true)) {
+                $selected[$name] = $body;
+            }
+        }
+
+        $split = [];
+
+        foreach ($manifest->composer as $section => $_) {
+            $values = [];
+
+            foreach ($selected as $name => $body) {
+                $value = JsonMergeStrategy::at($body, 'composer', $section);
+
+                if ($value !== null) {
+                    $values[$name] = $value;
+                }
+            }
+
+            $split[$section] = $values === []
+                ? ['' => JsonMergeStrategy::at($scaffold, 'composer', $section)]
+                : $values;
+        }
+
+        return $split;
+    }
+
+    /**
+     * Stacks the destinations that several selected layers ship: each layer is expanded on its own, with the
+     * `exclude`, `modes` and `merge` of the whole selection, and a destination that two of them ship takes the stubs of
+     * the earlier ones under its own when it is written in the `append` or `prepend` mode.
+     *
+     * @param list<FileMapping> $mappings Mappings of the whole selection, where the last layer that ships a destination
+     * wins it.
+     * @param array{manifest: array<mixed>, copies: array<array-key, mixed>} $selection Selection as
+     * {@see ManifestSchema::select()} returns it.
+     * @param bool $inline Whether the manifest is the inline block.
+     * @param string $packagePath Absolute path to the provider root.
+     * @param string $packageName Composer package name of the provider.
+     *
+     * @throws RuntimeException when two selected layers ship a destination that is not written in the `append` or
+     * `prepend` mode.
+     *
+     * @return list<FileMapping> `$mappings`, with the stubs of the earlier layers stacked under each shared
+     * destination.
+     */
+    private function stack(
+        array $mappings,
+        array $selection,
+        bool $inline,
+        string $packagePath,
+        string $packageName,
+    ): array {
+        $shipped = [];
+
+        foreach ($selection['copies'] as $layer => $copy) {
+            $own = $this->schema->validate(['copy' => $copy] + $selection['manifest'], $inline);
+
+            foreach ($this->expander->expand($own, $packagePath, $packageName) as $mapping) {
+                $shipped[$mapping->destination][] = [$layer, $mapping];
+            }
+        }
+
+        foreach ($mappings as $index => $mapping) {
+            $layers = $shipped[$mapping->destination] ?? [];
+
+            if (count($layers) < 2) {
+                continue;
+            }
+
+            if ($mapping->mode !== FileMode::Append && $mapping->mode !== FileMode::Prepend) {
+                throw new RuntimeException(
+                    Message::MANIFEST_LAYER_COLLISION->getMessage($layers[0][0], $layers[1][0], $mapping->destination),
+                );
+            }
+
+            // The last layer wins the destination: the stubs of the ones before it are merged first.
+            $mappings[$index] = new FileMapping(
+                $mapping->destination,
+                $mapping->source,
+                $mapping->mode,
+                $mapping->providerName,
+                $mapping->providerPath,
+                $mapping->mergeStrategy,
+                $mapping->modeDeclared,
+                array_column(array_slice($layers, 0, -1), 1),
+            );
+        }
+
+        return $mappings;
     }
 }

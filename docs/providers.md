@@ -15,7 +15,7 @@ and `php-forge/coding-standard` are plain `library` packages.
 | `extends`  | No               | List of provider package names this provider layers on. See [Layering on another provider](#layering-on-another-provider).                                                                  |
 | `remove`   | No               | List of destination paths or glob patterns to take away from the providers applied before this one. See [Layering on another provider](#layering-on-another-provider).                      |
 | `composer` | No               | Object of root `composer.json` sections this provider contributes to when the project adds it. See [Contributing to composer.json](#contributing-to-composerjson).                          |
-| `layers`   | No               | Object of layer name to a manifest of its own: variants of the provider a project chooses one of. See [Layers](#layers-several-variants-in-one-provider).                                   |
+| `layers`   | No               | Object of layer name to a manifest of its own: variants of the provider a project chooses one of each group. See [Layers](#layers-several-variants-in-one-provider).                        |
 
 Rules:
 
@@ -105,9 +105,10 @@ variant. Declare them under `layers`; each layer is a manifest of its own:
 ```
 
 The project selects **at most one layer of a provider**, by name, in its `composer.json` (see
-[layer](configuration.md#layer)); `vendor/bin/scaffold add <package> --layer=<name> --yes` writes the selection; without
-`--yes` it only shows the plan. The provider is still one package: it is listed once in `allowed-packages`, and the lock
-records it under its package name whatever the layer.
+[layer](configuration.md#layer)), unless the layers are in [groups](#groups-one-layer-of-each);
+`vendor/bin/scaffold add <package> --layer=<name> --yes` writes the selection; without `--yes` it only shows the plan.
+The provider is still one package: it is listed once in `allowed-packages`, and the lock records it under its package
+name whatever the layer.
 
 What the project gets is the body of the provider with the selected layer laid over it:
 
@@ -115,8 +116,8 @@ What the project gets is the body of the provider with the selected layer laid o
 - An entry of `modes` or `merge`, or a section of `composer`, replaces the entry of the provider with the same name.
 - `summary` (a string), `requires-tools` (a list of executable names) and `recommended` (`true` or `false`) describe the
   layer to a tool that offers the choice; scaffold checks their shape and does nothing else with them. A provider
-  recommends at most one layer, the one a chooser offers already selected; a project still gets a layer only by
-  selecting it.
+  recommends at most one layer of each group, the one a chooser offers already selected; a project still gets a layer
+  only by selecting it.
 
 Rules that are checked before anything is written:
 
@@ -129,10 +130,62 @@ Rules that are checked before anything is written:
 - A project that selects a layer of a provider without `layers` stops too.
 - A layer cannot declare `layers`.
 
+### Groups: one layer of each
+
+When a project makes several independent choices of one provider, such as a runtime, an editor and a debugger, put the
+layers of each choice in a group with `group`. A project takes at most one layer of each group, and layers without
+`group` form one more group of their own. A layer that only makes sense with a layer of another group names that group
+in `requires-groups`:
+
+```json
+{
+    "modes": { ".gitignore": "append" },
+    "layers": {
+        "nginx": { "group": "runtime", "recommended": true, "copy": [{ "from": "layers/nginx", "to": "." }] },
+        "frankenphp": { "group": "runtime", "copy": [{ "from": "layers/frankenphp", "to": "." }] },
+        "vscode": {
+            "group": "ide",
+            "requires-groups": ["runtime"],
+            "copy": [{ "from": "layers/vscode", "to": "." }]
+        },
+        "xdebug": {
+            "group": "debug",
+            "requires-groups": ["runtime"],
+            "copy": [{ "from": "layers/xdebug", "to": "." }]
+        }
+    }
+}
+```
+
+The project lists the layers it takes, `["nginx", "vscode"]`, and gets the body of the provider with each selected layer
+laid over it in the order the provider declares them, whatever the order of the list:
+
+- `copy`, `exclude`, `extends` and `remove` follow one another, and an entry of `modes`, `merge` or a `composer` section
+  of a later layer replaces the same entry of an earlier one. The `exclude`, `modes` and `merge` of the whole selection
+  apply to every file the provider ships.
+- A destination that two selected layers ship stacks when it is written in the `append` or `prepend` mode, as it does
+  across [providers](#layering-on-another-provider): the stub of the earlier layer is merged first. Any other
+  destination two layers ship stops the run:
+  `The layers "nginx" and "xdebug" both ship "compose.yaml"; two layers ship one file only when both add to it in the "append" or "prepend" mode.`
+- The `composer` sections of the selected layers are merged key by key. Two layers that give one key different values
+  stop `add`: `The layers "nginx" and "vscode" contribute different values to "scripts.serve" of composer.json.`
+- `group` is a non-empty string, and `requires-groups` a list of group names that some layer of the provider declares.
+  Like `summary`, both are also read by tools that offer the choice.
+
+Rules that are checked before anything is written:
+
+- Two layers of one group stop the run:
+  `The project selects the layers "nginx" and "frankenphp" of the group "runtime"; select at most one layer of a group.`
+- A selected layer whose required group has no selected layer stops the run:
+  `The layer "vscode" requires a layer of the group "runtime"; select one of: nginx, frankenphp.`
+- `recommended` marks at most one layer of each group.
+
 Changing the selection changes what the provider ships: the files only the old layer shipped become orphans (see
 `prune`), and the files of the new layer are written on the next run. A selection changed by hand leaves the
 [`composer` contributions](#contributing-to-composerjson) of the old layer in `composer.json`; to switch them too, run
-`vendor/bin/scaffold remove <package> --yes`, then `add <package> --layer=<name> --yes`.
+`vendor/bin/scaffold remove <package> --yes`, then `add <package> --layer=<name> --yes`. For a project that takes
+several layers, `remove <package> --layer=<name> --yes` drops one of them and what it contributed (see
+[remove](console.md#remove)).
 
 ## Contributing to composer.json
 

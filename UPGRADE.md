@@ -4,6 +4,39 @@ This file lists, for each release, the changes that need an action from you or t
 runs. Features that need neither are described in the [documentation](README.md#documentation) and the
 [changelog](CHANGELOG.md).
 
+## Upgrading from 0.6.x to 0.7.0
+
+### A list in `extra.scaffold.layer` selects layers
+
+The release adds [groups of layers](docs/providers.md#groups-one-layer-of-each): a provider puts its layers in groups,
+and a project takes one layer of each, as a list in [`extra.scaffold.layer`](docs/configuration.md#layer). A project or
+a provider written for 0.6 behaves the same on 0.7, and `scaffold-lock.json` keeps its format, with one exception.
+
+In 0.6, a list as the selection of a provider selected nothing, so `add --layer` replaced it and a provider that ships
+files only through its layers stopped the run. From 0.7.0 the list selects the layers it names:
+
+```json
+{
+    "extra": {
+        "scaffold": {
+            "layer": {
+                "acme/starter-frontend": ["bootstrap"]
+            }
+        }
+    }
+}
+```
+
+Before you upgrade, look for a list under `extra.scaffold.layer`. Replace it with the name of the layer you want, or
+take the entry out; otherwise the next run applies the layers it names, or stops when they are two layers without a
+group or a name the provider does not declare. A list of non-empty names is the only new form: an empty string, an empty
+list or a list with any other entry still selects nothing.
+
+A provider that declares `group` or `requires-groups` needs scaffold 0.7: 0.6 rejects both keys as unknown. Raise the
+constraint of such a provider to `^0.7` when it starts using them.
+
+Raise the constraint to `^0.7` and run `composer update php-forge/scaffold`.
+
 ## Upgrading from 0.5.x to 0.6.0
 
 ### `remove` takes back what `add` wrote into composer.json

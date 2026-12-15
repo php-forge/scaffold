@@ -23,8 +23,9 @@ final readonly class FileMapping
      * `append` mode, or `null` to resolve it from the destination basename.
      * @param bool $modeDeclared Whether the manifest `modes` map names a mode for the destination; when it does not,
      * `$mode` is the default and the mapping takes the mode of the mapping of another provider that it overrides.
-     * @param list<self> $stack Mappings of the providers applied before this one that ship the same destination in the
-     * same `append` or `prepend` mode; their stubs are merged before the stub of this mapping.
+     * @param list<self> $stack Mappings of the providers applied before this one, and of the selected layers of this
+     * provider declared before the one that ships this mapping, that ship the same destination in the same `append` or
+     * `prepend` mode; their stubs are merged before the stub of this mapping.
      */
     public function __construct(
         public string $destination,

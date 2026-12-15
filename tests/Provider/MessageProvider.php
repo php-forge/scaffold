@@ -94,6 +94,57 @@ final class MessageProvider
                 ['/project/scaffold-lock.json'],
                 'Could not write lock file "/project/scaffold-lock.json".',
             ],
+            'MANIFEST_LAYER_COLLISION' => [
+                Message::MANIFEST_LAYER_COLLISION,
+                [
+                    'nginx',
+                    'vscode',
+                    'compose.yaml',
+                ],
+                'The layers "nginx" and "vscode" both ship "compose.yaml"; two layers ship one file only when both add '
+                . 'to it in the "append" or "prepend" mode.',
+            ],
+            'MANIFEST_LAYER_COMPOSER_CONFLICT' => [
+                Message::MANIFEST_LAYER_COMPOSER_CONFLICT,
+                [
+                    'nginx',
+                    'vscode',
+                    'scripts.serve',
+                ],
+                'The layers "nginx" and "vscode" contribute different values to "scripts.serve" of composer.json.',
+            ],
+            'MANIFEST_LAYER_GROUP_INVALID' => [
+                Message::MANIFEST_LAYER_GROUP_INVALID,
+                ['nginx'],
+                'Manifest layer "nginx" has a "group" that is not a non-empty string.',
+            ],
+            'MANIFEST_LAYER_GROUP_MANY' => [
+                Message::MANIFEST_LAYER_GROUP_MANY,
+                [
+                    'nginx',
+                    'apache',
+                    'runtime',
+                ],
+                'The project selects the layers "nginx" and "apache" of the group "runtime"; select at most one layer '
+                . 'of a group.',
+            ],
+            'MANIFEST_LAYER_GROUP_MISSING' => [
+                Message::MANIFEST_LAYER_GROUP_MISSING,
+                [
+                    'vscode',
+                    'runtime',
+                    'nginx, apache',
+                ],
+                'The layer "vscode" requires a layer of the group "runtime"; select one of: nginx, apache.',
+            ],
+            'MANIFEST_LAYER_GROUP_UNKNOWN' => [
+                Message::MANIFEST_LAYER_GROUP_UNKNOWN,
+                [
+                    'vscode',
+                    'runtime',
+                ],
+                'Manifest layer "vscode" requires the group "runtime", which no layer declares.',
+            ],
             'MANIFEST_LAYER_INVALID' => [
                 Message::MANIFEST_LAYER_INVALID,
                 ['bootstrap'],
@@ -120,6 +171,20 @@ final class MessageProvider
                 'Manifest "layers" recommends more than one layer (bootstrap, plain); a provider recommends at most '
                 . 'one.',
             ],
+            'MANIFEST_LAYER_RECOMMENDED_MANY_GROUP' => [
+                Message::MANIFEST_LAYER_RECOMMENDED_MANY_GROUP,
+                [
+                    'runtime',
+                    'nginx, apache',
+                ],
+                'Manifest "layers" recommends more than one layer of the group "runtime" (nginx, apache); a group '
+                . 'recommends at most one.',
+            ],
+            'MANIFEST_LAYER_REQUIRES_INVALID' => [
+                Message::MANIFEST_LAYER_REQUIRES_INVALID,
+                ['vscode'],
+                'Manifest layer "vscode" has a "requires-groups" that is not a list of group names.',
+            ],
             'MANIFEST_LAYER_SUMMARY_INVALID' => [
                 Message::MANIFEST_LAYER_SUMMARY_INVALID,
                 ['bootstrap'],
@@ -130,9 +195,21 @@ final class MessageProvider
                 ['bootstrap'],
                 'Manifest layer "bootstrap" has a "requires-tools" that is not a list of executable names.',
             ],
+            'MANIFEST_LAYER_UNGROUPED_MANY' => [
+                Message::MANIFEST_LAYER_UNGROUPED_MANY,
+                [
+                    'bootstrap',
+                    'plain',
+                ],
+                'The project selects the layers "bootstrap" and "plain", which declare no group; select at most one '
+                . 'layer without a group.',
+            ],
             'MANIFEST_LAYER_UNKNOWN' => [
                 Message::MANIFEST_LAYER_UNKNOWN,
-                ['tailwind', 'apache, nginx'],
+                [
+                    'tailwind',
+                    'apache, nginx',
+                ],
                 'The provider has no layer "tailwind". Available layers: apache, nginx.',
             ],
             'MANIFEST_LAYERS_NOT_OBJECT' => [
@@ -167,7 +244,10 @@ final class MessageProvider
             ],
             'MANIFEST_ENTRY_ABSOLUTE' => [
                 Message::MANIFEST_ENTRY_ABSOLUTE,
-                ['copy', '/etc'],
+                [
+                    'copy',
+                    '/etc',
+                ],
                 'Manifest "copy" entry "/etc" must be a relative path.',
             ],
             'MANIFEST_ENTRY_EMPTY' => [
@@ -177,7 +257,10 @@ final class MessageProvider
             ],
             'MANIFEST_ENTRY_TRAVERSAL' => [
                 Message::MANIFEST_ENTRY_TRAVERSAL,
-                ['modes', '../escape'],
+                [
+                    'modes',
+                    '../escape',
+                ],
                 'Manifest "modes" entry "../escape" must not contain path traversal segments.',
             ],
             'MANIFEST_EXCLUDE_NOT_ARRAY' => [
@@ -208,7 +291,10 @@ final class MessageProvider
             ],
             'MANIFEST_COMPOSER_REQUIREMENT_INVALID' => [
                 Message::MANIFEST_COMPOSER_REQUIREMENT_INVALID,
-                ['require', 'a/b'],
+                [
+                    'require',
+                    'a/b',
+                ],
                 'Manifest "composer" section "require" must give "a/b" a version constraint as a non-empty string.',
             ],
             'MANIFEST_COMPOSER_SCAFFOLD_FORBIDDEN' => [
@@ -224,12 +310,18 @@ final class MessageProvider
             ],
             'MANIFEST_COMPOSER_SECTION_UNKNOWN' => [
                 Message::MANIFEST_COMPOSER_SECTION_UNKNOWN,
-                ['require', 'autoload, config'],
+                [
+                    'require',
+                    'autoload, config',
+                ],
                 'Manifest "composer" contains unknown section "require". Allowed sections: autoload, config.',
             ],
             'MANIFEST_KEY_UNKNOWN' => [
                 Message::MANIFEST_KEY_UNKNOWN,
-                ['mode', 'composer, copy, exclude, extends, merge, modes, remove'],
+                [
+                    'mode',
+                    'composer, copy, exclude, extends, merge, modes, remove',
+                ],
                 'Manifest contains unknown key "mode". Allowed keys: composer, copy, exclude, extends, merge, modes, remove.',
             ],
             'MANIFEST_MAP_NOT_OBJECT' => [
@@ -239,28 +331,49 @@ final class MessageProvider
             ],
             'MANIFEST_MAP_VALUE_INVALID' => [
                 Message::MANIFEST_MAP_VALUE_INVALID,
-                ['modes', 'config/*.php', 'mode', 'copy', 'append, prepend, preserve, replace'],
+                [
+                    'modes',
+                    'config/*.php',
+                    'mode',
+                    'copy',
+                    'append, prepend, preserve, replace',
+                ],
                 'Manifest "modes" value for pattern "config/*.php" has invalid mode "copy". Allowed: append, prepend, '
                 . 'preserve, replace.',
             ],
             'MANIFEST_MAP_VALUE_NOT_STRING' => [
                 Message::MANIFEST_MAP_VALUE_NOT_STRING,
-                ['merge', '.gitignore'],
+                [
+                    'merge',
+                    '.gitignore',
+                ],
                 'Manifest "merge" value for pattern ".gitignore" must be a string.',
             ],
             'MANIFEST_PROVIDER_FILE_NOT_FOUND' => [
                 Message::MANIFEST_PROVIDER_FILE_NOT_FOUND,
-                ['p/a', 'composer.json', '/vendor/p/a/composer.json'],
+                [
+                    'p/a',
+                    'composer.json',
+                    '/vendor/p/a/composer.json',
+                ],
                 'Provider "p/a": composer.json not found at "/vendor/p/a/composer.json".',
             ],
             'MANIFEST_PROVIDER_FILE_NOT_OBJECT' => [
                 Message::MANIFEST_PROVIDER_FILE_NOT_OBJECT,
-                ['p/a', 'manifest file', '/vendor/p/a/scaffold.json'],
+                [
+                    'p/a',
+                    'manifest file',
+                    '/vendor/p/a/scaffold.json',
+                ],
                 'Provider "p/a": manifest file "/vendor/p/a/scaffold.json" must decode to an object.',
             ],
             'MANIFEST_PROVIDER_FILE_UNREADABLE' => [
                 Message::MANIFEST_PROVIDER_FILE_UNREADABLE,
-                ['p/a', 'manifest file', '/vendor/p/a/scaffold.json'],
+                [
+                    'p/a',
+                    'manifest file',
+                    '/vendor/p/a/scaffold.json',
+                ],
                 'Provider "p/a": could not read manifest file "/vendor/p/a/scaffold.json".',
             ],
             'MANIFEST_REMOVE_NOT_LIST' => [
@@ -280,7 +393,10 @@ final class MessageProvider
             ],
             'MODE_COPY_FAILED' => [
                 Message::MODE_COPY_FAILED,
-                ['/vendor/p/a/stubs/a.txt', '/project/a.txt'],
+                [
+                    '/vendor/p/a/stubs/a.txt',
+                    '/project/a.txt',
+                ],
                 'Could not copy "/vendor/p/a/stubs/a.txt" to "/project/a.txt".',
             ],
             'MERGE_JSON_CONSUMER_INVALID' => [
@@ -321,7 +437,10 @@ final class MessageProvider
             ],
             'PATH_ABSOLUTE' => [
                 Message::PATH_ABSOLUTE,
-                ['destination', '/etc/passwd'],
+                [
+                    'destination',
+                    '/etc/passwd',
+                ],
                 'Absolute path is not allowed in destination: "/etc/passwd".',
             ],
             'PATH_DIRECTORY_CREATE_FAILED' => [
@@ -346,17 +465,26 @@ final class MessageProvider
             ],
             'PATH_SYMLINK_ESCAPE' => [
                 Message::PATH_SYMLINK_ESCAPE,
-                ['Destination', 'link'],
+                [
+                    'Destination',
+                    'link',
+                ],
                 'Destination path escapes the root via symlink: "link".',
             ],
             'PATH_SYMLINK_UNRESOLVABLE' => [
                 Message::PATH_SYMLINK_UNRESOLVABLE,
-                ['Source', 'link.txt'],
+                [
+                    'Source',
+                    'link.txt',
+                ],
                 'Source path is a symlink that cannot be resolved: "link.txt".',
             ],
             'PATH_TRAVERSAL' => [
                 Message::PATH_TRAVERSAL,
-                ['source', '../stubs/a.txt'],
+                [
+                    'source',
+                    '../stubs/a.txt',
+                ],
                 'Path traversal detected in source: "../stubs/a.txt".',
             ],
             'PROVIDER_INSTALL_PATH_MISSING' => [
@@ -400,7 +528,10 @@ final class MessageProvider
             ],
             'SCAFFOLD_FILES_FAILED' => [
                 Message::SCAFFOLD_FILES_FAILED,
-                [2, 'files failed'],
+                [
+                    2,
+                    'files failed',
+                ],
                 '[scaffold] 2 files failed while scaffolding; see the messages above.',
             ],
             'SCAFFOLD_FRAGMENT_FAILED_FILE' => [
@@ -415,7 +546,10 @@ final class MessageProvider
             ],
             'SCAFFOLD_MANIFEST_LOAD_FAILED' => [
                 Message::SCAFFOLD_MANIFEST_LOAD_FAILED,
-                ['p/a', 'Manifest "copy" must declare at least one path.'],
+                [
+                    'p/a',
+                    'Manifest "copy" must declare at least one path.',
+                ],
                 '[scaffold] Failed to load manifest for "p/a": Manifest "copy" must declare at least one path.',
             ],
             'SERVICE_CURRENT_FILE_UNREADABLE' => [

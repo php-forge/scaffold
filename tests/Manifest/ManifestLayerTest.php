@@ -27,13 +27,14 @@ final class ManifestLayerTest
      * only describe a layer are left out.
      *
      * @param array<mixed> $raw Raw manifest.
-     * @param array<mixed> $expected Raw manifest of the provider with the layer.
+     * @param list<string> $layers Layers the project selects.
+     * @param array<mixed> $expected Raw manifest of the provider with the layers.
      */
     #[DataProvider(ManifestLayerProvider::class . '::resolved')]
-    public function layerIsLaidOverTheBodyOfTheProvider(array $raw, string|null $layer, array $expected): void
+    public function layerIsLaidOverTheBodyOfTheProvider(array $raw, array $layers, array $expected): void
     {
         Assert::same(
-            (new ManifestSchema())->resolve($raw, $layer, isset($raw['allowed-packages'])),
+            (new ManifestSchema())->resolve($raw, $layers, isset($raw['allowed-packages'])),
             $expected,
             'Resolved manifest must match.',
         );
@@ -44,17 +45,18 @@ final class ManifestLayerTest
      * rejected with a message that names the layer or the available ones.
      *
      * @param array<mixed> $raw Raw manifest.
+     * @param list<string> $layers Layers the project selects.
      */
     #[DataProvider(ManifestLayerProvider::class . '::rejected')]
     public function throwRuntimeExceptionForLayersThatCannotBeResolved(
         array $raw,
-        string|null $layer,
+        array $layers,
         bool $inline,
         string $message,
     ): void {
         Expect::exception(RuntimeException::class)
             ->withMessage($message);
 
-        (new ManifestSchema())->resolve($raw, $layer, $inline);
+        (new ManifestSchema())->resolve($raw, $layers, $inline);
     }
 }

@@ -7,20 +7,24 @@ namespace PHPForge\Scaffold\Services;
 use PHPForge\Scaffold\Config\ProjectContext;
 use PHPForge\Scaffold\Console\{ExitCode, Message, OutputWriter};
 use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
-use PHPForge\Scaffold\Manifest\{ManifestExpander, ManifestLoader, ManifestSchema};
+use PHPForge\Scaffold\Manifest\{ManifestExpander, ManifestLoader, ManifestSchema, ProviderLayers};
 use PHPForge\Scaffold\Merge\{JsonMergeStrategy, MergeResult};
 use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use RuntimeException;
 use stdClass;
 use Throwable;
 
+use function array_filter;
 use function array_key_exists;
+use function count;
 use function get_object_vars;
 use function implode;
 use function in_array;
 use function is_array;
+use function is_string;
 use function json_decode;
 use function json_encode;
+use function sort;
 
 /**
  * Adds an installed provider to a project: lists it in `extra.scaffold.allowed-packages`, merges what its manifest
@@ -47,15 +51,16 @@ final class AddService
      * @param string $package Composer package name of the provider.
      * @param bool $confirmed Whether to write `composer.json` and sync; `false` only shows the plan.
      * @param bool $decorated Whether to wrap the diff lines in ANSI color escape codes.
-     * @param string $layer Layer of the provider to take, recorded in `extra.scaffold.layer`; an empty string keeps
-     * the layer the project already selects, or none.
+     * @param list<string> $layers Layers of the provider to take, added to the ones the project already selects and
+     * recorded in `extra.scaffold.layer`; empty names are ignored, and none keeps the selection of the project.
      *
      * @throws RuntimeException when `composer.json` cannot be read, merged or written, or the lock cannot be read or
      * written.
      *
-     * @return int `1` when the package is not installed, is already added with another layer, is not a provider, has
-     * an invalid manifest or no such layer, extends a
-     * provider that is not allowed, cannot be listed, or the sync fails; `0` otherwise, also for a plan.
+     * @return int `1` when the package is not installed, the project already takes another layer of the group of a
+     * layer asked for, the package is not a provider, has an invalid manifest, no such layer or a selection it cannot
+     * honour, extends a provider that is not allowed, cannot be listed, or the sync fails; `0` otherwise, also for a
+     * plan.
      */
     public function run(
         ProjectContext $context,
@@ -63,7 +68,7 @@ final class AddService
         string $package,
         bool $confirmed = false,
         bool $decorated = false,
-        string $layer = '',
+        array $layers = [],
     ): int {
         if (!$context->isInstalled($package)) {
             $out->writeStderr(
@@ -73,27 +78,46 @@ final class AddService
             return ExitCode::Error->value;
         }
 
-        $selected = $context->config->layer($package);
+        $layers = array_filter($layers, static fn(string $layer): bool => $layer !== '');
+        $selected = $context->config->layers($package);
 
-        // One layer of a provider at a time: taking another one means removing the provider first, which shows what
-        // the old layer leaves behind. A selection left behind for a provider that is not allowed is in use by nothing,
-        // and `remove` refuses a provider that is not allowed, so it gives way to the layer asked for.
-        if ($layer !== '' && $selected !== null && $selected !== $layer && $context->config->isAllowed($package)) {
+        // A selection left behind for a provider that is not allowed is in use by nothing, and `remove` refuses a
+        // provider that is not allowed, so it gives way to the layers asked for.
+        $allowed = $context->config->isAllowed($package);
+
+        $loader = new ManifestLoader(new ManifestSchema(), new ManifestExpander());
+
+        try {
+            $providerRoot = $context->providerRoot($package)['root'];
+            $catalog = $loader->layersFromPath($package, $providerRoot);
+        } catch (Throwable $e) {
             $out->writeStderr(
-                Message::ADD_LAYER_TAKEN->getMessage($package, $selected, $package, $layer),
+                ExceptionMessage::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($package, $e->getMessage()),
             );
 
             return ExitCode::Error->value;
         }
 
-        $layer = $layer === '' ? $selected : $layer;
+        // One layer of a group at a time: taking another one means dropping the one the project takes first, which
+        // shows what the old layer leaves behind.
+        $taken = self::taken($package, $catalog, $allowed ? $selected : [], $layers);
+
+        if ($taken !== null) {
+            $out->writeStderr(
+                $taken,
+            );
+
+            return ExitCode::Error->value;
+        }
+
+        $selection = $catalog->order($layers === [] ? $selected : [...($allowed ? $selected : []), ...$layers]);
 
         try {
-            $loader = new ManifestLoader(new ManifestSchema(), new ManifestExpander());
+            $manifest = $loader->manifestFromPath($package, $providerRoot, $selection);
+            $theirs = $loader->contributions($manifest, $providerRoot, $selection);
 
-            $providerRoot = $context->providerRoot($package)['root'];
-            $manifest = $loader->manifestFromPath($package, $providerRoot, $layer);
-            $theirs = $loader->contributions($manifest, $providerRoot, $layer);
+            // With several layers, what each one contributes is recorded for it, so dropping it takes back only that.
+            $parts = count($selection) > 1 ? $loader->parts($manifest, $providerRoot, $selection) : ['' => $theirs];
         } catch (Throwable $e) {
             $out->writeStderr(
                 ExceptionMessage::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($package, $e->getMessage()),
@@ -148,20 +172,22 @@ final class AddService
 
         $scaffold = JsonMergeStrategy::at($document, 'extra', 'scaffold');
 
-        // The layer is written, not merged: a merge keeps what the project holds, and an empty or malformed selection
-        // there selects nothing, so it must not survive an explicit choice.
+        // The selection is written, not merged: a merge keeps what the project holds, and an empty or malformed
+        // selection there selects nothing, so it must not survive an explicit choice.
         if (
-            $layer !== null
+            $selection !== []
             && $scaffold instanceof stdClass
-            // a selection that is already the layer asked for is left as it is written, formatting included.
-            && JsonMergeStrategy::at($scaffold, 'layer', $package) !== $layer
+            // a selection of these very layers is left as it is written, order and formatting included.
+            && !self::selects(JsonMergeStrategy::at($scaffold, 'layer', $package), $selection)
         ) {
-            $layers = JsonMergeStrategy::at($scaffold, 'layer');
+            $written = JsonMergeStrategy::at($scaffold, 'layer');
 
-            $layers = $layers instanceof stdClass ? $layers : new stdClass();
+            $written = $written instanceof stdClass ? $written : new stdClass();
 
-            $layers->{$package} = $layer;
-            $scaffold->layer = $layers;
+            // One layer is written as its name, several as a list.
+            $written->{$package} = count($selection) === 1 ? $selection[0] : $selection;
+
+            $scaffold->layer = $written;
 
             $content = JsonMergeStrategy::encodeLike($document, $content);
         }
@@ -206,7 +232,11 @@ final class AddService
 
         // What the merge writes is recorded, so `remove` can take back what the project leaves unchanged; a write the
         // lock cannot record is undone, or a later `add` would find nothing to add and the record would stay lost.
-        $record->record($package, $ours, $theirs);
+        foreach ($parts as $layer => $part) {
+            self::elsewhere($ours, $part);
+
+            $record->record($layer === '' ? $package : ContributionRecord::owner($package, $layer), $ours, $part);
+        }
 
         $recorded = $record->toLock();
 
@@ -225,7 +255,9 @@ final class AddService
             return ExitCode::Ok->value;
         }
 
-        $exitCode = (new SyncService())->run($root->contextAfterWrite($context), $out);
+        $exitCode = (new SyncService())
+            ->run($root
+            ->contextAfterWrite($context), $out);
 
         // `add` never runs Composer, so the packages it has just required are not installed yet.
         if ($required !== []) {
@@ -386,5 +418,62 @@ final class AddService
         }
 
         return $names;
+    }
+
+    /**
+     * Returns whether a selection, as `extra.scaffold.layer` holds it, selects exactly `$layers`.
+     *
+     * @param mixed $written Decoded selection of the provider: a name, a list of names, or anything else.
+     * @param list<string> $layers Layer names.
+     *
+     * @return bool `true` when the selection names the same layers, in any order; `false` otherwise.
+     */
+    private static function selects(mixed $written, array $layers): bool
+    {
+        $names = is_string($written) ? [$written] : $written;
+
+        if (!is_array($names)) {
+            return false;
+        }
+
+        sort($names);
+        sort($layers);
+
+        return $names === $layers;
+    }
+
+    /**
+     * Returns the error for the first layer asked for whose group the project already takes with another layer.
+     *
+     * @param string $package Composer package name of the provider.
+     * @param ProviderLayers $catalog Layers of the provider.
+     * @param list<string> $selected Layers the project selects of the provider.
+     * @param array<string> $layers Layers asked for.
+     *
+     * @return string|null Error that names the layer the project takes and the command that drops it, or `null` when
+     * every layer asked for is in a group the project does not take otherwise.
+     */
+    private static function taken(string $package, ProviderLayers $catalog, array $selected, array $layers): string|null
+    {
+        foreach ($layers as $layer) {
+            $group = $catalog->group($layer);
+
+            foreach ($selected as $taken) {
+                if ($taken !== $layer && $catalog->group($taken) === $group) {
+                    return $group === ''
+                        ? Message::ADD_LAYER_TAKEN->getMessage($package, $taken, $package, $layer)
+                        : Message::ADD_LAYER_GROUP_TAKEN->getMessage(
+                            $package,
+                            $taken,
+                            $group,
+                            $package,
+                            $taken,
+                            $layer,
+                        );
+                }
+            }
+        }
+
+        return null;
     }
 }

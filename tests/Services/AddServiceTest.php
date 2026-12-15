@@ -752,7 +752,7 @@ final class AddServiceTest
         $out = new BufferedOutputWriter();
 
         $exitCode = (new AddService())
-            ->run($project->context(), $out, 'p/runtime', true, false, 'worker');
+            ->run($project->context(), $out, 'p/runtime', true, false, ['worker']);
 
         $manifest = json_decode(
             (string) file_get_contents("{$this->tempDir}/composer.json"),

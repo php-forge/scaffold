@@ -209,6 +209,65 @@ final class ContributionRecordTest
     }
 
     /**
+     * Ensures taking back one layer drops the entries recorded for it, and the entries recorded for its provider that
+     * the layer contributes, keeping what other names record or other contributions hold.
+     *
+     * @param array<string, string|null> $remaining Contributions of the provider with the kept layers and of the other
+     * providers as JSON, keyed by name.
+     * @param list<string> $named Dotted paths expected to be named.
+     */
+    #[DataProvider(ContributionRecordProvider::class . '::takenBackLayer')]
+    public function takeBackLayerFollowsTheLayerAndWhatStays(
+        string $lock,
+        string $document,
+        string $contributions,
+        array $remaining,
+        string $expected,
+        array $named,
+        string|null $left,
+    ): void {
+        $record = ContributionRecord::fromLock(self::decode($lock));
+
+        $current = self::decode($document);
+        $layer = self::decode($contributions);
+
+        $result = null;
+
+        if ($current instanceof stdClass && $layer instanceof stdClass) {
+            $result = $record->takeBackLayer(
+                'p/a',
+                'x',
+                $current,
+                $layer,
+                array_map(
+                    static function (string|null $json): stdClass|null {
+                        $decoded = $json === null ? null : self::decode($json);
+
+                        return $decoded instanceof stdClass ? $decoded : null;
+                    },
+                    $remaining,
+                ),
+            );
+        }
+
+        Assert::same(
+            [
+                self::encode($current),
+                $result,
+                self::encode($record->toLock()),
+                ContributionRecord::owner('p/a', 8),
+            ],
+            [
+                self::normalize($expected),
+                $named,
+                $left === null ? 'null' : self::normalize($left),
+                'p/a#8',
+            ],
+            'The document, the named values and what stays recorded must match.',
+        );
+    }
+
+    /**
      * Ensures taking back what was recorded for a merge, with nothing changed since, gives the project back the
      * document it had before the merge, and leaves nothing recorded.
      */

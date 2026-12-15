@@ -92,8 +92,9 @@ A list of destination paths or glob patterns the project takes from no provider:
 ## layer
 
 A provider can ship variants, called layers, that a project chooses between (see
-[Creating Providers](providers.md#layers-several-variants-in-one-provider)). `layer` maps a provider to the one layer
-the project takes of it:
+[Creating Providers](providers.md#layers-several-variants-in-one-provider)). `layer` maps a provider to the layer the
+project takes of it, or to the list of layers it takes when the provider puts its layers in
+[groups](providers.md#groups-one-layer-of-each):
 
 ```json
 {
@@ -102,18 +103,24 @@ the project takes of it:
             "allowed-packages": ["acme/starter", "acme/starter-frontend", "acme/starter-runtime"],
             "layer": {
                 "acme/starter-frontend": "bootstrap",
-                "acme/starter-runtime": "road-runner"
+                "acme/starter-runtime": ["nginx", "vscode", "xdebug"]
             }
         }
     }
 }
 ```
 
-- A project takes at most one layer of a provider. The value is a layer name; a list or an empty string selects nothing.
+- A project takes at most one layer of each group of a provider; layers without a group form one group. The value is a
+  layer name, or a non-empty list of layer names; an empty string, an empty list, or a list with an entry that is not a
+  non-empty string selects nothing. A name listed twice counts once.
+- The layers are applied in the order the provider declares them, whatever the order of the list.
 - The provider must also be in `allowed-packages`: `layer` chooses what an allowed provider ships, it allows nothing.
-- A name the provider does not declare, a selection for a provider without layers, or no selection for a provider that
-  ships files only through its layers stops the run with a message that lists the available layers.
-- Changing the name changes the files: what only the old layer shipped becomes an orphan, to review with `prune`.
+- A name the provider does not declare, a selection for a provider without layers, no selection for a provider that
+  ships files only through its layers, two layers of one group, or a layer whose required group has no selected layer
+  stops the run with a message that names the layers.
+- Changing the selection changes the files: what only an old layer shipped becomes an orphan, to review with `prune`.
+- `vendor/bin/scaffold add <package> --layer=<name>` writes one layer as its name and several as a list;
+  `remove <package> --layer=<name>` takes one out (see [Console commands](console.md#add)).
 
 ## Full example
 
@@ -242,6 +249,11 @@ script of its own:
 | `entries[].item`      | Item `add` appended to that list.                                                                             |
 | `entries[].value`     | Value `add` wrote at a key the project lacked. A list or an object is recorded as its items and its keys.     |
 | `entries[].providers` | Providers that contribute the entry; `remove` takes it back with the last one, unless the project changed it. |
+
+A project that takes several layers of one provider records what each layer writes under the package and the layer
+joined by `#`, such as `acme/starter-runtime#vscode`, so `remove --layer=vscode` takes back only those entries; what the
+provider itself contributes, and what it wrote while the project took one layer, stays recorded under the package name.
+Removing the provider takes back the entries of both kinds.
 
 The file is written atomically with `providers` and `files` sorted by key and a trailing newline, so diffs stay small.
 Keys that scaffold does not know are kept. A lock without `composer`, as `0.5.1` and earlier write it, is read as a
