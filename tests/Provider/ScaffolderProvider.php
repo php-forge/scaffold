@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Provider;
 
 use PHPForge\Scaffold\Console\Message;
+use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
 use PHPForge\Scaffold\Tests\Functional\ScaffolderTest;
 
 /**
@@ -58,6 +59,21 @@ final class ScaffolderProvider
         yield 'only default-excluded entries' => [
             ['scaffold' => ['copy' => ['.github/linters']]],
             ['.github/linters/actionlint.yml' => 'x'],
+        ];
+    }
+
+    /**
+     * @return iterable<string, array{string, ExceptionMessage}>
+     */
+    public static function reservedDestinations(): iterable
+    {
+        yield 'lock file' => [
+            'scaffold-lock.json',
+            ExceptionMessage::PATH_RESERVED,
+        ];
+        yield 'root manifest' => [
+            'composer.json',
+            ExceptionMessage::PATH_RESERVED_MANIFEST,
         ];
     }
 

@@ -260,7 +260,7 @@ final class AddService
         }
 
         // The lines the old selection added to `append` and `prepend` files go, and the new one merges again.
-        $files = $changes ? $root->lines($current, $next, $package, $proposed->content) : [];
+        $files = $changes ? ProviderLines::changes($current, $next, $package, $context->projectRoot) : [];
 
         foreach ($elsewhere as [$name, $held, $asked]) {
             $out->writeStdout(

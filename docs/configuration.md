@@ -28,6 +28,7 @@ read, even when they ship a manifest.
 - A listed package that is not installed produces a warning that names the fix:
   `[scaffold] Provider "<name>" is allowed but not installed; check extra.scaffold.allowed-packages or require it.`
 - Entries that are not strings are ignored with `[scaffold] Non-string entry in allowed-packages ignored.`
+- A package listed more than once counts once, at its first position.
 - Without `extra.scaffold`, or with an empty or missing list, Composer runs print
   `[scaffold] No extra.scaffold configuration found. Skipping scaffold.` or
   `[scaffold] No allowed-packages configured. Skipping scaffold.` and write nothing.
@@ -126,6 +127,9 @@ project takes of it, or to the list of layers it takes when the provider puts it
   would refuse to drop it, so the line names the `add` that puts another in its place, with the layers that can be taken
   on their own:
   `[scaffold] Run "vendor/bin/scaffold add acme/starter-runtime --layer=<name> --yes" with one of nginx, frankenphp to take the place of the layer "tailwind" in the selection of "acme/starter-runtime".`
+  When the selection lacks a layer of groups its layers require, the line names the `add` that keeps them and takes one
+  layer of each such group, with the layers each group offers:
+  `[scaffold] Run "vendor/bin/scaffold add acme/starter-runtime --layer=<runtime> --layer=<debug> --yes" with a layer of each group the selection of "acme/starter-runtime" requires: runtime (nginx, frankenphp), debug (xdebug).`
   A name the shell would split or expand is single quoted in the command, as in `--layer='front end'`, and so is a file
   name in every command a message names.
 - Changing the selection changes the files: what only an old layer shipped becomes an orphan, to review with `prune`.

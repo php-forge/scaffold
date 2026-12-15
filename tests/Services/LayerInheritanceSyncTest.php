@@ -98,36 +98,6 @@ final class LayerInheritanceSyncTest
     }
 
     /**
-     * Ensures a provider listed again after its layers failed contributes nothing there either, though a provider
-     * between both gives the mode its layers stack on.
-     */
-    public function laterOccurrenceOfAFailedProviderContributesNothing(): void
-    {
-        $project = $this->project();
-
-        $project->file(
-            'composer.json',
-            self::root(['p/solo', 'p/base', 'p/solo'], ['p/solo' => ['k', 'l']]),
-        );
-
-        $expected = ExpectedState::build($project->context(), []);
-
-        Assert::same(
-            [
-                $expected->hasFailed('p/solo'),
-                $expected->mapping('.gitignore')?->providerName,
-                $expected->mapping('.gitignore')?->stack,
-            ],
-            [
-                true,
-                'p/base',
-                [],
-            ],
-            'The failed provider must contribute nothing, wherever the list repeats it.',
-        );
-    }
-
-    /**
      * Ensures a provider that extends one whose layers failed fails too, so its removals take no file of another
      * provider, while a provider that extends neither still applies.
      */

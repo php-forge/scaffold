@@ -8,6 +8,7 @@ use PHPForge\Scaffold\Exception\LayerSelectionException;
 use PHPForge\Scaffold\MessageTemplate;
 use Throwable;
 
+use function array_keys;
 use function array_map;
 use function implode;
 use function preg_match;
@@ -603,6 +604,13 @@ enum Message: string
         . 'default path.';
 
     /**
+     * Hint after an error of a selection that lacks a layer of a group its layers require, which names the command that
+     * adds one layer of each such group and the layers each group offers.
+     */
+    case SCAFFOLD_SELECTION_COMPLETE = '[scaffold] Run "vendor/bin/scaffold add %s %s --yes" with a layer of each group '
+        . 'the selection of "%s" requires: %s.';
+
+    /**
      * Hint after an error of a selection of layers the provider cannot honour, which names the command that repairs it.
      */
     case SCAFFOLD_SELECTION_REPAIR = '[scaffold] Run "vendor/bin/scaffold remove %s --layer=%s --yes" to take the layer '
@@ -696,7 +704,7 @@ enum Message: string
         return implode(
             ' ',
             array_map(
-                static fn(string $value): string => preg_match('#^[A-Za-z0-9_./:@%+=,-]+$#', $value) === 1
+                static fn(string $value): string => preg_match('#^[A-Za-z0-9_./:@%+=,-]+\z#', $value) === 1
                     ? $value
                     : "'" . str_replace("'", "'\\''", $value) . "'",
                 $values,
@@ -717,6 +725,22 @@ enum Message: string
     {
         if (!$failure instanceof LayerSelectionException) {
             return null;
+        }
+
+        // A selection that lacks a group its layers require keeps them and takes one layer of each such group.
+        if ($failure->groups !== []) {
+            $options = [];
+
+            foreach ($failure->groups as $group => $layers) {
+                $options[] = "{$group} (" . implode(', ', array_map(self::arguments(...), $layers)) . ')';
+            }
+
+            return self::SCAFFOLD_SELECTION_COMPLETE->getMessage(
+                self::arguments($package),
+                implode(' ', array_map(static fn(int|string $group): string => "--layer=<{$group}>", array_keys($failure->groups))),
+                $package,
+                implode(', ', $options),
+            );
         }
 
         // Dropping the only layer of a provider that ships its files only through layers is refused: one replaces it.

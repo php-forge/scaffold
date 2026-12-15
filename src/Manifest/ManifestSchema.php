@@ -11,6 +11,7 @@ use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
 use function array_column;
+use function array_diff;
 use function array_diff_key;
 use function array_filter;
 use function array_flip;
@@ -224,7 +225,7 @@ final class ManifestSchema
                             implode(', ', $catalog->members($group)),
                         ),
                         "{$layer}",
-                        self::replacements($catalog, $layers, $catalog->members($group)),
+                        groups: self::completions($catalog, $taken),
                     );
                 }
             }
@@ -525,6 +526,49 @@ final class ManifestSchema
         }
 
         return $base;
+    }
+
+    /**
+     * Returns the groups a selection lacks and its layers require, each with the layers that complete it: those whose
+     * own required groups the selection holds or gains.
+     *
+     * @param ProviderLayers $catalog Layers the provider declares.
+     * @param array<array-key, int|string> $taken Selected layer of each group the selection holds, keyed by group.
+     *
+     * @return array<string, list<string>> Layers of each missing group, in declaration order; empty when a missing group
+     * offers no such layer, so no one command completes the selection.
+     */
+    private static function completions(ProviderLayers $catalog, array $taken): array
+    {
+        $missing = [];
+
+        foreach ($taken as $layer) {
+            foreach ($catalog->requires[$layer] ?? [] as $group) {
+                if (!array_key_exists($group, $taken)) {
+                    $missing[$group] = [];
+                }
+            }
+        }
+
+        $groups = [
+            ...array_keys($taken),
+            ...array_keys($missing),
+        ];
+
+        foreach ($missing as $group => $_) {
+            $missing[$group] = array_values(
+                array_filter(
+                    $catalog->members($group),
+                    static fn(string $layer): bool => array_diff($catalog->requires[$layer] ?? [], $groups) === [],
+                ),
+            );
+
+            if ($missing[$group] === []) {
+                return [];
+            }
+        }
+
+        return $missing;
     }
 
     /**

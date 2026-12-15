@@ -16,7 +16,6 @@ use RuntimeException;
 use function array_filter;
 use function array_values;
 use function is_file;
-use function realpath;
 
 /**
  * Computes what the files a provider adds to in the `append` or `prepend` mode hold once its selection of layers
@@ -36,9 +35,6 @@ final class ProviderLines
      * @param ExpectedState $next Mappings the project expects after the change.
      * @param string $provider Composer package name of the provider whose selection changes, or that goes.
      * @param string $projectRoot Absolute path to the project root.
-     * @param array<string, string> $pending Content the same change writes into a file before this one is written,
-     * keyed by the canonical absolute path of that file; read instead of the content on disk, so both writes end in one
-     * document.
      *
      * @throws RuntimeException when a file or a stub cannot be read, fails path validation, or a merge strategy rejects
      * a document.
@@ -51,7 +47,6 @@ final class ProviderLines
         ExpectedState $next,
         string $provider,
         string $projectRoot,
-        array $pending = [],
     ): array {
         $changes = [];
         $tracked = (new LockFile($projectRoot))->read()['files'];
@@ -101,8 +96,7 @@ final class ProviderLines
                 ),
             );
 
-            $before = $pending[(string) realpath($path)]
-                ?? Filesystem::read($path, Message::MODE_DESTINATION_UNREADABLE->getMessage($path));
+            $before = Filesystem::read($path, Message::MODE_DESTINATION_UNREADABLE->getMessage($path));
 
             $content = $before;
 

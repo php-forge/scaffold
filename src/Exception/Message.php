@@ -427,6 +427,12 @@ enum Message: string
     case PATH_RESERVED = 'Destination "%s" is reserved for the scaffold lock file.';
 
     /**
+     * Error when a destination addresses the root manifest of the project, which a provider only contributes to.
+     */
+    case PATH_RESERVED_MANIFEST = 'Destination "%s" is the root manifest of the project; a provider contributes to it '
+        . 'through the "composer" key of its manifest.';
+
+    /**
      * Error when a path escapes its root through a symlink.
      */
     case PATH_SYMLINK_ESCAPE = '%s path escapes the root via symlink: "%s".';

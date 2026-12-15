@@ -1206,6 +1206,73 @@ final class LayerGroupSyncTest
     }
 
     /**
+     * Ensures a selection that lacks groups its layers require names the command that repairs it, one `add` that takes
+     * a layer of each group when every group offers one, and that command repairs it.
+     *
+     * @param array<string, array<string, mixed>> $layers Layers the provider declares.
+     * @param bool $own Whether the provider ships a file of its own.
+     * @param list<string> $selected Layers the project selects.
+     * @param string $hint Hint `sync` prints.
+     * @param string $command Command the hint names, `add` or `remove`.
+     * @param list<string> $given Layers given to the command.
+     * @param string $selection Selection left, encoded as JSON.
+     */
+    #[DataProvider(LayerGroupSyncProvider::class . '::incompleteSelections')]
+    public function selectionLeftWithoutRequiredGroupsIsRepairedByTheCommandItsHintNames(
+        array $layers,
+        bool $own,
+        array $selected,
+        string $hint,
+        string $command,
+        array $given,
+        string $selection,
+    ): void {
+        $project = (new InspectionProject($this->tempDir))
+            ->file('composer.json', self::root($selected))
+            ->installed(['p/runtime' => '1.0.0'])
+            ->file('vendor/p/runtime/own.txt', "own\n")
+            ->file(
+                'vendor/p/runtime/composer.json',
+                json_encode(
+                    [
+                        'name' => 'p/runtime',
+                        'extra' => [
+                            'scaffold' => [
+                                ...($own ? ['copy' => [['from' => 'own.txt', 'to' => 'own.txt']]] : []),
+                                'layers' => $layers,
+                            ],
+                        ],
+                    ],
+                    JSON_THROW_ON_ERROR,
+                ),
+            );
+
+        foreach (array_keys($layers) as $name) {
+            $project->file("vendor/p/runtime/{$name}.txt", "{$name}\n");
+        }
+
+        $out = new BufferedOutputWriter();
+
+        (new SyncService())->run($project->context(), $out);
+
+        Assert::same(
+            [
+                preg_match('/^\[scaffold\] Run "[^\r\n]*/m', $out->stderrBuffer, $named) === 1 ? $named[0] : '',
+                $project->change(new BufferedOutputWriter(), $command, 'p/runtime', $given),
+                json_encode(self::scaffold($this->tempDir)['layer'] ?? null),
+                (new SyncService())->run($project->context(), new BufferedOutputWriter()),
+            ],
+            [
+                $hint,
+                0,
+                $selection,
+                0,
+            ],
+            'The hint must name the command that repairs the selection, and that command must repair it.',
+        );
+    }
+
+    /**
      * @param list<string> $selected Layers the project selects.
      * @param string $command Command that repairs the selection, `add` or `remove`, the one the hint names.
      * @param list<string> $layers Layers given to the command, one of those the hint lists for `add`.

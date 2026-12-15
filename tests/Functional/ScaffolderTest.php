@@ -31,6 +31,7 @@ use function array_map;
 use function file_get_contents;
 use function file_put_contents;
 use function hash;
+use function is_file;
 use function mkdir;
 use function str_replace;
 use function symlink;
@@ -466,46 +467,6 @@ final class ScaffolderTest
             $io->getOutput(),
             ConsoleMessage::SCAFFOLD_OVERRIDE->getMessage($winner, 1, 'file', $loser) . PHP_EOL,
             'The collision must be reported once, naming both providers.',
-        );
-    }
-
-    /**
-     * Ensures the lock file is a reserved destination that a provider cannot overwrite.
-     */
-    public function lockFileDestinationIsRejected(): void
-    {
-        $builder = new FakeProjectBuilder($this->tempDir);
-        $io = new BufferIO();
-
-        $builder->createStubFile('php-forge/test', 'evil.json', '{"providers": [], "files": []}');
-
-        self::scaffold(
-            $builder,
-            ['php-forge/test'],
-            [self::provider('php-forge/test', ['copy' => [['from' => 'evil.json', 'to' => 'scaffold-lock.json']]])],
-            $io,
-        );
-
-        Assert::same(
-            $io->getOutput(),
-            ConsoleMessage::SCAFFOLD_APPLY_FAILED->getMessage(
-                'scaffold-lock.json',
-                Message::PATH_RESERVED->getMessage('scaffold-lock.json'),
-            ) . PHP_EOL,
-            'The reserved destination must be rejected.',
-        );
-        Assert::same(
-            (new LockFile($builder->getProjectRoot()))->read(),
-            [
-                'providers' => [
-                    'php-forge/test' => [
-                        'version' => '2.0.0',
-                        'path' => str_replace('\\', '/', "{$builder->getVendorDir()}/php-forge/test"),
-                    ],
-                ],
-                'files' => [],
-            ],
-            'The lock file must be written by the plugin, not copied from the provider.',
         );
     }
 
@@ -1155,6 +1116,38 @@ final class ScaffolderTest
             [$exception?->getMessage(), $io->getOutput(), $summary->errors],
             [$expected, $expected . PHP_EOL, 1],
             "Failure must be thrown, written once and counted as '1' error.",
+        );
+    }
+
+    /**
+     * Ensures a provider that maps a reserved file fails to load, so nothing it ships is written.
+     */
+    #[DataProvider(ScaffolderProvider::class . '::reservedDestinations')]
+    public function throwScaffoldExceptionForAReservedDestination(string $destination, Message $reason): void
+    {
+        $builder = new FakeProjectBuilder($this->tempDir);
+
+        $builder->createStubFile('php-forge/test', 'app.php', 'app');
+        $builder->createStubFile('php-forge/test', 'evil.json', '{}');
+
+        $exception = self::catchScaffoldException(
+            static fn() => self::scaffold(
+                $builder,
+                ['php-forge/test'],
+                [self::provider('php-forge/test', ['copy' => ['app.php', ['from' => 'evil.json', 'to' => $destination]]])],
+            ),
+        );
+
+        Assert::same(
+            [
+                $exception?->getMessage(),
+                is_file("{$builder->getProjectRoot()}/app.php"),
+            ],
+            [
+                Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage('php-forge/test', $reason->getMessage($destination)),
+                false,
+            ],
+            'The provider must fail to load and write nothing.',
         );
     }
 

@@ -16,6 +16,61 @@ use PHPForge\Scaffold\Tests\Services\LayerGroupSyncTest;
 final class LayerGroupSyncProvider
 {
     /**
+     * @return iterable<string, array{array<string, array<string, mixed>>, bool, list<string>, string, string, list<string>, string}>
+     */
+    public static function incompleteSelections(): iterable
+    {
+        yield 'only layer that requires two groups' => [
+            [
+                'nginx' => self::layer('nginx', 'runtime'),
+                'xdebug' => self::layer('xdebug', 'debug', ['runtime']),
+                'vscode' => self::layer('vscode', 'ide', ['runtime', 'debug']),
+            ],
+            false,
+            ['vscode'],
+            ConsoleMessage::SCAFFOLD_SELECTION_COMPLETE->getMessage(
+                'p/runtime',
+                '--layer=<runtime> --layer=<debug>',
+                'p/runtime',
+                'runtime (nginx), debug (xdebug)',
+            ),
+            'add',
+            ['nginx', 'xdebug'],
+            '{"p\\/runtime":["nginx","xdebug","vscode"]}',
+        ];
+        yield 'group whose layer requires a group the selection holds' => [
+            [
+                'nginx' => self::layer('nginx', 'runtime'),
+                'xdebug' => self::layer('xdebug', 'debug', ['runtime']),
+                'vscode' => self::layer('vscode', 'ide', ['debug']),
+            ],
+            false,
+            ['nginx', 'vscode'],
+            ConsoleMessage::SCAFFOLD_SELECTION_COMPLETE->getMessage(
+                'p/runtime',
+                '--layer=<debug>',
+                'p/runtime',
+                'debug (xdebug)',
+            ),
+            'add',
+            ['xdebug'],
+            '{"p\\/runtime":["nginx","xdebug","vscode"]}',
+        ];
+        yield 'group whose layers require a group nothing selects' => [
+            [
+                'caddy' => self::layer('caddy', 'web'),
+                'nginx' => self::layer('nginx', 'runtime', ['web']),
+                'vscode' => self::layer('vscode', 'ide', ['runtime']),
+            ],
+            true,
+            ['vscode'],
+            ConsoleMessage::SCAFFOLD_SELECTION_REPAIR->getMessage('p/runtime', 'vscode', 'vscode', 'p/runtime'),
+            'remove',
+            ['vscode'],
+            'null',
+        ];
+    }
+    /**
      * @return iterable<string, array{list<string>, string}>
      */
     public static function orderedSelections(): iterable
@@ -123,7 +178,12 @@ final class LayerGroupSyncProvider
             ['vscode'],
             'add',
             ['nginx'],
-            ConsoleMessage::SCAFFOLD_SELECTION_REPLACE->getMessage('p/runtime', 'nginx, frankenphp', 'vscode', 'p/runtime'),
+            ConsoleMessage::SCAFFOLD_SELECTION_COMPLETE->getMessage(
+                'p/runtime',
+                '--layer=<runtime>',
+                'p/runtime',
+                'runtime (nginx, frankenphp)',
+            ),
             '{"p\\/runtime":["vscode","nginx"]}',
         ];
         yield 'entry that names no layer' => [
@@ -162,7 +222,33 @@ final class LayerGroupSyncProvider
         yield 'layer without the group it requires' => [
             ['vscode'],
             Message::MANIFEST_LAYER_GROUP_MISSING->getMessage('vscode', 'runtime', 'nginx, frankenphp'),
-            ConsoleMessage::SCAFFOLD_SELECTION_REPLACE->getMessage('p/runtime', 'nginx, frankenphp', 'vscode', 'p/runtime'),
+            ConsoleMessage::SCAFFOLD_SELECTION_COMPLETE->getMessage(
+                'p/runtime',
+                '--layer=<runtime>',
+                'p/runtime',
+                'runtime (nginx, frankenphp)',
+            ),
+        ];
+    }
+
+    /**
+     * Returns a layer of `$group` that ships `<name>.txt` and requires `$requires`.
+     *
+     * @param list<string> $requires Groups the layer requires.
+     *
+     * @return array<string, mixed> Layer body.
+     */
+    private static function layer(string $name, string $group, array $requires = []): array
+    {
+        return [
+            'group' => $group,
+            'copy' => [
+                [
+                    'from' => "{$name}.txt",
+                    'to' => "{$name}.txt",
+                ],
+            ],
+            ...($requires === [] ? [] : ['requires-groups' => $requires]),
         ];
     }
 }

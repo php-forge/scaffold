@@ -251,6 +251,18 @@ final class JsonMergeStrategyProvider
             [],
             "{\n    \"own\": true\n}\n",
         ];
+        yield 'containers emptied where a content that stays gives another type go with their keys' => [
+            '{"l": [1], "o": {"a": 1}}',
+            "{\n    \"own\": true,\n    \"l\": [\n        1\n    ],\n    \"o\": {\n        \"a\": 1\n    }\n}\n",
+            ['{"l": "b", "o": [2]}'],
+            "{\n    \"own\": true\n}\n",
+        ];
+        yield 'containers emptied where a content that stays gives the same type stay' => [
+            '{"l": [1], "o": {"a": 1}}',
+            "{\n    \"own\": true,\n    \"l\": [\n        1\n    ],\n    \"o\": {\n        \"a\": 1\n    }\n}\n",
+            ['{"l": [3], "o": {"b": 2}}'],
+            "{\n    \"own\": true,\n    \"l\": [],\n    \"o\": {}\n}\n",
+        ];
         yield 'empty containers of the provider go with their keys' => [
             '{"l": [], "o": {}}',
             "{\n    \"own\": true,\n    \"l\": [],\n    \"o\": {}\n}\n",

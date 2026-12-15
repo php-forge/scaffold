@@ -6,6 +6,23 @@ runs. Features that need neither are described in the [documentation](README.md#
 
 ## Upgrading from 0.6.x to 0.7.0
 
+### A provider cannot ship the root `composer.json` as a file
+
+In 0.6, a provider could map the root `composer.json` (or the file `COMPOSER` names) in `copy`, for example in the
+`append` mode. From 0.7.0 that destination is reserved, as `scaffold-lock.json` already was, and a provider that maps
+either fails to load on every command, before anything is written:
+`Destination "composer.json" is the root manifest of the project; a provider contributes to it through the "composer" key of its manifest.`
+Move what such a stub adds into the `composer` key of the manifest (see
+[Contributing to composer.json](docs/providers.md#contributing-to-composerjson)), which `add` writes and `remove` takes
+back. A provider that maps `scaffold-lock.json` used to fail only that file; it now fails to load like any other invalid
+manifest.
+
+### A provider listed twice in `allowed-packages` counts once
+
+In 0.6, a provider named more than once in `allowed-packages` was applied at each position unless some provider declared
+`extends`. From 0.7.0 it counts once, at its first position, in every command. Remove the repeated names; a project that
+relied on a later position must move the name there.
+
 ### A list in `extra.scaffold.layer` selects layers
 
 The release adds [groups of layers](docs/providers.md#groups-one-layer-of-each): a provider puts its layers in groups,

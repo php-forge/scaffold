@@ -511,6 +511,12 @@ final class MessageProvider
                 ['scaffold-lock.json'],
                 'Destination "scaffold-lock.json" is reserved for the scaffold lock file.',
             ],
+            'PATH_RESERVED_MANIFEST' => [
+                Message::PATH_RESERVED_MANIFEST,
+                ['composer.json'],
+                'Destination "composer.json" is the root manifest of the project; a provider contributes to it through '
+                . 'the "composer" key of its manifest.',
+            ],
             'PATH_SYMLINK_ESCAPE' => [
                 Message::PATH_SYMLINK_ESCAPE,
                 [

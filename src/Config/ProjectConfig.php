@@ -128,10 +128,11 @@ final readonly class ProjectConfig
 
         if (is_array($rawAllowed)) {
             foreach ($rawAllowed as $item) {
-                if (is_string($item)) {
-                    $allowed[] = $item;
-                } else {
+                if (!is_string($item)) {
                     $ignored++;
+                } elseif (!in_array($item, $allowed, true)) {
+                    // A name listed again counts once, at its first position.
+                    $allowed[] = $item;
                 }
             }
         }

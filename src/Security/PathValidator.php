@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Security;
 
+use PHPForge\Scaffold\Config\VendorDirResolver;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Filesystem;
 use PHPForge\Scaffold\Manifest\FileMapping;
@@ -12,19 +13,18 @@ use RuntimeException;
 
 /**
  * Rejects source and destination paths that are absolute, contain `..` segments, escape their root through a symlink,
- * or address the reserved `scaffold-lock.json`.
+ * or address a reserved file: `scaffold-lock.json` or the root manifest of the project.
  */
 final class PathValidator
 {
     /**
+     * Destination reserved for the lock file written by the plugin.
+     */
+    private const string LOCK_DESTINATION = 'scaffold-lock.json';
+    /**
      * Maximum number of symlink hops followed when resolving a dangling symlink leaf, as the `ELOOP` limit of Linux.
      */
     private const int MAX_SYMLINK_HOPS = 40;
-
-    /**
-     * Destination reserved for the lock file written by the plugin.
-     */
-    private const string RESERVED_DESTINATION = 'scaffold-lock.json';
 
     /**
      * Returns the forward-slash `$path` without empty or `.` segments, so every spelling of one relative path
@@ -107,7 +107,7 @@ final class PathValidator
     {
         $this->assertRelative($destination, 'destination');
         $this->assertNoTraversal($destination, 'destination');
-        $this->assertNotReserved($destination);
+        $this->assertNotReserved($destination, $projectRoot);
 
         $realRoot = realpath($projectRoot);
 
@@ -123,6 +123,21 @@ final class PathValidator
         $this->assertNoSymlinkEscape($normalized, $realRoot, 'destination', $destination);
 
         return $realRoot;
+    }
+
+    /**
+     * Validates that no destination of a provider is a reserved file, so a manifest that maps one fails to load.
+     *
+     * @param list<FileMapping> $mappings File mappings of the provider.
+     * @param string $projectRoot Absolute path to the project root directory.
+     *
+     * @throws RuntimeException when a destination is reserved.
+     */
+    public function validateMappings(array $mappings, string $projectRoot): void
+    {
+        foreach ($mappings as $mapping) {
+            $this->assertNotReserved($mapping->destination, $projectRoot);
+        }
     }
 
     /**
@@ -294,27 +309,35 @@ final class PathValidator
     }
 
     /**
-     * Asserts that `$destination` addresses neither `scaffold-lock.json` nor a path below it, ignoring case so that
+     * Asserts that `$destination` addresses no reserved file, nor a path below one, ignoring case so that
      * case-insensitive filesystems cannot bypass the check.
      *
+     * The reserved files are `scaffold-lock.json` and the root manifest of the project, `composer.json` or the file
+     * `COMPOSER` names, when that file is inside the project root.
+     *
      * @param string $destination Relative destination path declared in the manifest.
+     * @param string $projectRoot Absolute path to the project root directory.
      *
      * @throws RuntimeException when the destination is reserved.
      */
-    private function assertNotReserved(string $destination): void
+    private function assertNotReserved(string $destination, string $projectRoot): void
     {
-        foreach (explode('/', str_replace('\\', '/', $destination)) as $segment) {
-            if ($segment === '' || $segment === '.') {
-                continue;
-            }
+        $reserved = [self::LOCK_DESTINATION => Message::PATH_RESERVED];
 
-            if (strcasecmp($segment, self::RESERVED_DESTINATION) === 0) {
+        $manifest = self::relative(VendorDirResolver::manifestName(), $projectRoot);
+
+        if ($manifest !== null) {
+            $reserved[$manifest] = Message::PATH_RESERVED_MANIFEST;
+        }
+
+        $path = self::normalize($destination) . '/';
+
+        foreach ($reserved as $file => $message) {
+            if (strncasecmp($path, "{$file}/", strlen($file) + 1) === 0) {
                 throw new RuntimeException(
-                    Message::PATH_RESERVED->getMessage($destination),
+                    $message->getMessage($destination),
                 );
             }
-
-            return;
         }
     }
 
@@ -346,5 +369,25 @@ final class PathValidator
     private function normalizePath(string $base, string $relative): string
     {
         return rtrim($base . DIRECTORY_SEPARATOR . $relative, DIRECTORY_SEPARATOR);
+    }
+
+    /**
+     * Returns `$path` relative to the project root in canonical form, when it names a file inside it.
+     *
+     * @param string $path Relative or absolute path, as the `COMPOSER` environment variable gives it.
+     * @param string $projectRoot Absolute path to the project root directory.
+     *
+     * @return string|null Canonical relative path; `null` when the path is outside the root or holds a `..` segment.
+     */
+    private static function relative(string $path, string $projectRoot): string|null
+    {
+        $path = str_replace('\\', '/', $path);
+        $root = rtrim(str_replace('\\', '/', $projectRoot), '/') . '/';
+
+        if (self::isAbsolute($path)) {
+            $path = strncasecmp($path, $root, strlen($root)) === 0 ? substr($path, strlen($root)) : '..';
+        }
+
+        return self::hasTraversal($path) ? null : self::canonical($path);
     }
 }

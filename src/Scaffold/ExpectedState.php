@@ -16,6 +16,7 @@ use PHPForge\Scaffold\Manifest\{
     ManifestSchema,
     ProviderManifest,
 };
+use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 use Throwable;
 
@@ -90,6 +91,7 @@ final readonly class ExpectedState
         $manifests = [];
         $reasons = [];
         $warnings = [];
+        $validator = new PathValidator();
 
         foreach ($resolved['providers'] as $name => $provider) {
             if (isset($resolved['warnings'][$name])) {
@@ -97,13 +99,17 @@ final readonly class ExpectedState
             }
 
             try {
-                $manifests[$name] = $loader->manifestFromPath(
+                $manifest = $loader->manifestFromPath(
                     $name,
                     $provider->installPath ?? throw new LogicException(
                         Message::PROVIDER_INSTALL_PATH_MISSING->getMessage($name),
                     ),
                     $context->config->selection($name),
                 );
+
+                $validator->validateMappings($manifest->mappings, $context->projectRoot);
+
+                $manifests[$name] = $manifest;
             } catch (Throwable $e) {
                 $reasons[$name] = $e->getMessage();
                 $warnings[] = Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($name, $e->getMessage());
@@ -113,7 +119,7 @@ final readonly class ExpectedState
 
         $extends = array_map(static fn(ProviderManifest $manifest): array => $manifest->extends, $manifests);
 
-        // Without `extends` the allowed list is applied as it is written, repeated names included, like a real run.
+        // Without `extends` the allowed list is applied as it is written, like a real run.
         $order = array_filter($extends) === []
             ? ['order' => $context->config->allowedPackages, 'rejected' => []]
             : ProviderOrder::resolve(array_keys($manifests), $extends);
@@ -127,11 +133,6 @@ final readonly class ExpectedState
         $merged = [];
 
         foreach ($order['order'] as $name) {
-            // A provider that failed contributes nothing, wherever the list repeats it.
-            if (isset($reasons[$name])) {
-                continue;
-            }
-
             $manifest = $manifests[$name] ?? new ProviderManifest([]);
 
             // A provider that layers on one that failed fails too, as it would if the manifest of its base had not
@@ -179,7 +180,7 @@ final readonly class ExpectedState
         // Walked backwards, so each failed provider collects the removals of the providers listed after it.
         foreach (array_reverse($context->config->allowedPackages) as $name) {
             if (in_array($name, $failed, true)) {
-                $removed[$name] ??= $later;
+                $removed[$name] = $later;
             } elseif (in_array($name, $order['order'], true)) {
                 $later = [...$later, ...($manifests[$name] ?? new ProviderManifest([]))->remove];
             }

@@ -18,7 +18,6 @@ use Testo\Expect;
 use Testo\Test;
 
 use function file_put_contents;
-use function realpath;
 use function symlink;
 use function unlink;
 
@@ -99,69 +98,6 @@ final class ProviderLinesTest
                 ],
             ],
             'The value of the stub that stays must take the place of the value of the provider.',
-        );
-    }
-
-    /**
-     * Ensures a file the same change writes first is reconciled from the content it writes, not from the disk.
-     */
-    public function changesReadWhatTheChangeWritesFirstInsteadOfTheDisk(): void
-    {
-        $root = $this->tempDir;
-
-        (new InspectionProject($root))
-            ->file(
-                'vendor/p/a/old.txt',
-                "/old/\n",
-            )
-            ->file(
-                'vendor/p/b/kept.txt',
-                "/kept/\n",
-            )
-            ->file(
-                '.gitignore',
-                "/disk/\n",
-            )
-            ->track(
-                '.gitignore',
-                'p/a',
-                'append',
-            );
-
-        $kept = new FileMapping(
-            '.gitignore',
-            'kept.txt',
-            FileMode::Append,
-            'p/b',
-            "{$root}/vendor/p/b",
-        );
-
-        Assert::same(
-            ProviderLines::changes(
-                new ExpectedState(
-                    [
-                        '.gitignore' => new FileMapping(
-                            '.gitignore',
-                            'old.txt',
-                            FileMode::Append,
-                            'p/a',
-                            "{$root}/vendor/p/a",
-                            stack: [$kept],
-                        ),
-                    ],
-                ),
-                new ExpectedState(['.gitignore' => $kept]),
-                'p/a',
-                $root,
-                [(string) realpath("{$root}/.gitignore") => "/kept/\n\n/old/\n"],
-            ),
-            [
-                '.gitignore' => [
-                    "/kept/\n\n/old/\n",
-                    "/kept/\n",
-                ],
-            ],
-            'The content the change writes first must be the one reconciled.',
         );
     }
 

@@ -39,8 +39,8 @@ final class MappingMerger
 
             $sameProvider = $previous?->providerName === $mapping->providerName;
 
-            // A provider that overrides a destination without naming a mode keeps the mode it finds there; applied
-            // again, as a name repeated in `allowed-packages` is, it keeps the mode it inherited the first time.
+            // A provider that overrides a destination without naming a mode keeps the mode it finds there; one that
+            // maps the destination again keeps the mode it inherited the first time.
             if ($previous !== null && !$mapping->modeDeclared && (!$sameProvider || !$previous->modeDeclared)) {
                 $mapping = new FileMapping(
                     $mapping->destination,

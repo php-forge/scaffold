@@ -17,6 +17,7 @@ use Testo\Data\{DataProvider, DataSet};
 use Testo\Expect;
 use Testo\Test;
 
+use function putenv;
 use function realpath;
 use function str_replace;
 use function symlink;
@@ -31,6 +32,24 @@ use function symlink;
 final class PathValidatorTest
 {
     use TempDirectoryTrait;
+
+    #[DataProvider(PathValidatorProvider::class . '::freeDestinations')]
+    public function acceptsADestinationThatIsNotTheRootManifest(string $composer, string $destination): void
+    {
+        $this->seed([], []);
+
+        $this->composer($composer);
+
+        try {
+            Assert::same(
+                $this->validate('destination', $destination),
+                realpath("{$this->tempDir}/root"),
+                'A destination that is not the root manifest must be accepted.',
+            );
+        } finally {
+            putenv('COMPOSER');
+        }
+    }
 
     /**
      * @param 'destination'|'source' $kind Validated path kind.
@@ -104,6 +123,25 @@ final class PathValidatorTest
         $this->validate($kind, $path);
     }
 
+    #[DataProvider(PathValidatorProvider::class . '::rootManifests')]
+    public function throwRuntimeExceptionForTheRootManifest(string $composer, string $destination): void
+    {
+        $this->seed([], []);
+
+        $this->composer($composer);
+
+        Expect::exception(RuntimeException::class)
+            ->withMessage(
+                Message::PATH_RESERVED_MANIFEST->getMessage($destination),
+            );
+
+        try {
+            $this->validate('destination', $destination);
+        } finally {
+            putenv('COMPOSER');
+        }
+    }
+
     /**
      * @param 'destination'|'source' $kind Validated path kind.
      */
@@ -140,6 +178,14 @@ final class PathValidatorTest
                 ],
             ),
         );
+    }
+
+    /**
+     * Sets the `COMPOSER` environment variable, where `{root}` stands for the project root, or unsets it when empty.
+     */
+    private function composer(string $composer): void
+    {
+        putenv($composer === '' ? 'COMPOSER' : 'COMPOSER=' . str_replace('{root}', "{$this->tempDir}/root", $composer));
     }
 
     /**

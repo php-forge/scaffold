@@ -216,7 +216,7 @@ final class RemoveService
         }
 
         // The lines the provider, or the dropped layer, added to `append` and `prepend` files that stay go.
-        $files = $root->lines($current, $next, $package, $proposed);
+        $files = ProviderLines::changes($current, $next, $package, $context->projectRoot);
 
         // The entries taken back, and the ones of the provider that stay in the project, leave the record. A write the
         // lock cannot follow is undone, or the provider would be unlisted with its entries still recorded and unsynced.

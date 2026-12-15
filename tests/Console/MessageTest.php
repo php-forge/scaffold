@@ -51,6 +51,22 @@ final class MessageTest
     }
 
     /**
+     * Ensures the hint for a selection that lacks groups names one placeholder per group and quotes each layer it offers.
+     */
+    public function repairNamesTheGroupsTheSelectionLacks(): void
+    {
+        Assert::same(
+            Message::repair(
+                new LayerSelectionException('Missing.', 'vscode', groups: ['runtime' => ['front end', 'nginx'], 'debug' => ['xdebug']]),
+                'p/a',
+            ),
+            '[scaffold] Run "vendor/bin/scaffold add p/a --layer=<runtime> --layer=<debug> --yes" with a layer of each '
+            . 'group the selection of "p/a" requires: runtime (\'front end\', nginx), debug (xdebug).',
+            'Each group must have its placeholder and each layer must be one argument.',
+        );
+    }
+
+    /**
      * Ensures the hint for the only layer of a provider that ships its files only through layers names each layer
      * that can take its place as one shell argument.
      */

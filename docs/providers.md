@@ -60,8 +60,7 @@ A provider that ships only what differs from another one names it in `extends`:
 - Providers that extend each other are rejected the same way: `Manifest "extends" forms a cycle through "acme/layer".`
 - `status`, `diff`, `reapply` and `prune` report such a provider like one whose manifest cannot be loaded, and so is a
   provider that extends one whose layers fail: it contributes no file and removes none.
-- When any provider declares `extends`, a provider named more than once in `allowed-packages` is applied once, at its
-  first position.
+- A provider named more than once in `allowed-packages` is applied once, at its first position.
 
 A layer that ships a file its base declares as `append` or `prepend` adds to it instead of taking it: both stubs are
 merged, the base first. See [Several providers, one file](modes.md#several-providers-one-file).
@@ -206,7 +205,8 @@ one with `remove <package> --layer=<name> --yes` (see [add](console.md#add) and 
 ## Contributing to composer.json
 
 A provider can declare what a project needs in its root `composer.json` to use it: a package to require, a plugin to
-allow, a script, an autoload rule.
+allow, a script, an autoload rule. This is the only way a provider changes that file: mapping it in `copy` is refused
+(see [Security model](#security-model)).
 
 ```json
 {
@@ -365,7 +365,9 @@ in `copy`.
   to them.
 - **Paths**: manifest paths and patterns must be relative without `..`. Before each write, the source must resolve
   inside the provider root and the destination inside the project root, also through symbolic links, a dangling symbolic
-  link included. `scaffold-lock.json` is never a valid destination.
+  link included. `scaffold-lock.json` and the root `composer.json` (or the file `COMPOSER` names, when it is inside the
+  project root) are never valid destinations: a provider that maps one fails to load, on every command, with
+  `Destination "composer.json" is the root manifest of the project; a provider contributes to it through the "composer" key of its manifest.`
 - **Failures are loud**: an invalid manifest of an allowed provider fails the Composer run before any file is written;
   see [Output and failure policy](configuration.md#output-and-failure-policy).
 

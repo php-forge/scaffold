@@ -19,7 +19,6 @@ use stdClass;
 use function basename;
 use function implode;
 use function json_decode;
-use function realpath;
 
 use const JSON_THROW_ON_ERROR;
 
@@ -96,42 +95,6 @@ final readonly class RootManifest
     }
 
     /**
-     * Returns the content of each file the provider adds to in the `append` or `prepend` mode once the change is
-     * written, as {@see ProviderLines::changes()} returns it; when that file is this one, its lines are reconciled in
-     * `$proposed`, so {@see self::propose()} writes both changes as one document.
-     *
-     * @param ExpectedState $current Mappings the project expects now.
-     * @param ExpectedState $next Mappings the project expects after the change.
-     * @param string $provider Composer package name of the provider whose selection changes, or that goes.
-     * @param string $proposed Content the change writes into this file.
-     *
-     * @throws RuntimeException when a file or a stub cannot be read, fails path validation, or a merge strategy rejects
-     * a document.
-     *
-     * @return array<array-key, array{string, string}> Other files the change rewrites, as {@see self::propose()} takes
-     * them; this file with its content on disk and the content the change leaves in it.
-     */
-    public function lines(ExpectedState $current, ExpectedState $next, string $provider, string $proposed): array
-    {
-        $files = ProviderLines::changes(
-            $current,
-            $next,
-            $provider,
-            $this->projectRoot,
-            [(string) realpath($this->path) => $proposed],
-        );
-
-        // This file is compared with what the lock recorded as it is on disk, as every other file is.
-        foreach ($files as $destination => [, $after]) {
-            if ($this->locates((string) $destination)) {
-                $files[$destination] = [$this->content, $after];
-            }
-        }
-
-        return $files;
-    }
-
-    /**
      * Prints the diff between the content on disk and `$proposed`, then writes `$proposed` when `$confirmed`, or
      * tells how to confirm.
      *
@@ -166,15 +129,6 @@ final readonly class RootManifest
         array $files = [],
     ): bool {
         $name = basename($this->path);
-
-        // A file the change rewrites that is this very file already holds what the change writes into it.
-        foreach ($files as $destination => [, $after]) {
-            if ($this->locates((string) $destination)) {
-                $proposed = $after;
-
-                unset($files[$destination]);
-            }
-        }
 
         $renderer = new UnifiedDiffRenderer();
 
@@ -312,18 +266,6 @@ final readonly class RootManifest
                 $recorded,
             ),
         ];
-    }
-
-    /**
-     * Returns whether a destination, as `scaffold-lock.json` records it, is this file.
-     *
-     * @param string $destination Destination relative to the project root.
-     *
-     * @return bool `true` when both resolve to the same file, `false` otherwise.
-     */
-    private function locates(string $destination): bool
-    {
-        return realpath(PathResolver::destination($this->projectRoot, $destination)) === realpath($this->path);
     }
 
     /**

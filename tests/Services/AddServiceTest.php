@@ -34,7 +34,6 @@ use function str_contains;
 use function str_ends_with;
 use function str_starts_with;
 use function strstr;
-use function substr_count;
 
 /**
  * Unit tests for {@see AddService} adding an installed provider to the root `composer.json` and syncing the project.
@@ -513,97 +512,6 @@ final class AddServiceTest
                 "t\n",
             ],
             'Objects must stay objects, and the file of the provider must be written from the current vendor directory.',
-        );
-    }
-
-    /**
-     * Ensures a layer that replaces another in a root `composer.json` its layers add to in the `append` mode writes one
-     * document that holds the new selection and the lines of the new layer, with one diff.
-     */
-    public function layerReplacementInAManifestTheLayersAddToTakesBothChanges(): void
-    {
-        $layer = static fn(string $name): array => [
-            'group' => 'one',
-            'copy' => [
-                [
-                    'from' => "{$name}.json",
-                    'to' => 'composer.json',
-                ],
-            ],
-            'modes' => ['composer.json' => 'append'],
-        ];
-
-        $project = (new InspectionProject($this->tempDir))
-            ->file(
-                'composer.json',
-                '{"extra": {"scaffold": {"allowed-packages": ["p/a"], "layer": {"p/a": "x"}}}}',
-            )
-            ->installed(['p/a' => '1.0.0'])
-            ->file(
-                'vendor/p/a/x.json',
-                '{"scripts": {"x": "x"}}',
-            )
-            ->file(
-                'vendor/p/a/z.json',
-                '{"scripts": {"z": "z"}}',
-            )
-            ->file(
-                'vendor/p/a/composer.json',
-                json_encode(
-                    [
-                        'name' => 'p/a',
-                        'extra' => [
-                            'scaffold' => [
-                                'layers' => [
-                                    'x' => $layer('x'),
-                                    'z' => $layer('z'),
-                                ],
-                            ],
-                        ],
-                    ],
-                    JSON_THROW_ON_ERROR,
-                ),
-            );
-
-        (new SyncService())->run(
-            $project->context(),
-            new BufferedOutputWriter(),
-        );
-
-        $out = new BufferedOutputWriter();
-
-        (new AddService())->run(
-            $project->context(),
-            $out,
-            'p/a',
-            true,
-            false,
-            ['z'],
-        );
-
-        $manifest = json_decode(
-            (string) file_get_contents("{$this->tempDir}/composer.json"),
-            true,
-        );
-
-        Assert::same(
-            [
-                substr_count($out->stdoutBuffer, '--- a/composer.json'),
-                is_array($manifest) ? [$manifest['extra'] ?? null, $manifest['scripts'] ?? null] : null,
-            ],
-            [
-                1,
-                [
-                    [
-                        'scaffold' => [
-                            'allowed-packages' => ['p/a'],
-                            'layer' => ['p/a' => 'z'],
-                        ],
-                    ],
-                    ['z' => 'z'],
-                ],
-            ],
-            'The new layer must be selected and its lines must take the place of the ones of the old layer.',
         );
     }
 

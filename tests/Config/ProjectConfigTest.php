@@ -240,6 +240,19 @@ final class ProjectConfigTest
     }
 
     /**
+     * Ensures a provider listed again counts once, at its first position, whether or not a provider declares `extends`.
+     */
+    public function repeatedNamesCountOnceAtTheirFirstPosition(): void
+    {
+        Assert::same(
+            ProjectConfig::fromExtra(['scaffold' => ['allowed-packages' => ['p/a', 'p/b', 'p/a', 'p/b', 'p/c']]])
+                ->allowedPackages,
+            ['p/a', 'p/b', 'p/c'],
+            'Each name must be kept once, at its first position.',
+        );
+    }
+
+    /**
      * Ensures an unreadable `composer.json` throws with the PHP warning as the reason.
      */
     public function throwRuntimeExceptionWhenComposerJsonCannotBeRead(): void

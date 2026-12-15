@@ -24,7 +24,10 @@ use Testo\Test;
 use function array_keys;
 use function file_put_contents;
 use function get_debug_type;
+use function mkdir;
 use function realpath;
+use function str_ends_with;
+use function str_starts_with;
 
 /**
  * Functional tests for the configuration notices, failures, orphans and conflicts that {@see EventSubscriber} reports
@@ -162,11 +165,14 @@ final class ComposerRunPolicyTest
         $builder->createStubFile('demo/scaffold', 'a.txt', "a\n");
         $builder->createStubFile('demo/scaffold', 'evil.json', '{}');
 
+        // A non-empty directory in place of the file makes writing it fail.
+        mkdir("{$builder->getProjectRoot()}/evil.json/entry", 0o777, true);
+
         $io = new BufferIO();
 
         $exception = $this->failingDispatch(
             $builder,
-            ['copy' => ['a.txt', ['from' => 'evil.json', 'to' => 'scaffold-lock.json']]],
+            ['copy' => ['a.txt', 'evil.json']],
             $io,
         );
 
@@ -176,12 +182,17 @@ final class ComposerRunPolicyTest
             'Exception must carry the error count.',
         );
         Assert::same(
-            $io->getOutput(),
-            ConsoleMessage::SCAFFOLD_APPLY_FAILED->getMessage(
-                'scaffold-lock.json',
-                Message::PATH_RESERVED->getMessage('scaffold-lock.json'),
-            ) . PHP_EOL
-            . ExpectedSummary::line(1, 0, ExpectedSummary::part(1, ConsoleMessage::FRAGMENT_ERROR)) . PHP_EOL,
+            [
+                str_starts_with($io->getOutput(), ConsoleMessage::SCAFFOLD_APPLY_FAILED->getMessage('evil.json', '')),
+                str_ends_with(
+                    $io->getOutput(),
+                    PHP_EOL . ExpectedSummary::line(1, 0, ExpectedSummary::part(1, ConsoleMessage::FRAGMENT_ERROR)) . PHP_EOL,
+                ),
+            ],
+            [
+                true,
+                true,
+            ],
             'Failure must be reported and the summary must close the output.',
         );
         Assert::same(

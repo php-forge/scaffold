@@ -68,6 +68,10 @@ final class ConsoleMessageProvider
             '',
             "''",
         ];
+        yield 'final line ending' => [
+            "front\n",
+            "'front\n'",
+        ];
     }
 
     /**
@@ -676,6 +680,16 @@ final class ConsoleMessageProvider
             'SCAFFOLD_PROVIDER_ROOT_OUTSIDE_VENDOR' => [
                 ['p/a'],
                 '[scaffold] Provider root for "p/a" resolves outside vendor dir; using default path.',
+            ],
+            'SCAFFOLD_SELECTION_COMPLETE' => [
+                [
+                    'p/runtime',
+                    '--layer=<runtime> --layer=<debug>',
+                    'p/runtime',
+                    'runtime (nginx, frankenphp), debug (xdebug)',
+                ],
+                '[scaffold] Run "vendor/bin/scaffold add p/runtime --layer=<runtime> --layer=<debug> --yes" with a layer '
+                . 'of each group the selection of "p/runtime" requires: runtime (nginx, frankenphp), debug (xdebug).',
             ],
             'SCAFFOLD_SELECTION_REPAIR' => [
                 [

@@ -6,7 +6,6 @@ namespace PHPForge\Scaffold\Tests\Services;
 
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
-use PHPForge\Scaffold\Scaffold\Lock\Hasher;
 use PHPForge\Scaffold\Services\ProviderContributions;
 use PHPForge\Scaffold\Services\{RemoveService, RootManifest, SyncService};
 use PHPForge\Scaffold\Tests\Support\{
@@ -27,7 +26,6 @@ use function is_array;
 use function json_decode;
 use function str_contains;
 use function strstr;
-use function substr_count;
 
 /**
  * Unit tests for {@see RemoveService} taking a provider out of the root `composer.json` and syncing the project.
@@ -178,47 +176,6 @@ final class RemoveServiceTest
                 true,
             ],
             'The line of the project must stay, and the replace must be skipped as a change of the project.',
-        );
-    }
-
-    /**
-     * Ensures a removal from a root `composer.json` that providers add to in the `append` mode writes one document that
-     * leaves the provider list and takes the lines of the provider out, with one diff.
-     */
-    public function manifestTheProvidersAddToTakesBothChanges(): void
-    {
-        $project = (new InspectionProject($this->tempDir))
-            ->composer(['p/a', 'p/b'])
-            ->installed(['p/a' => '1.0.0', 'p/b' => '1.0.0'])
-            ->provider('p/a', ['composer.json' => '{"scripts": {"a": "a"}}'], ['composer.json' => 'append'])
-            ->provider('p/b', ['composer.json' => '{"scripts": {"b": "b"}}'], ['composer.json' => 'append']);
-
-        (new SyncService())->run($project->context(), new BufferedOutputWriter());
-
-        $out = new BufferedOutputWriter();
-
-        (new RemoveService())->run($project->context(), $out, 'p/b', true);
-
-        $manifest = json_decode(
-            (string) file_get_contents("{$this->tempDir}/composer.json"),
-            true,
-        );
-
-        Assert::same(
-            [
-                substr_count($out->stdoutBuffer, '--- a/composer.json'),
-                is_array($manifest) ? [$manifest['extra'] ?? null, $manifest['scripts'] ?? null] : null,
-                $project->lock()->read()['files']['composer.json']['hash'] ?? null,
-            ],
-            [
-                1,
-                [
-                    ['scaffold' => ['allowed-packages' => ['p/a']]],
-                    ['a' => 'a'],
-                ],
-                Hasher::content((string) file_get_contents("{$this->tempDir}/composer.json")),
-            ],
-            'The provider must leave the list and its lines the file, and the lock must record what is written.',
         );
     }
 

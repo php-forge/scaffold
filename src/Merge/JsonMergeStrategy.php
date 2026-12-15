@@ -14,6 +14,7 @@ use function array_filter;
 use function array_key_exists;
 use function array_map;
 use function array_values;
+use function get_debug_type;
 use function get_object_vars;
 use function implode;
 use function in_array;
@@ -296,11 +297,13 @@ final class JsonMergeStrategy implements MergeStrategy
                 $same = self::signature($held) === self::signature($value);
                 $scalar = !is_array($held) && !$held instanceof stdClass;
                 $shared = in_array(self::signature($held), array_map(self::signature(...), $staying), true);
+                $foreign = !in_array(get_debug_type($held), array_map(get_debug_type(...), $staying), true);
 
                 // Nothing that stays holds the key, and the value is the provider's or a container it emptied.
                 $unowned = $staying === [] && ($emptied || $same);
-                // A content that stays gives this scalar another value, which the next merge writes.
-                $replaced = $same && $scalar && !$shared;
+                // A content that stays gives this scalar another value, or this emptied container a value of another
+                // type, which the next merge writes only in place of nothing.
+                $replaced = $scalar ? $same && !$shared : $emptied && $foreign;
 
                 if ($unowned || $replaced) {
                     unset($left[$key]);
