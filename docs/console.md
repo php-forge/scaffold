@@ -481,11 +481,10 @@ $ vendor/bin/scaffold add acme/layer
 
 `add` exits with `1` when the package is not installed, declares no scaffold manifest, has an invalid manifest, the
 selection breaks a rule of the [layers](providers.md#layers-several-variants-in-one-provider), it extends a provider
-that is not allowed, `allowed-packages` is not a list, the change would leave a provider that a run cannot apply, it
-changes the selection of an allowed provider while another allowed provider is not installed or cannot be read (as
-[`remove`](#remove) refuses), or the sync fails. A first `add` of a provider takes nothing back, so it is applied in
-that case; the next run writes the files the failing provider held back. A provider that is already listed and
-contributes nothing new prints a notice and exits with `0`.
+that is not allowed, the change would leave a provider that a run cannot apply, it changes the selection of an allowed provider
+while another allowed provider is not installed or cannot be read (as [`remove`](#remove) refuses), or the sync fails. A
+first `add` of a provider takes nothing back, so it is applied in that case; the next run writes the files the failing
+provider held back. A provider that is already listed and contributes nothing new prints a notice and exits with `0`.
 
 When the record cannot be written to `scaffold-lock.json`, `add` writes `composer.json` back as it was, syncs nothing,
 reports the error on stderr and exits with `1`: nothing changed, so run it again once the lock can be written. Should

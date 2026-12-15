@@ -80,10 +80,6 @@ final class ConsoleMessageProvider
     private static function literals(): array
     {
         return [
-            'ADD_ALLOWED_NOT_LIST' => [
-                ['p/a'],
-                '[scaffold] Cannot list "p/a": extra.scaffold.allowed-packages is not a list in composer.json.',
-            ],
             'ADD_EXTENDS_NOT_ALLOWED' => [
                 [
                     'p/layer',
@@ -584,10 +580,6 @@ final class ConsoleMessageProvider
             'SCAFFOLD_ADOPTED_SKIPPED' => [
                 ['a.txt'],
                 '[scaffold] User-modified file skipped: "a.txt".',
-            ],
-            'SCAFFOLD_ALLOWED_ENTRY_IGNORED' => [
-                [],
-                '[scaffold] Non-string entry in allowed-packages ignored.',
             ],
             'SCAFFOLD_APPLY_FAILED' => [
                 [

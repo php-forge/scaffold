@@ -4,6 +4,11 @@ The consumer configuration lives under `extra.scaffold` in the root `composer.js
 package is read: the `extra.scaffold` block of a provider describes what it ships (see
 [Creating Providers](providers.md)), and its own `allowed-packages` has no effect on the projects that install it.
 
+`extra.scaffold` is checked when it is read. A value that is not of the kind its key holds stops the Composer run and
+every command but `eject` and `providers` before anything is written, with one error that names the key:
+`extra.scaffold.ignore in composer.json must be a list of non-empty paths or glob patterns.` Correct it in
+`composer.json`; no command rewrites it. Keys that scaffold does not know are ignored.
+
 ## allowed-packages
 
 An ordered list of the Composer packages allowed to write files into the project. Packages that are not listed are never
@@ -27,7 +32,7 @@ read, even when they ship a manifest.
   file.
 - A listed package that is not installed produces a warning that names the fix:
   `[scaffold] Provider "<name>" is allowed but not installed; check extra.scaffold.allowed-packages or require it.`
-- Entries that are not strings are ignored with `[scaffold] Non-string entry in allowed-packages ignored.`
+- The value is a list of non-empty package names; anything else is an error.
 - A package listed more than once counts once, at its first position.
 - Without `extra.scaffold`, or with an empty or missing list, Composer runs print
   `[scaffold] No extra.scaffold configuration found. Skipping scaffold.` or
@@ -88,7 +93,7 @@ A list of destination paths or glob patterns the project takes from no provider:
   not want at all.
 - `reapply` skips an ignored file as orphaned, also with `--force` and when the manifest of its provider cannot be
   loaded.
-- Entries that are not non-empty strings are dropped.
+- The value is a list of non-empty paths or patterns; anything else is an error.
 
 ## layer
 
@@ -112,10 +117,10 @@ project takes of it, or to the list of layers it takes when the provider puts it
 ```
 
 - A project takes at most one layer of each group of a provider; layers without a group form one group. The value is a
-  layer name, or a non-empty list of layer names; an empty string or an empty list selects nothing. A list with an entry
-  that is not a non-empty string stops the run for that provider:
-  `The selection of "acme/starter-runtime" in extra.scaffold.layer holds 5, which names no layer; list layer names only.`
-  `add <package> --layer=<name> --yes` writes the selection again without it. A name listed twice counts once.
+  layer name, or a non-empty list of layer names. Anything else, an empty string or an empty list included, is an error
+  that names the provider:
+  `extra.scaffold.layer.acme/starter-runtime in composer.json must be a layer name or a non-empty list of layer names.`
+  A name listed twice counts once.
 - The layers are applied in the order the provider declares them, whatever the order of the list.
 - The provider must also be in `allowed-packages`: `layer` chooses what an allowed provider ships, it allows nothing.
 - A name the provider does not declare, a selection for a provider without layers, no selection for a provider that

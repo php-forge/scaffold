@@ -114,10 +114,6 @@ final class EventSubscriber implements EventSubscriberInterface
         $vendorDir = PathResolver::realpathOrFallback($vendorDirRaw);
         $projectRoot = PathResolver::realpathOrFallback(dirname($composer->getConfig()->getConfigSource()->getName()));
 
-        for ($i = 0; $i < $config->ignoredEntries; $i++) {
-            $io->writeError(ConsoleMessage::SCAFFOLD_ALLOWED_ENTRY_IGNORED->getMessage());
-        }
-
         $out = new ComposerIoWriter($io);
         $summary = new ScaffoldSummary();
 

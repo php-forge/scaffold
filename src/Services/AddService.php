@@ -208,8 +208,8 @@ final class AddService
 
         $scaffold = JsonMergeStrategy::at($document, 'extra', 'scaffold');
 
-        // The selection is written, not merged: a merge keeps what the project holds, and an empty or malformed
-        // selection there selects nothing, so it must not survive an explicit choice.
+        // The selection is written, not merged: a merge keeps what the project holds, and the layers asked for replace
+        // it.
         if (
             $selection !== []
             && $scaffold instanceof stdClass
@@ -229,14 +229,6 @@ final class AddService
         }
 
         $proposed = new MergeResult($content, $content !== $root->content);
-
-        if (!self::lists(json_decode($proposed->content), $package)) {
-            $out->writeStderr(
-                Message::ADD_ALLOWED_NOT_LIST->getMessage($package),
-            );
-
-            return ExitCode::Error->value;
-        }
 
         if (!$proposed->changed) {
             $out->writeStdout(
@@ -379,21 +371,6 @@ final class AddService
     }
 
     /**
-     * Returns whether `extra.scaffold.allowed-packages` of the decoded document is a list that holds `$package`.
-     *
-     * @param mixed $document Decoded `composer.json`.
-     * @param string $package Composer package name of the provider.
-     *
-     * @return bool `true` when the provider is listed, `false` otherwise.
-     */
-    private static function lists(mixed $document, string $package): bool
-    {
-        $allowed = JsonMergeStrategy::at($document, 'extra', 'scaffold', 'allowed-packages');
-
-        return is_array($allowed) && in_array($package, $allowed, true);
-    }
-
-    /**
      * Returns the packages the proposed document requires that the project did not require in the same section.
      *
      * @param mixed $ours Decoded `composer.json` of the project.
@@ -428,18 +405,14 @@ final class AddService
     /**
      * Returns whether a selection, as `extra.scaffold.layer` holds it, selects exactly `$layers`.
      *
-     * @param mixed $written Decoded selection of the provider: a name, a list of names, or anything else.
+     * @param mixed $written Decoded selection of the provider: a name, a list of names, or `null` when there is none.
      * @param list<string> $layers Layer names.
      *
      * @return bool `true` when the selection names the same layers, in any order; `false` otherwise.
      */
     private static function selects(mixed $written, array $layers): bool
     {
-        $names = is_string($written) ? [$written] : $written;
-
-        if (!is_array($names)) {
-            return false;
-        }
+        $names = is_string($written) ? [$written] : (array) $written;
 
         sort($names);
         sort($layers);

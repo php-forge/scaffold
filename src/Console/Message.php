@@ -22,12 +22,6 @@ enum Message: string
     use MessageTemplate;
 
     /**
-     * Error when the list of allowed providers of the project cannot take a new provider.
-     */
-    case ADD_ALLOWED_NOT_LIST = '[scaffold] Cannot list "%s": extra.scaffold.allowed-packages is not a list in '
-        . 'composer.json.';
-
-    /**
      * Error when the provider to add extends a provider the project does not allow.
      */
     case ADD_EXTENDS_NOT_ALLOWED = '[scaffold] "%s" extends "%s", which is not in extra.scaffold.allowed-packages; run '
@@ -510,11 +504,6 @@ enum Message: string
      * Warning when an adopted `replace` file is skipped.
      */
     case SCAFFOLD_ADOPTED_SKIPPED = '[scaffold] User-modified file skipped: "%s".';
-
-    /**
-     * Warning when a non-string `allowed-packages` entry is ignored.
-     */
-    case SCAFFOLD_ALLOWED_ENTRY_IGNORED = '[scaffold] Non-string entry in allowed-packages ignored.';
 
     /**
      * Error when a file mapping fails to apply.

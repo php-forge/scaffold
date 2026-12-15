@@ -27,15 +27,6 @@ final class MessageProvider
                 ['.scaffold/base/a.txt'],
                 'Stored base ".scaffold/base/a.txt" passes through a symbolic link.',
             ],
-            'CONFIG_LAYER_SELECTION_INVALID' => [
-                Message::CONFIG_LAYER_SELECTION_INVALID,
-                [
-                    'p/runtime',
-                    '5',
-                ],
-                'The selection of "p/runtime" in extra.scaffold.layer holds 5, which names no layer; list layer names '
-                . 'only.',
-            ],
             'CONFIG_MANIFEST_INVALID_JSON' => [
                 Message::CONFIG_MANIFEST_INVALID_JSON,
                 ['/project/composer.json', 'Syntax error'],
@@ -55,6 +46,14 @@ final class MessageProvider
                 Message::CONFIG_MANIFEST_UNREADABLE,
                 ['/project/composer.json'],
                 'Could not read project manifest "/project/composer.json".',
+            ],
+            'CONFIG_SCAFFOLD_INVALID' => [
+                Message::CONFIG_SCAFFOLD_INVALID,
+                [
+                    'extra.scaffold.ignore',
+                    'a list of non-empty paths or glob patterns',
+                ],
+                'extra.scaffold.ignore in composer.json must be a list of non-empty paths or glob patterns.',
             ],
             'FILESYSTEM_FAILED' => [
                 Message::FILESYSTEM_FAILED,

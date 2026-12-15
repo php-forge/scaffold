@@ -545,30 +545,33 @@ final class ManifestSchema
         foreach ($taken as $layer) {
             foreach ($catalog->requires[$layer] ?? [] as $group) {
                 if (!array_key_exists($group, $taken)) {
-                    $missing[$group] = [];
+                    // Kept as a value too: PHP turns a group named with digits into an integer key.
+                    $missing[$group] = $group;
                 }
             }
         }
 
         $groups = [
             ...array_keys($taken),
-            ...array_keys($missing),
+            ...$missing,
         ];
 
-        foreach ($missing as $group => $_) {
-            $missing[$group] = array_values(
+        $completions = [];
+
+        foreach ($missing as $group) {
+            $completions[$group] = array_values(
                 array_filter(
                     $catalog->members($group),
                     static fn(string $layer): bool => array_diff($catalog->requires[$layer] ?? [], $groups) === [],
                 ),
             );
 
-            if ($missing[$group] === []) {
+            if ($completions[$group] === []) {
                 return [];
             }
         }
 
-        return $missing;
+        return $completions;
     }
 
     /**

@@ -17,7 +17,6 @@ final class EventSubscriberProvider
     public static function autoEnabledExtra(): iterable
     {
         yield 'no scaffold block' => [[]];
-        yield 'non-array scaffold block' => [['scaffold' => 'not-an-array']];
         yield 'explicit auto true' => [['scaffold' => ['auto' => true]]];
     }
 }

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - feat: a provider can put its layers in groups with `group`; a project takes one layer of each, as a list in `extra.scaffold.layer`.
 - fix!: make a layer selection end the same by any route: `add --layer` replaces, `composer` merges by key, `remove` takes its lines back.
+- fix!: validate `extra.scaffold` and `scaffold-lock.json` once when they are read; a malformed value is one error, no longer skipped.
 
 ## 0.6.0 December 09, 2026
 

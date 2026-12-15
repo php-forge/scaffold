@@ -92,7 +92,9 @@ final class ProviderContributions
             $root = (string) $provider->installPath;
 
             try {
-                $layers = $context->config->selection($name);
+                $layers = $context
+                    ->config
+                    ->layers($name);
 
                 $manifests[$name] = [
                     $loader->manifestFromPath($name, $root, $layers),

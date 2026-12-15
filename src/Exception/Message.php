@@ -24,12 +24,6 @@ enum Message: string
     case BASE_THROUGH_LINK = 'Stored base "%s" passes through a symbolic link.';
 
     /**
-     * Error when a selection list of `extra.scaffold.layer` holds an entry that names no layer.
-     */
-    case CONFIG_LAYER_SELECTION_INVALID = 'The selection of "%s" in extra.scaffold.layer holds %s, which names no '
-        . 'layer; list layer names only.';
-
-    /**
      * Error when the project manifest is not valid JSON.
      */
     case CONFIG_MANIFEST_INVALID_JSON = 'Project manifest "%s" is not valid JSON: %s.';
@@ -48,6 +42,11 @@ enum Message: string
      * Error when the project manifest cannot be read.
      */
     case CONFIG_MANIFEST_UNREADABLE = 'Could not read project manifest "%s".';
+
+    /**
+     * Error when a key of `extra.scaffold` in the project manifest does not hold what it must.
+     */
+    case CONFIG_SCAFFOLD_INVALID = '%s in composer.json must be %s.';
 
     /**
      * Error when a native filesystem call fails, followed by the PHP warning it raised.

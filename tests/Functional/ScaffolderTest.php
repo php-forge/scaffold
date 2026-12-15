@@ -571,30 +571,6 @@ final class ScaffolderTest
     }
 
     /**
-     * Ensures a non-string `allowed-packages` entry is skipped and the later string entries still run.
-     */
-    public function nonStringAllowedEntryIsSkippedWithoutHaltingLaterProviders(): void
-    {
-        $builder = new FakeProjectBuilder($this->tempDir);
-        $config = ProjectConfig::fromExtra(['scaffold' => ['allowed-packages' => [42, 'php-forge/good']]]);
-
-        $builder->createStubFile('php-forge/good', 'app.php', 'good-content');
-
-        self::scaffolder($builder, $config, new BufferIO())->scaffold(
-            $config,
-            [self::provider('php-forge/good', ['copy' => ['app.php']])],
-            $builder->getProjectRoot(),
-            $builder->getVendorDir(),
-        );
-
-        FileAssert::contentSame(
-            "{$builder->getProjectRoot()}/app.php",
-            'good-content',
-            "'php-forge/good' must run.",
-        );
-    }
-
-    /**
      * Pins the path prefix comparison, including the case-insensitive branch that only Windows paths reach.
      */
     #[DataProvider(ScaffolderProvider::class . '::prefixMatches')]

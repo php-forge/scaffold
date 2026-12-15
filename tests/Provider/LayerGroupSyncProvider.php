@@ -69,6 +69,23 @@ final class LayerGroupSyncProvider
             ['vscode'],
             'null',
         ];
+        yield 'group named by a number' => [
+            [
+                'nginx' => self::layer('nginx', '1'),
+                'vscode' => self::layer('vscode', 'ide', ['1']),
+            ],
+            false,
+            ['vscode'],
+            ConsoleMessage::SCAFFOLD_SELECTION_COMPLETE->getMessage(
+                'p/runtime',
+                '--layer=<1>',
+                'p/runtime',
+                '1 (nginx)',
+            ),
+            'add',
+            ['nginx'],
+            '{"p\\/runtime":["nginx","vscode"]}',
+        ];
     }
 
     /**
@@ -186,16 +203,6 @@ final class LayerGroupSyncProvider
                 'runtime (nginx, frankenphp)',
             ),
             '{"p\\/runtime":["vscode","nginx"]}',
-        ];
-        yield 'entry that names no layer' => [
-            [
-                'nginx',
-                '',
-            ],
-            'add',
-            ['nginx'],
-            '',
-            '{"p\\/runtime":"nginx"}',
         ];
     }
 

@@ -43,10 +43,24 @@ final class ComposerRunPolicyTest
     {
         $builder = $this->project();
 
-        $builder->createStubFile('demo/scaffold', 'a.txt', "v1\n");
-        $builder->createStubFile('demo/scaffold', 'keep.txt', "keep v1\n");
+        $builder->createStubFile(
+            'demo/scaffold',
+            'a.txt',
+            "v1\n",
+        );
+        $builder->createStubFile(
+            'demo/scaffold',
+            'keep.txt',
+            "keep v1\n",
+        );
 
-        $manifest = ['copy' => ['a.txt', 'keep.txt'], 'modes' => ['keep.txt' => 'preserve']];
+        $manifest = [
+            'copy' => [
+                'a.txt',
+                'keep.txt',
+            ],
+            'modes' => ['keep.txt' => 'preserve'],
+        ];
 
         $this->dispatch($builder, $manifest);
 
@@ -67,8 +81,16 @@ final class ComposerRunPolicyTest
             'A user edit without a provider change is no conflict.',
         );
 
-        $builder->createStubFile('demo/scaffold', 'a.txt', "v2\n");
-        $builder->createStubFile('demo/scaffold', 'keep.txt', "keep v2\n");
+        $builder->createStubFile(
+            'demo/scaffold',
+            'a.txt',
+            "v2\n",
+        );
+        $builder->createStubFile(
+            'demo/scaffold',
+            'keep.txt',
+            "keep v2\n",
+        );
 
         $conflict = $skipped
             . ConsoleMessage::SCAFFOLD_CONFLICTS->getMessage(1, ConsoleMessage::FRAGMENT_CONFLICT_FILE->getMessage())
@@ -111,31 +133,20 @@ final class ComposerRunPolicyTest
         );
     }
 
-    public function nonStringAllowedPackagesEntryIsReportedAndIgnored(): void
-    {
-        $builder = $this->project(['allowed-packages' => ['demo/scaffold', 42]]);
-
-        $builder->createStubFile('demo/scaffold', 'a.txt', "a\n");
-
-        Assert::same(
-            $this->dispatch($builder, ['copy' => ['a.txt']]),
-            ConsoleMessage::SCAFFOLD_ALLOWED_ENTRY_IGNORED->getMessage() . PHP_EOL
-            . ExpectedSummary::line(1, 0) . PHP_EOL,
-            'The ignored entry must be reported before the summary.',
-        );
-        FileAssert::contentSame(
-            "{$builder->getProjectRoot()}/a.txt",
-            "a\n",
-            'Valid provider must be scaffolded.',
-        );
-    }
-
     public function orphansAreListedAfterTheProviderDropsAFile(): void
     {
         $builder = $this->project();
 
-        $builder->createStubFile('demo/scaffold', 'a.txt', "a\n");
-        $builder->createStubFile('demo/scaffold', 'old.txt', "old\n");
+        $builder->createStubFile(
+            'demo/scaffold',
+            'a.txt',
+            "a\n",
+        );
+        $builder->createStubFile(
+            'demo/scaffold',
+            'old.txt',
+            "old\n",
+        );
 
         $this->dispatch($builder, ['copy' => ['a.txt', 'old.txt']]);
 
@@ -153,8 +164,57 @@ final class ComposerRunPolicyTest
         );
         Assert::same(
             array_keys((new LockFile($builder->getProjectRoot()))->read()['files']),
-            ['a.txt', 'old.txt'],
+            [
+                'a.txt',
+                'old.txt',
+            ],
             "Orphan entry 'old.txt' must stay in the lock.",
+        );
+    }
+
+    public function throwRuntimeExceptionWhenExtraScaffoldIsMalformed(): void
+    {
+        $builder = $this->project(['allowed-packages' => ['demo/scaffold', 42]]);
+
+        $builder->createStubFile(
+            'demo/scaffold',
+            'a.txt',
+            "a\n",
+        );
+
+        $io = new BufferIO();
+
+        $exception = null;
+
+        try {
+            $this->dispatch(
+                $builder,
+                ['copy' => ['a.txt']],
+                io: $io,
+            );
+        } catch (RuntimeException $e) {
+            $exception = $e;
+        }
+
+        Assert::same(
+            [
+                get_debug_type($exception),
+                $exception?->getMessage(),
+                $io->getOutput(),
+            ],
+            [
+                RuntimeException::class,
+                Message::CONFIG_SCAFFOLD_INVALID->getMessage(
+                    'extra.scaffold.allowed-packages',
+                    'a list of package names',
+                ),
+                '',
+            ],
+            'The run must fail with the key named, and write nothing before the error.',
+        );
+        FileAssert::fileDoesNotExist(
+            "{$builder->getProjectRoot()}/a.txt",
+            'Nothing may be applied.',
         );
     }
 
@@ -162,8 +222,16 @@ final class ComposerRunPolicyTest
     {
         $builder = $this->project();
 
-        $builder->createStubFile('demo/scaffold', 'a.txt', "a\n");
-        $builder->createStubFile('demo/scaffold', 'evil.json', '{}');
+        $builder->createStubFile(
+            'demo/scaffold',
+            'a.txt',
+            "a\n",
+        );
+        $builder->createStubFile(
+            'demo/scaffold',
+            'evil.json',
+            '{}',
+        );
 
         // A non-empty directory in place of the file makes writing it fail.
         mkdir("{$builder->getProjectRoot()}/evil.json/entry", 0o777, true);
@@ -172,7 +240,12 @@ final class ComposerRunPolicyTest
 
         $exception = $this->failingDispatch(
             $builder,
-            ['copy' => ['a.txt', 'evil.json']],
+            [
+                'copy' => [
+                    'a.txt',
+                    'evil.json',
+                ],
+            ],
             $io,
         );
 
@@ -183,7 +256,10 @@ final class ComposerRunPolicyTest
         );
         Assert::same(
             [
-                str_starts_with($io->getOutput(), ConsoleMessage::SCAFFOLD_APPLY_FAILED->getMessage('evil.json', '')),
+                str_starts_with(
+                    $io->getOutput(),
+                    ConsoleMessage::SCAFFOLD_APPLY_FAILED->getMessage('evil.json', ''),
+                ),
                 str_ends_with(
                     $io->getOutput(),
                     PHP_EOL . ExpectedSummary::line(1, 0, ExpectedSummary::part(1, ConsoleMessage::FRAGMENT_ERROR)) . PHP_EOL,
@@ -242,8 +318,15 @@ final class ComposerRunPolicyTest
     {
         $builder = $this->project();
 
-        $builder->createStubFile('demo/scaffold', 'a.txt', "a\n");
-        $builder->createProjectFile('scaffold-lock.json', '{ not valid json');
+        $builder->createStubFile(
+            'demo/scaffold',
+            'a.txt',
+            "a\n",
+        );
+        $builder->createProjectFile(
+            'scaffold-lock.json',
+            '{ not valid json',
+        );
 
         $io = new BufferIO();
 
@@ -257,8 +340,15 @@ final class ComposerRunPolicyTest
         );
 
         Assert::same(
-            [$exception?->getMessage(), $exception?->getCode(), get_debug_type($exception?->getPrevious())],
-            [$expected, 0, RuntimeException::class],
+            [
+                $exception?->getMessage(),
+                $exception?->getCode(),
+                get_debug_type($exception?->getPrevious()),
+            ],
+            [
+                $expected, 0,
+                RuntimeException::class,
+            ],
             "Exception must carry the cause, code '0' and the chained 'RuntimeException'.",
         );
         Assert::same(

@@ -104,7 +104,7 @@ final readonly class ExpectedState
                     $provider->installPath ?? throw new LogicException(
                         Message::PROVIDER_INSTALL_PATH_MISSING->getMessage($name),
                     ),
-                    $context->config->selection($name),
+                    $context->config->layers($name),
                 );
 
                 $validator->validateMappings($manifest->mappings, $context->projectRoot);

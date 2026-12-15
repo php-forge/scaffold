@@ -537,7 +537,7 @@ final readonly class ScaffoldRunner
                     $name,
                     $provider,
                     $provider->installPath,
-                    $config->selection($name),
+                    $config->layers($name),
                 );
 
                 (new PathValidator())->validateMappings($manifest->mappings, $projectRoot);

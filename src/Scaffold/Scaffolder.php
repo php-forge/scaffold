@@ -63,7 +63,7 @@ final readonly class Scaffolder
             return;
         }
 
-        if ($config->allowedPackages === [] && $config->ignoredEntries === 0) {
+        if ($config->allowedPackages === []) {
             $this->out->writeStdout(
                 Message::SCAFFOLD_NO_ALLOWED_PACKAGES->getMessage(),
             );
