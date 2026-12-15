@@ -70,6 +70,7 @@ final class LayerGroupSyncProvider
             'null',
         ];
     }
+
     /**
      * @return iterable<string, array{list<string>, string}>
      */
