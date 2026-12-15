@@ -20,7 +20,6 @@ use function array_diff_key;
 use function array_filter;
 use function array_keys;
 use function array_map;
-use function array_unique;
 use function array_values;
 use function count;
 use function get_object_vars;
@@ -136,7 +135,23 @@ final class RemoveService
 
         // The project configuration read the package from the list, so the document is an object.
         if ($document instanceof stdClass) {
-            $remaining = ProviderContributions::remaining($context, $loader, $manifests, $package);
+            $remaining = ProviderContributions::readable(
+                ProviderContributions::remaining($context, $loader, $manifests, $package),
+            );
+
+            // What a provider that cannot be read needs is unknown, so nothing is taken back until it can be.
+            if (is_string($remaining)) {
+                $out->writeStderr(
+                    Message::CONTRIBUTIONS_PROVIDER_UNREADABLE->getMessage(
+                        $package,
+                        $remaining,
+                        $package,
+                        Message::arguments($remaining),
+                    ),
+                );
+
+                return ExitCode::Error->value;
+            }
 
             if ($dropped === null) {
                 $named = [
@@ -166,13 +181,23 @@ final class RemoveService
             }
         }
 
-        foreach (array_unique($named) as $path) {
+        foreach ($named as $path) {
             $out->writeStdout(
                 Message::REMOVE_CONTRIBUTION_LEFT->getMessage($path, $package),
             );
         }
 
-        $requires = self::required(json_decode($proposed));
+        $before = $root->decode();
+        $after = json_decode($proposed);
+
+        // A plugin the layers that stay turn on again is named, as `add` names it.
+        foreach (ProviderContributions::plugins($before, $after) as $plugin) {
+            $out->writeStdout(
+                Message::ADD_PLUGIN->getMessage($package, $plugin),
+            );
+        }
+
+        $requires = self::required($after);
 
         // A requirement taken back leaves its package installed until Composer updates it; a lock refresh does not.
         $released = array_keys(array_diff_key($required, $requires));
@@ -191,7 +216,7 @@ final class RemoveService
         }
 
         // The lines the provider, or the dropped layer, added to `append` and `prepend` files that stay go.
-        $files = ProviderLines::changes($current, $next, $package, $context->projectRoot);
+        $files = $root->lines($current, $next, $package, $proposed);
 
         // The entries taken back, and the ones of the provider that stay in the project, leave the record. A write the
         // lock cannot follow is undone, or the provider would be unlisted with its entries still recorded and unsynced.
@@ -199,9 +224,11 @@ final class RemoveService
 
         $commit = RootManifest::recorder($lock, $recorded, $files);
 
-        $changed = $released !== [] || array_diff_assoc($requires, $required) !== [];
+        $changed = ProviderContributions::changed($before, $after);
 
-        if (!$root->propose($proposed, $confirmed, $out, $decorated, $changed, $commit, $files)) {
+        $updates = $released !== [] || array_diff_assoc($requires, $required) !== [];
+
+        if (!$root->propose($proposed, $confirmed, $out, $decorated, $updates, $commit, $files)) {
             return ExitCode::Ok->value;
         }
 
@@ -212,7 +239,13 @@ final class RemoveService
 
         if ($released !== []) {
             $out->writeStderr(
-                Message::REMOVE_REQUIREMENTS_RELEASED->getMessage(implode(', ', $released), implode(' ', $released)),
+                Message::REMOVE_REQUIREMENTS_RELEASED->getMessage(implode(', ', $released), Message::arguments(...$released)),
+            );
+        }
+
+        if ($changed !== []) {
+            $out->writeStderr(
+                Message::ROOT_REQUIREMENTS_CHANGED->getMessage(implode(', ', $changed), Message::arguments(...$changed)),
             );
         }
 
@@ -257,7 +290,7 @@ final class RemoveService
             $keep = $catalog->order(array_diff($selected, [$layer]));
 
             if ($keep === [] && $catalog->required) {
-                return Message::REMOVE_LAYER_LAST->getMessage($package, $layer, $package);
+                return Message::REMOVE_LAYER_LAST->getMessage($package, $layer, Message::arguments($package));
             }
 
             $groups = array_map($catalog->group(...), $keep);
@@ -265,7 +298,12 @@ final class RemoveService
             foreach ($keep as $other) {
                 foreach ($catalog->requires[$other] ?? [] as $group) {
                     if (!in_array($group, $groups, true)) {
-                        return Message::REMOVE_LAYER_REQUIRED->getMessage($other, $group, $package, $other);
+                        return Message::REMOVE_LAYER_REQUIRED->getMessage(
+                            $other,
+                            $group,
+                            Message::arguments($package),
+                            Message::arguments($other),
+                        );
                     }
                 }
             }
@@ -301,7 +339,7 @@ final class RemoveService
     {
         foreach ($manifests as $name => [$manifest]) {
             if ($name !== $package && in_array($package, $manifest->extends, true)) {
-                return Message::REMOVE_EXTENDED->getMessage($package, $name, $name);
+                return Message::REMOVE_EXTENDED->getMessage($package, $name, Message::arguments($name));
             }
         }
 

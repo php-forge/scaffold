@@ -452,6 +452,13 @@ enum Message: string
     case REGEX_FAILED = 'Regular expression failed: %s.';
 
     /**
+     * Error when what must go with a change of the root `composer.json` fails, the file is written back as it was, and
+     * another file the change rewrote cannot be written back.
+     */
+    case ROOT_FILES_NOT_RESTORED = '%s %s Project manifest "%s" was written back as it was; restore the other files '
+        . 'the change rewrote from version control before running the command again.';
+
+    /**
      * Error when what must go with a change of the root `composer.json` fails, and writing the file back as it was
      * fails too.
      */

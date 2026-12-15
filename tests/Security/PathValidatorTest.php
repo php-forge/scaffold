@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Security;
 
 use PHPForge\Scaffold\Exception\Message;
+use PHPForge\Scaffold\Manifest\{FileMapping, FileMode};
 use PHPForge\Scaffold\Security\PathValidator;
 use PHPForge\Scaffold\Tests\Provider\PathValidatorProvider;
 use PHPForge\Scaffold\Tests\Support\TempDirectoryTrait;
@@ -48,15 +49,7 @@ final class PathValidatorTest
         );
     }
 
-    #[DataSet(['a.txt', 'a.txt'], 'canonical path')]
-    #[DataSet(['./a.txt', 'a.txt'], 'leading dot segment')]
-    #[DataSet(['config//web.php', 'config/web.php'], 'empty segment')]
-    #[DataSet(['docs/./b.md/', 'docs/b.md'], 'inner dot segment and trailing separator')]
-    #[DataSet(['assets/./a\\b.txt', 'assets/a\\b.txt'], 'backslash is part of the name')]
-    #[DataSet(['/etc//./x', '/etc//./x'], 'absolute path is unchanged')]
-    #[DataSet(['.gitignore', '.gitignore'], 'dot file')]
-    #[DataSet(['./', '.'], 'root with separator')]
-    #[DataSet(['.', '.'], 'root')]
+    #[DataProvider(PathValidatorProvider::class . '::canonicalPaths')]
     public function canonicalDropsEmptyAndDotSegments(string $path, string $expected): void
     {
         Assert::same(
@@ -124,6 +117,29 @@ final class PathValidatorTest
             );
 
         $this->validate($kind, 'config/params.php');
+    }
+
+    public function throwRuntimeExceptionWhenStackedStubEscapes(): void
+    {
+        $this->ensureTestDirectory("{$this->tempDir}/root");
+
+        Expect::exception(RuntimeException::class)
+            ->withMessage(
+                Message::PATH_TRAVERSAL->getMessage('source', '../list.txt'),
+            );
+
+        (new PathValidator())->validateStubs(
+            new FileMapping(
+                'list.txt',
+                'list.txt',
+                FileMode::Append,
+                'p/layer',
+                "{$this->tempDir}/root",
+                stack: [
+                    new FileMapping('list.txt', '../list.txt', FileMode::Append, 'p/base', "{$this->tempDir}/root"),
+                ],
+            ),
+        );
     }
 
     /**

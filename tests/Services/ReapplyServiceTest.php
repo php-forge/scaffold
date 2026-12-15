@@ -1066,10 +1066,7 @@ final class ReapplyServiceTest
      * Ensures a file two providers contribute to is reapplied from both stubs: merged into the file without `--force`,
      * and written from the stubs alone with it, with the recorded strategy and the hash of what the stubs produce.
      */
-    #[DataSet(['append', false, "mine\n\n# c\nbase\n\nlayer\n"], 'append merged')]
-    #[DataSet(['append', true, "# c\nbase\n\nlayer\n"], 'append forced')]
-    #[DataSet(['prepend', false, "# c\nlayer\n# c\nbase\nmine\n"], 'prepend merged')]
-    #[DataSet(['prepend', true, "# c\nlayer\n# c\nbase\n"], 'prepend forced')]
+    #[DataProvider(ReapplyServiceProvider::class . '::stackedFiles')]
     public function stackedFileIsReappliedFromEveryStub(string $mode, bool $force, string $expected): void
     {
         $project = (new InspectionProject($this->tempDir))

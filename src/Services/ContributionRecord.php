@@ -246,16 +246,14 @@ final class ContributionRecord
      * contributes now, as {@see self::merge()} does, so the project ends as a fresh `add` of the provider would leave
      * it: an entry it gives another value now, or no longer contributes, goes, and one it contributes now is written.
      *
-     * While a provider in `$remaining` cannot be read nothing is taken back, since it may need anything.
-     *
      * @param string $provider Composer package name of the provider.
      * @param stdClass $document Decoded `composer.json` of the project; changed in place.
      * @param string $content Content of that `composer.json`.
      * @param stdClass $theirs Decoded contributions of the provider; changed in place.
      * @param array<array-key, stdClass> $parts Contributions of each part of the provider, as {@see self::merge()}
      * takes them; changed in place.
-     * @param array<string, stdClass|null> $remaining Contributions of every other provider the project allows, keyed
-     * by name; `null` for one whose contributions cannot be read.
+     * @param array<string, stdClass> $remaining Contributions of every other provider the project allows, keyed by
+     * name.
      *
      * @throws \RuntimeException when the content cannot be merged.
      *
@@ -270,7 +268,7 @@ final class ContributionRecord
         array $parts,
         array $remaining,
     ): array {
-        $named = in_array(null, $remaining, true) ? [] : $this->takeBack($provider, $document, $remaining);
+        $named = $this->takeBack($provider, $document, $remaining);
 
         [$merged, $elsewhere] = $this->merge(
             $provider,
@@ -302,20 +300,17 @@ final class ContributionRecord
      *
      * An entry that providers in `$remaining`, or their layers, record stays, recorded for them; one that a provider in
      * `$remaining` contributes stays, recorded for the first such provider. A value the project changed stays and is
-     * named, and so is every entry the project still holds when a provider in `$remaining` cannot be read, since it may
-     * need anything. A container that taking back leaves empty goes when the merge created it.
+     * named. A container that taking back leaves empty goes when the merge created it.
      *
      * @param string $provider Composer package name of the provider to take back.
      * @param stdClass $document Decoded `composer.json` of the project; changed in place.
-     * @param array<string, stdClass|null> $remaining Contributions of every provider the project still allows, keyed
-     * by name; `null` for one whose contributions cannot be read.
+     * @param array<string, stdClass> $remaining Contributions of every provider the project still allows, keyed by
+     * name.
      *
      * @return list<string> Dotted paths of the values the project still holds, in the order of the record.
      */
     public function takeBack(string $provider, stdClass $document, array $remaining): array
     {
-        $apply = !in_array(null, $remaining, true);
-
         $entries = [];
         $named = [];
 
@@ -331,7 +326,7 @@ final class ContributionRecord
 
             if ($others !== []) {
                 $entries[] = [...$entry, 'providers' => $others];
-            } elseif (!$this->undo($document, $entry, $apply)) {
+            } elseif (!$this->undo($document, $entry)) {
                 $named[] = implode('.', $entry['path']);
             }
         }
@@ -429,7 +424,7 @@ final class ContributionRecord
      * Returns the first provider of `$remaining` that contributes an entry.
      *
      * @param Entry $entry Recorded entry.
-     * @param array<string, stdClass|null> $remaining Contributions keyed by provider name.
+     * @param array<string, stdClass> $remaining Contributions keyed by provider name.
      *
      * @return list<string> Name of that provider; empty when none does.
      */
@@ -588,8 +583,8 @@ final class ContributionRecord
      * that contributes it.
      *
      * @param Entry $entry Entry of the provider that is taken back.
-     * @param array<string, stdClass|null> $remaining Contributions of the providers the project still allows, keyed by
-     * name; `null` for one whose contributions cannot be read.
+     * @param array<string, stdClass> $remaining Contributions of the providers the project still allows, keyed by
+     * name.
      *
      * @return list<string> Names that keep the entry, as recorded; empty when none does.
      */
@@ -640,15 +635,14 @@ final class ContributionRecord
     }
 
     /**
-     * Takes the entry out of `$document` when the project holds it as it was written and `$apply` allows it.
+     * Takes the entry out of `$document` when the project holds it as it was written.
      *
      * @param stdClass $document Decoded `composer.json` of the project; changed in place.
      * @param Entry $entry Entry to take back.
-     * @param bool $apply Whether to take the entry back; `false` only tells whether the project holds it.
      *
      * @return bool `false` when the project still holds the value, changed or kept; `true` otherwise.
      */
-    private function undo(stdClass $document, array $entry, bool $apply): bool
+    private function undo(stdClass $document, array $entry): bool
     {
         $path = $entry['path'];
 
@@ -685,16 +679,14 @@ final class ContributionRecord
                 return true;
             }
 
-            if ($apply) {
-                $parent->{$key} = $left;
+            $parent->{$key} = $left;
 
-                $this->dropEmpty($document, $entry['path']);
-            }
+            $this->dropEmpty($document, $entry['path']);
 
-            return $apply;
+            return true;
         }
 
-        if ($apply && JsonMergeStrategy::signature($held) === $signature) {
+        if (JsonMergeStrategy::signature($held) === $signature) {
             unset($parent->{$key});
 
             $this->dropEmpty($document, $path);

@@ -215,6 +215,39 @@ final class ModeProvider
             ["// header\n"],
             "// header\n<?php\n",
         ];
+        yield 'block a stub that stays prepends, held twice' => [
+            "// header\n",
+            "// header\n<?php\n// header\n",
+            ["// header\n"],
+            "// header\n<?php\n// header\n",
+        ];
+        yield 'block inside the block of a stub that stays' => [
+            "// header\n",
+            "// header\n// kept\n<?php\n",
+            ["// header\n// kept\n"],
+            "// header\n// kept\n<?php\n",
+        ];
+        yield 'block inside the first of two blocks that stay' => [
+            "// header\n",
+            "// header\n// kept\n// other\n<?php\n",
+            [
+                "// header\n// kept\n",
+                "// other\n",
+            ],
+            "// header\n// kept\n// other\n<?php\n",
+        ];
+        yield 'block that overlaps the block of a stub that stays' => [
+            "// header\n// a\n",
+            "// kept\n// header\n// a\n<?php\n",
+            ["// kept\n// header\n"],
+            "// kept\n// header\n// a\n<?php\n",
+        ];
+        yield 'block outside the block of a stub that stays' => [
+            "// header\n",
+            "// header\n// kept\n// header\n<?php\n",
+            ["// header\n// kept\n"],
+            "// header\n// kept\n<?php\n",
+        ];
         yield 'file without the block' => [
             "// header\n",
             "<?php\n",
@@ -259,7 +292,7 @@ final class ModeProvider
             ApplyOutcome::Written,
             self::STUB,
             self::hashOf(self::STUB),
-            ConsoleMessage::SCAFFOLD_UNTRACKED_OVERWRITTEN->getMessage('output.txt'),
+            ConsoleMessage::SCAFFOLD_UNTRACKED_OVERWRITTEN->getMessage('output.txt', 'output.txt'),
         ];
         yield 'untracked with identical content' => [
             null,

@@ -249,7 +249,7 @@ final class ContributionRecordProvider
     }
 
     /**
-     * @return iterable<string, array{string, string, array<string, string|null>, string, list<string>, string|null}>
+     * @return iterable<string, array{string, string, array<string, string>, string, list<string>, string|null}>
      */
     public static function takenBack(): iterable
     {
@@ -279,6 +279,21 @@ final class ContributionRecordProvider
                 ]
             }
             JSON,
+        ];
+        yield 'list the project emptied itself stays, though the merge created it' => [
+            <<<JSON
+            {
+                "created": [["scripts", "a"]],
+                "entries": [
+                    {"path": ["scripts", "a"], "item": "x", "providers": ["p/a"]}
+                ]
+            }
+            JSON,
+            '{"scripts": {"a": []}}',
+            [],
+            '{"scripts": {"a": []}}',
+            [],
+            null,
         ];
         yield 'value the project changed is left and named' => [
             <<<JSON
@@ -388,39 +403,6 @@ final class ContributionRecordProvider
                     {"path": ["require", "x/r"], "value": "^1.0", "providers": ["p/b"]},
                     {"path": ["config", "c"], "value": true, "providers": ["p/b"]},
                     {"path": ["require-dev", "x/d"], "value": "^2.0", "providers": ["p/c"]}
-                ]
-            }
-            JSON,
-        ];
-        yield 'nothing is taken back while another provider cannot be read' => [
-            <<<JSON
-            {
-                "created": [["extra"]],
-                "entries": [
-                    {"path": ["scripts", "a"], "item": "x", "providers": ["p/a"]},
-                    {"path": ["require", "x/r"], "value": "^1.0", "providers": ["p/a"]},
-                    {"path": ["extra", "e"], "value": "v", "providers": ["p/a"]},
-                    {"path": ["scripts", "a"], "item": "gone", "providers": ["p/a"]},
-                    {"path": ["scripts", "a"], "item": "y", "providers": ["p/a"]}
-                ]
-            }
-            JSON,
-            '{"scripts": {"a": ["x", "y"]}, "require": {"x/r": "^2.0"}, "extra": {"e": "v"}}',
-            [
-                'p/broken' => null,
-                'p/b' => '{"scripts": {"a": ["y"]}}',
-            ],
-            '{"scripts": {"a": ["x", "y"]}, "require": {"x/r": "^2.0"}, "extra": {"e": "v"}}',
-            [
-                'scripts.a',
-                'require.x/r',
-                'extra.e',
-            ],
-            <<<JSON
-            {
-                "created": [],
-                "entries": [
-                    {"path": ["scripts", "a"], "item": "y", "providers": ["p/b"]}
                 ]
             }
             JSON,

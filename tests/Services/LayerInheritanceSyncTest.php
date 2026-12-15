@@ -98,6 +98,152 @@ final class LayerInheritanceSyncTest
     }
 
     /**
+     * Ensures a provider listed again after its layers failed contributes nothing there either, though a provider
+     * between both gives the mode its layers stack on.
+     */
+    public function laterOccurrenceOfAFailedProviderContributesNothing(): void
+    {
+        $project = $this->project();
+
+        $project->file(
+            'composer.json',
+            self::root(['p/solo', 'p/base', 'p/solo'], ['p/solo' => ['k', 'l']]),
+        );
+
+        $expected = ExpectedState::build($project->context(), []);
+
+        Assert::same(
+            [
+                $expected->hasFailed('p/solo'),
+                $expected->mapping('.gitignore')?->providerName,
+                $expected->mapping('.gitignore')?->stack,
+            ],
+            [
+                true,
+                'p/base',
+                [],
+            ],
+            'The failed provider must contribute nothing, wherever the list repeats it.',
+        );
+    }
+
+    /**
+     * Ensures a provider that extends one whose layers failed fails too, so its removals take no file of another
+     * provider, while a provider that extends neither still applies.
+     */
+    public function layersOfAFailedProviderFailTheProvidersThatExtendIt(): void
+    {
+        $project = $this->project()
+            ->file(
+                'vendor/p/desc/composer.json',
+                json_encode(
+                    [
+                        'name' => 'p/desc',
+                        'extra' => [
+                            'scaffold' => [
+                                'copy' => [
+                                    [
+                                        'from' => 'desc.txt',
+                                        'to' => 'desc.txt',
+                                    ],
+                                ],
+                                'extends' => ['p/child'],
+                                'remove' => ['README.md'],
+                            ],
+                        ],
+                    ],
+                    JSON_THROW_ON_ERROR,
+                ),
+            )
+            ->file(
+                'vendor/p/last/composer.json',
+                json_encode(
+                    [
+                        'name' => 'p/last',
+                        'extra' => [
+                            'scaffold' => [
+                                'copy' => [
+                                    [
+                                        'from' => 'last.txt',
+                                        'to' => 'last.txt',
+                                    ],
+                                ],
+                                'extends' => ['p/desc'],
+                            ],
+                        ],
+                    ],
+                    JSON_THROW_ON_ERROR,
+                ),
+            )
+            ->file(
+                'vendor/p/desc/desc.txt',
+                "desc\n",
+            )
+            ->file(
+                'vendor/p/last/last.txt',
+                "last\n",
+            )
+            ->installed(
+                [
+                    'p/base' => '1.0.0',
+                    'p/child' => '1.0.0',
+                    'p/desc' => '1.0.0',
+                    'p/last' => '1.0.0',
+                    'p/solo' => '1.0.0',
+                ],
+            );
+
+        $project->file(
+            'composer.json',
+            self::root(
+                [
+                    'p/base',
+                    'p/child',
+                    'p/desc',
+                    'p/last',
+                    'p/solo',
+                ],
+                [
+                    'p/child' => [
+                        'e',
+                        'f',
+                    ],
+                    'p/solo' => [
+                        'k',
+                        'm',
+                    ],
+                ],
+            ),
+        );
+
+        $expected = ExpectedState::build($project->context(), []);
+
+        Assert::same(
+            [
+                $expected->failedProviders(),
+                $expected->reason('p/desc'),
+                $expected->reason('p/last'),
+                $expected->mapping('README.md')?->providerName,
+                $expected->mapping('desc.txt'),
+                $expected->mapping('.gitignore')?->providerName,
+            ],
+            [
+                [
+                    'p/child',
+                    'p/desc',
+                    'p/last',
+                ],
+                Message::MANIFEST_EXTENDS_UNAVAILABLE->getMessage('p/child'),
+                Message::MANIFEST_EXTENDS_UNAVAILABLE->getMessage('p/desc'),
+                'p/base',
+                null,
+                'p/solo',
+            ],
+            'Every provider that extends the failed one must fail, and its removals must take nothing.',
+        );
+    }
+
+    /**
      * Ensures a provider that extends one the project does not allow fails as before, whatever its layers inherit.
      */
     public function layersOfAProviderWhoseBaseIsNotAllowedFailWithTheExtendsError(): void

@@ -660,12 +660,14 @@ final class RemoveContributionsTest
     }
 
     /**
-     * Ensures nothing is taken back while another allowed provider cannot be read, since it may need anything, and
-     * each value the project still holds is named once.
+     * Ensures a removal is refused, and changes nothing, while another allowed provider cannot be read, and ends as
+     * though that never happened once the provider is repaired.
      */
     public function nothingIsTakenBackWhileAnotherAllowedProviderCannotBeRead(): void
     {
         $project = $this->project();
+
+        $before = $this->sections('require', 'scripts', 'config');
 
         (new AddService())->run(
             $project->context(),
@@ -675,6 +677,8 @@ final class RemoveContributionsTest
         );
 
         $added = $this->sections('require', 'scripts', 'config');
+        $record = json_encode($project->lock()->composer());
+        $manifest = (string) file_get_contents("{$this->tempDir}/vendor/p/base/composer.json");
 
         $project->file(
             'vendor/p/base/composer.json',
@@ -683,48 +687,41 @@ final class RemoveContributionsTest
 
         $out = new BufferedOutputWriter();
 
-        (new RemoveService())->run(
+        $refused = (new RemoveService())->run(
             $project->context(),
             $out,
             'p/all',
             true,
         );
 
+        $kept = [$this->sections('require', 'scripts', 'config'), json_encode($project->lock()->composer())];
+
+        $project->file(
+            'vendor/p/base/composer.json',
+            $manifest,
+        );
+
         Assert::same(
             [
-                strstr($out->stdoutBuffer, '--- a/composer.json', true),
+                $refused,
+                $out->stderrBuffer,
+                $kept,
+                (new RemoveService())->run($project->context(), new BufferedOutputWriter(), 'p/all', true),
                 $this->sections('require', 'scripts', 'config'),
                 $project->lock()->composer(),
             ],
             [
-                implode(
-                    PHP_EOL,
-                    array_map(
-                        static fn(string $path): string => Message::REMOVE_CONTRIBUTION_LEFT->getMessage($path, 'p/all'),
-                        [
-                            'autoload.psr-4.app\\',
-                            'autoload-dev.psr-4.app\\tests\\',
-                            'config.allow-plugins.x/plugin',
-                            'config.sort-packages',
-                            'extra.tool.level',
-                            'require.x/run',
-                            'require-dev.x/dev',
-                            'scripts.post-install-cmd',
-                            'scripts.build',
-                        ],
-                    ),
-                ) . PHP_EOL,
-                $added,
+                1,
+                Message::CONTRIBUTIONS_PROVIDER_UNREADABLE->getMessage('p/all', 'p/base', 'p/all', 'p/base') . PHP_EOL,
+                [$added, $record],
+                0,
+                $before,
                 null,
             ],
-            'Every contribution must stay, be named once and leave the record.',
+            'The removal must change nothing until the provider can be read, and then take everything back.',
         );
     }
 
-    /**
-     * Ensures a remove whose record cannot be written puts `composer.json` back as it was, claims no update, syncs
-     * nothing, and takes the provider back when it runs again once the lock can be written.
-     */
     public function removeWhoseRecordCannotBeWrittenChangesNothingAndCanRunAgain(): void
     {
         $project = $this->project();

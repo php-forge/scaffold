@@ -9,7 +9,8 @@ use PHPForge\Scaffold\Tests\Services\LayerSelectionRoutesTest;
 /**
  * Data provider for {@see LayerSelectionRoutesTest} test cases.
  *
- * Provides the routes of `add` and `remove` calls to one selection of layers, and the providers removed whole.
+ * Provides the routes of `add` and `remove` calls to one selection of layers, the providers removed whole, and the
+ * changes made while another allowed provider cannot be read.
  */
 final class LayerSelectionRoutesProvider
 {
@@ -145,6 +146,66 @@ final class LayerSelectionRoutesProvider
                     ['xdebug'],
                 ],
             ],
+        ];
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, string, list<string>, bool, list<string>, bool}>
+     */
+    public static function unreadableProviders(): iterable
+    {
+        yield 'replacement inside a group' => [
+            [
+                'frankenphp',
+                'xdebug',
+                'vscode',
+            ],
+            'add',
+            ['nginx'],
+            true,
+            [
+                'nginx',
+                'xdebug',
+                'vscode',
+            ],
+            true,
+        ];
+        yield 'remove of a layer' => [
+            [
+                'nginx',
+                'xdebug',
+                'vscode',
+            ],
+            'remove',
+            ['vscode'],
+            false,
+            [
+                'nginx',
+                'xdebug',
+            ],
+            true,
+        ];
+        yield 'remove of the provider' => [
+            ['nginx'],
+            'remove',
+            [],
+            true,
+            [],
+            true,
+        ];
+        yield 'first add of the provider' => [
+            [],
+            'add',
+            [
+                'nginx',
+                'vscode',
+            ],
+            true,
+            [
+                'nginx',
+                'vscode',
+            ],
+            false,
         ];
     }
 }

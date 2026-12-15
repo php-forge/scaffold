@@ -25,6 +25,7 @@ use function file_get_contents;
 use function is_array;
 use function json_decode;
 use function json_encode;
+use function preg_match;
 use function str_contains;
 use function str_replace;
 
@@ -1206,9 +1207,9 @@ final class LayerGroupSyncTest
 
     /**
      * @param list<string> $selected Layers the project selects.
-     * @param string $command Command that repairs the selection, `add` or `remove`.
-     * @param list<string> $layers Layers given to the command; none removes the provider.
-     * @param bool $named Whether `status` names a layer to drop.
+     * @param string $command Command that repairs the selection, `add` or `remove`, the one the hint names.
+     * @param list<string> $layers Layers given to the command, one of those the hint lists for `add`.
+     * @param string $hint Hint `status` prints; empty when it names no command.
      * @param string $selection Selection left, encoded as JSON.
      */
     #[DataProvider(LayerGroupSyncProvider::class . '::staleSelections')]
@@ -1216,7 +1217,7 @@ final class LayerGroupSyncTest
         array $selected,
         string $command,
         array $layers,
-        bool $named,
+        string $hint,
         string $selection,
     ): void {
         $project = $this->project();
@@ -1229,23 +1230,36 @@ final class LayerGroupSyncTest
 
         Assert::same(
             [
-                str_contains($status->stderrBuffer, '[scaffold] Run "vendor/bin/scaffold remove p/runtime --layer='),
-                $project->change(new BufferedOutputWriter(), $command, 'p/runtime', $layers),
+                preg_match('/^\[scaffold\] Run ".*$/m', $status->stderrBuffer, $named) === 1 ? $named[0] : '',
+                $project->change(
+                    new BufferedOutputWriter(),
+                    $command,
+                    'p/runtime',
+                    $layers,
+                ),
                 json_encode(self::scaffold($this->tempDir)['layer'] ?? null),
-                (new SyncService())->run($project->context(), new BufferedOutputWriter()),
+                (new SyncService())->run(
+                    $project->context(),
+                    new BufferedOutputWriter(),
+                ),
             ],
-            [$named, 0, $selection, 0],
-            'Status must name a layer to drop when one is the cause, and the command must repair the selection.',
+            [
+                $hint,
+                0,
+                $selection,
+                0,
+            ],
+            'Status must name the command that repairs the selection, and that command must repair it.',
         );
     }
 
     /**
      * @param list<string> $layers Layers the project selects.
      * @param string $reason Error of the manifest that cannot honour the selection.
-     * @param string $layer Layer the repair command drops.
+     * @param string $hint Hint that names the command repairing the selection.
      */
     #[DataProvider(LayerGroupSyncProvider::class . '::unhonouredSelections')]
-    public function selectionsTheProviderCannotHonourFailTheRun(array $layers, string $reason, string $layer): void
+    public function selectionsTheProviderCannotHonourFailTheRun(array $layers, string $reason, string $hint): void
     {
         $project = $this->project();
 
@@ -1255,14 +1269,15 @@ final class LayerGroupSyncTest
 
         Assert::same(
             [
-                (new SyncService())->run($project->context(), $out),
+                (new SyncService())->run(
+                    $project->context(),
+                    $out,
+                ),
                 $out->stderrBuffer,
             ],
             [
                 1,
-                Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage('p/runtime', $reason) . PHP_EOL
-                . ConsoleMessage::SCAFFOLD_SELECTION_REPAIR->getMessage('p/runtime', $layer, $layer, 'p/runtime')
-                . PHP_EOL,
+                Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage('p/runtime', $reason) . PHP_EOL . $hint . PHP_EOL,
             ],
             'The stale selection must fail the run and name the command that repairs it.',
         );

@@ -17,6 +17,8 @@ use function array_flip;
 use function array_is_list;
 use function array_key_exists;
 use function array_keys;
+use function array_map;
+use function array_values;
 use function count;
 use function implode;
 use function in_array;
@@ -184,6 +186,7 @@ final class ManifestSchema
                 throw new LayerSelectionException(
                     Message::MANIFEST_LAYER_UNKNOWN->getMessage($layer, implode(', ', array_keys($bodies))),
                     $layer,
+                    self::replacements($catalog, $layers, array_map(strval(...), array_keys($bodies))),
                 );
             }
         }
@@ -221,6 +224,7 @@ final class ManifestSchema
                             implode(', ', $catalog->members($group)),
                         ),
                         "{$layer}",
+                        self::replacements($catalog, $layers, $catalog->members($group)),
                     );
                 }
             }
@@ -621,6 +625,31 @@ final class ManifestSchema
         }
 
         return $base;
+    }
+
+    /**
+     * Returns the layers of `$candidates` that can each replace the only selected layer of a provider that ships its
+     * files only through layers.
+     *
+     * @param ProviderLayers $catalog Layers the provider declares.
+     * @param list<string> $layers Layers the project selects.
+     * @param list<string> $candidates Layers that could take the place of the selected one, in declaration order.
+     *
+     * @return list<string> Those layers, in declaration order; empty when the selection keeps another layer, or the
+     * provider ships files of its own.
+     */
+    private static function replacements(ProviderLayers $catalog, array $layers, array $candidates): array
+    {
+        if (count($layers) !== 1 || !$catalog->required) {
+            return [];
+        }
+
+        return array_values(
+            array_filter(
+                $candidates,
+                static fn(string $layer): bool => ($catalog->requires[$layer] ?? []) === [],
+            ),
+        );
     }
 
     /**

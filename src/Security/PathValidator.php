@@ -6,6 +6,8 @@ namespace PHPForge\Scaffold\Security;
 
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Filesystem;
+use PHPForge\Scaffold\Manifest\FileMapping;
+use PHPForge\Scaffold\Scaffold\Stub;
 use RuntimeException;
 
 /**
@@ -153,6 +155,22 @@ final class PathValidator
         $this->assertNoSymlinkEscape($normalized, $realRoot, 'source', $source);
 
         return $realRoot;
+    }
+
+    /**
+     * Validates the source of every stub a mapping reads: its own and the one of each provider it stacks on, each
+     * against the root of its provider.
+     *
+     * @param FileMapping $mapping Mapping whose stubs are validated.
+     *
+     * @throws RuntimeException when a provider root does not exist, or a source is absolute, contains `..` or escapes
+     * its root through a symlink.
+     */
+    public function validateStubs(FileMapping $mapping): void
+    {
+        foreach (Stub::parts($mapping) as $part) {
+            $this->validateSource($part->source, $part->providerPath);
+        }
     }
 
     /**

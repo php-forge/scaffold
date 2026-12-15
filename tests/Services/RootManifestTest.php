@@ -162,7 +162,7 @@ final class RootManifestTest
 
         Assert::same(
             [
-                str_contains($plan->stdoutBuffer, "--- a/config/.gitignore\n+++ b/config/.gitignore"),
+                str_contains($plan->stdoutBuffer, "\n--- a/config/.gitignore\n+++ b/config/.gitignore"),
                 str_contains($plan->stdoutBuffer, '-/old/'),
                 $caught,
                 file_get_contents($file),
@@ -183,10 +183,13 @@ final class RootManifestTest
     {
         $this->root();
 
+        $entry = static fn(string $hash): string => '{"hash": "' . $hash . '", "provider": "p/a", "source": "s", '
+            . '"mode": "append", "stub-hash": "sha256:stub"}';
+
         file_put_contents(
             "{$this->tempDir}/scaffold-lock.json",
-            '{"providers": {}, "files": {".gitignore": {"hash": "sha256:old", "provider": "p/a", "source": "s", "mode": '
-            . '"append", "stub-hash": "sha256:stub"}}}',
+            '{"providers": {}, "files": {".gitignore": ' . $entry('sha256:' . hash('sha256', 'old')) . ', "edited.txt": '
+            . $entry('sha256:old') . '}}',
         );
 
         $lock = new LockFile($this->tempDir);
@@ -197,6 +200,7 @@ final class RootManifestTest
             null,
             [
                 '.gitignore' => ['old', "/vendor/\n"],
+                'edited.txt' => ['mine', 'new'],
                 'untracked.txt' => ['old', 'new'],
             ],
         );
@@ -209,12 +213,122 @@ final class RootManifestTest
             [
                 $none,
                 (new LockFile($this->tempDir))->read()['files']['.gitignore']['hash'] ?? null,
+                (new LockFile($this->tempDir))->read()['files']['edited.txt']['hash'] ?? null,
             ],
             [
                 null,
                 'sha256:' . hash('sha256', "/vendor/\n"),
+                'sha256:old',
             ],
-            'Nothing must be recorded for an empty change, and a rewritten tracked file must take its new hash.',
+            'A rewritten file must take its new hash unless the project changed it, and nothing empty is recorded.',
+        );
+    }
+
+    public function throwRuntimeExceptionWhenAFileCannotBeWrittenAndOnlyTheWrittenOnesAreWrittenBack(): void
+    {
+        $root = $this->root();
+
+        file_put_contents("{$this->tempDir}/a.txt", "a\n");
+        mkdir("{$this->tempDir}/b.txt/entry", 0o777, true);
+
+        $caught = null;
+
+        try {
+            $root->propose(
+                self::PROPOSED,
+                true,
+                new BufferedOutputWriter(),
+                false,
+                false,
+                null,
+                [
+                    'a.txt' => ["a\n", "new\n"],
+                    'b.txt' => ["b\n", "new\n"],
+                ],
+            );
+        } catch (RuntimeException $e) {
+            $caught = $e;
+        }
+
+        $path = "{$this->tempDir}" . DIRECTORY_SEPARATOR . 'b.txt';
+
+        Assert::same(
+            [
+                str_starts_with(
+                    (string) $caught?->getMessage(),
+                    Message::MODE_WRITE_FAILED->getMessage($path),
+                ),
+                str_ends_with(
+                    (string) $caught?->getMessage(),
+                    Message::ROOT_MANIFEST_RESTORED->getMessage('', $root->path),
+                ),
+                file_get_contents("{$this->tempDir}/a.txt"),
+                file_get_contents($root->path),
+            ],
+            [
+                true,
+                true,
+                "a\n",
+                self::BEFORE,
+            ],
+            'The file that was written and the manifest must be written back, and the one that was not left alone.',
+        );
+    }
+
+    public function throwRuntimeExceptionWhenAFileCannotBeWrittenBackAndTheOthersAre(): void
+    {
+        $root = $this->root();
+
+        file_put_contents("{$this->tempDir}/a.txt", "a\n");
+        file_put_contents("{$this->tempDir}/b.txt", "b\n");
+
+        $caught = null;
+
+        try {
+            $root->propose(
+                self::PROPOSED,
+                true,
+                new BufferedOutputWriter(),
+                false,
+                false,
+                function (): void {
+                    // A non-empty directory in place of the file makes writing it back fail.
+                    unlink("{$this->tempDir}/a.txt");
+                    mkdir("{$this->tempDir}/a.txt/entry", 0o777, true);
+
+                    throw new RuntimeException('Could not record.');
+                },
+                [
+                    'a.txt' => ["a\n", "new\n"],
+                    'b.txt' => ["b\n", "new\n"],
+                ],
+            );
+        } catch (RuntimeException $e) {
+            $caught = $e;
+        }
+
+        $path = "{$this->tempDir}" . DIRECTORY_SEPARATOR . 'a.txt';
+
+        Assert::same(
+            [
+                str_starts_with(
+                    (string) $caught?->getMessage(),
+                    'Could not record. ' . Message::MODE_WRITE_FAILED->getMessage($path),
+                ),
+                str_ends_with(
+                    (string) $caught?->getMessage(),
+                    ltrim(Message::ROOT_FILES_NOT_RESTORED->getMessage('', '', $root->path)),
+                ),
+                file_get_contents("{$this->tempDir}/b.txt"),
+                file_get_contents($root->path),
+            ],
+            [
+                true,
+                true,
+                "b\n",
+                self::BEFORE,
+            ],
+            'Every other file and the manifest must be written back, and the one that fails must be reported.',
         );
     }
 
@@ -263,6 +377,8 @@ final class RootManifestTest
     {
         $root = $this->root();
 
+        file_put_contents("{$this->tempDir}/a.txt", "a\n");
+
         $out = new BufferedOutputWriter();
 
         $message = null;
@@ -274,13 +390,16 @@ final class RootManifestTest
                 $out,
                 false,
                 false,
-                static function () use ($root): void {
-                    // A non-empty directory in place of the file makes writing it back fail.
-                    unlink($root->path);
-                    mkdir("{$root->path}/entry", 0o777, true);
+                function () use ($root): void {
+                    // A non-empty directory in place of each file makes writing it back fail.
+                    foreach ([$root->path, "{$this->tempDir}/a.txt"] as $path) {
+                        unlink($path);
+                        mkdir("{$path}/entry", 0o777, true);
+                    }
 
                     throw new RuntimeException('Could not record.');
                 },
+                ['a.txt' => ["a\n", "new\n"]],
             );
         } catch (RuntimeException $e) {
             $message = $e->getMessage();
@@ -290,7 +409,13 @@ final class RootManifestTest
             [
                 str_starts_with(
                     (string) $message,
-                    'Could not record. ' . Message::ROOT_MANIFEST_UNWRITABLE->getMessage($root->path) . ' Reason: rename(',
+                    'Could not record. ' . Message::MODE_WRITE_FAILED->getMessage(
+                        "{$this->tempDir}" . DIRECTORY_SEPARATOR . 'a.txt',
+                    ),
+                ),
+                str_contains(
+                    (string) $message,
+                    Message::ROOT_MANIFEST_UNWRITABLE->getMessage($root->path) . ' Reason: rename(',
                 ),
                 str_ends_with((string) $message, ltrim(Message::ROOT_MANIFEST_NOT_RESTORED->getMessage('', ''))),
                 glob("{$root->path}*"),
@@ -299,10 +424,11 @@ final class RootManifestTest
             [
                 true,
                 true,
+                true,
                 [$root->path],
                 false,
             ],
-            'Both failures must be reported, no temporary file may remain, and no update may be claimed.',
+            'Every failure must be reported, no temporary file may remain, and no update may be claimed.',
         );
     }
 

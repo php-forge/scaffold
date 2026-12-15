@@ -9,7 +9,6 @@ use PHPForge\Scaffold\Config\ProjectContext;
 use PHPForge\Scaffold\Console\{DiffColorizer, ExitCode, Message, OutputWriter};
 use PHPForge\Scaffold\Scaffold\ExpectedState;
 use PHPForge\Scaffold\Scaffold\Lock\LockFile;
-use PHPForge\Scaffold\Scaffold\Stub;
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
@@ -195,9 +194,7 @@ final class DiffService
                 return $this->reportUnmapped($destination, $entry['provider'], $context, $expected, $out);
             }
 
-            foreach (Stub::parts($mapping) as $part) {
-                $validator->validateSource($part->source, $part->providerPath);
-            }
+            $validator->validateStubs($mapping);
         } catch (RuntimeException $e) {
             $out->writeStderr(
                 Message::COMMAND_UNSAFE_ENTRY->getMessage($destination, $e->getMessage()),

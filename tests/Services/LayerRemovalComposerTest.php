@@ -55,6 +55,152 @@ final class LayerRemovalComposerTest
     JSON;
 
     /**
+     * Ensures replacing and removing a layer name each plugin the change allows and each package it gives another
+     * constraint, also where the old selection had written the key.
+     */
+    public function layerChangesNameThePluginsTheyAllowAndTheConstraintsTheyChange(): void
+    {
+        mkdir("{$this->tempDir}/plugins");
+
+        $project = (new InspectionProject("{$this->tempDir}/plugins"))
+            ->file(
+                'composer.json',
+                self::ROOT,
+            )
+            ->installed(['p/a' => '1.0.0'])
+            ->file(
+                'vendor/p/a/own.txt',
+                "own\n",
+            )
+            ->file(
+                'vendor/p/a/x.txt',
+                "x\n",
+            )
+            ->file(
+                'vendor/p/a/z.txt',
+                "z\n",
+            )
+            ->file(
+                'vendor/p/a/y.txt',
+                "y\n",
+            )
+            ->file(
+                'vendor/p/a/composer.json',
+                json_encode(
+                    [
+                        'name' => 'p/a',
+                        'extra' => [
+                            'scaffold' => [
+                                'copy' => ['own.txt'],
+                                'composer' => [
+                                    'config' => ['allow-plugins' => ['x/base' => true]],
+                                    'require' => ['x/dep' => '^1.0'],
+                                ],
+                                'layers' => [
+                                    'x' => [
+                                        'group' => 'one',
+                                        'copy' => ['x.txt'],
+                                        'composer' => [
+                                            'config' => ['allow-plugins' => ['x/installer' => false]],
+                                            'require' => ['x/pkg' => '^1.0', 'x/other' => '^1.0'],
+                                        ],
+                                    ],
+                                    'z' => [
+                                        'group' => 'one',
+                                        'copy' => ['z.txt'],
+                                        'composer' => [
+                                            'config' => ['allow-plugins' => ['x/installer' => true]],
+                                            'require' => ['x/pkg' => '^2.0', 'x/other' => '^2.0'],
+                                        ],
+                                    ],
+                                    'y' => [
+                                        'group' => 'two',
+                                        'copy' => ['y.txt'],
+                                        'composer' => [
+                                            'config' => ['allow-plugins' => ['x/base' => false]],
+                                            'require' => ['x/dep' => '^2.0'],
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                    JSON_THROW_ON_ERROR,
+                ),
+            );
+
+        $project->change(
+            new BufferedOutputWriter(),
+            'add',
+            'p/a',
+            [
+                'x',
+                'y',
+            ],
+        );
+
+        $replaced = new BufferedOutputWriter();
+        $removed = new BufferedOutputWriter();
+
+        $project->change(
+            $replaced,
+            'add',
+            'p/a',
+            ['z'],
+        );
+        $project->change(
+            $removed,
+            'remove',
+            'p/a',
+            ['y'],
+        );
+
+        Assert::same(
+            [
+                str_contains(
+                    $replaced->stdoutBuffer,
+                    Message::ADD_PLUGIN->getMessage('p/a', 'x/installer'),
+                ),
+                str_contains(
+                    $replaced->stdoutBuffer,
+                    Message::ROOT_REQUIREMENTS_CHANGED->getMessage('x/pkg, x/other', 'x/pkg x/other'),
+                ),
+                str_contains(
+                    $replaced->stdoutBuffer,
+                    Message::ROOT_UPDATED_WITH_REQUIREMENTS->getMessage('composer.json'),
+                ),
+                str_contains(
+                    $replaced->stdoutBuffer,
+                    Message::ADD_PLUGIN->getMessage('p/a', 'x/base'),
+                ),
+                str_contains(
+                    $removed->stdoutBuffer,
+                    Message::ADD_PLUGIN->getMessage('p/a', 'x/base'),
+                ),
+                str_contains(
+                    $removed->stderrBuffer,
+                    Message::ROOT_REQUIREMENTS_CHANGED->getMessage('x/dep', 'x/dep'),
+                ),
+                self::document($project)['require'] ?? null,
+            ],
+            [
+                true,
+                true,
+                true,
+                false,
+                true,
+                true,
+                [
+                    'x/dep' => '^1.0',
+                    'x/pkg' => '^2.0',
+                    'x/other' => '^2.0',
+                ],
+            ],
+            'Each plugin the change allows and each constraint it changes must be named, and no other.',
+        );
+    }
+
+    /**
      * Ensures a value the project changed stays and is named, while the entries of the provider the layer replaced are
      * written.
      */

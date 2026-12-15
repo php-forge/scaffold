@@ -52,7 +52,10 @@ final class ReplaceMode implements ModeInterface
             }
 
             if ($hashAtScaffold === null && $currentHash !== Hasher::hash($source)) {
-                $warning = ConsoleMessage::SCAFFOLD_UNTRACKED_OVERWRITTEN->getMessage($mapping->destination);
+                $warning = ConsoleMessage::SCAFFOLD_UNTRACKED_OVERWRITTEN->getMessage(
+                    $mapping->destination,
+                    ConsoleMessage::arguments($mapping->destination),
+                );
             }
         }
 

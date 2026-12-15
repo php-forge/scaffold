@@ -823,7 +823,7 @@ final class ScaffolderTest
         Assert::same(
             $io->getOutput(),
             ConsoleMessage::SCAFFOLD_PREFIXED->getMessage(
-                ConsoleMessage::SCAFFOLD_UNTRACKED_OVERWRITTEN->getMessage('.styleci.yml'),
+                ConsoleMessage::SCAFFOLD_UNTRACKED_OVERWRITTEN->getMessage('.styleci.yml', '.styleci.yml'),
             ) . PHP_EOL,
             'Overwrite must be reported.',
         );

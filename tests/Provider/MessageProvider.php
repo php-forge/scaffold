@@ -545,6 +545,17 @@ final class MessageProvider
                 ['Backtrack limit exhausted'],
                 'Regular expression failed: Backtrack limit exhausted.',
             ],
+            'ROOT_FILES_NOT_RESTORED' => [
+                Message::ROOT_FILES_NOT_RESTORED,
+                [
+                    'Could not write lock file "/project/scaffold-lock.json".',
+                    'Could not write to "/project/.gitignore".',
+                    '/project/composer.json',
+                ],
+                'Could not write lock file "/project/scaffold-lock.json". Could not write to "/project/.gitignore". '
+                . 'Project manifest "/project/composer.json" was written back as it was; restore the other files the '
+                . 'change rewrote from version control before running the command again.',
+            ],
             'ROOT_MANIFEST_NOT_RESTORED' => [
                 Message::ROOT_MANIFEST_NOT_RESTORED,
                 [

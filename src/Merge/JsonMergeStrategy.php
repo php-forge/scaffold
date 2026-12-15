@@ -288,14 +288,21 @@ final class JsonMergeStrategy implements MergeStrategy
                     }
                 }
 
-                $rest = self::without($left[$key], $value, $staying);
+                $held = $left[$key];
+                $rest = self::without($held, $value, $staying);
 
-                // A list or an object the provider filled goes with its key once empty, unless a content that stays
-                // holds the key; an empty one the provider never filled, as against a scalar, stays.
-                $emptied = ($rest === [] && is_array($value))
-                    || ($rest instanceof stdClass && $value instanceof stdClass && get_object_vars($rest) === []);
+                $emptied = ($rest === [] || ($rest instanceof stdClass && get_object_vars($rest) === []))
+                    && self::signature($rest) !== self::signature($held);
+                $same = self::signature($held) === self::signature($value);
+                $scalar = !is_array($held) && !$held instanceof stdClass;
+                $shared = in_array(self::signature($held), array_map(self::signature(...), $staying), true);
 
-                if ($rest === null || ($emptied && $staying === [])) {
+                // Nothing that stays holds the key, and the value is the provider's or a container it emptied.
+                $unowned = $staying === [] && ($emptied || $same);
+                // A content that stays gives this scalar another value, which the next merge writes.
+                $replaced = $same && $scalar && !$shared;
+
+                if ($unowned || $replaced) {
                     unset($left[$key]);
                 } else {
                     $left[$key] = $rest;
@@ -321,9 +328,7 @@ final class JsonMergeStrategy implements MergeStrategy
             );
         }
 
-        // A value the consumer changed, or that a content that stays holds, stays.
-        return $kept === [] && self::signature($ours) === self::signature($theirs)
-            ? null
-            : $ours;
+        // Any other pair is left as the consumer holds it: whether the value goes is decided with its key.
+        return $ours;
     }
 }

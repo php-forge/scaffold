@@ -12,6 +12,7 @@ use PHPForge\Scaffold\Scaffold\Lock\Hasher;
 use PHPForge\Scaffold\Scaffold\{PathResolver, Stub};
 use RuntimeException;
 
+use function array_intersect;
 use function array_keys;
 use function array_map;
 use function array_slice;
@@ -108,7 +109,8 @@ final readonly class PrependMode implements ModeInterface
     }
 
     /**
-     * Takes the block of `$source` out of `$existing`, unless one of `$kept` prepends the same block.
+     * Takes the block of `$source` out of `$existing`, unless one of `$kept` prepends the same block; a run of it that
+     * shares a line with the block of one of `$kept` is left where it is.
      *
      * @param string $source Stub whose block is taken out.
      * @param string $existing Destination content.
@@ -128,8 +130,24 @@ final readonly class PrependMode implements ModeInterface
         }
 
         $segments = Lines::splitRaw($existing);
+        $lines = array_map(static fn(array $segment): string => $segment[0], $segments);
 
-        $offset = self::offset(array_map(static fn(array $segment): string => $segment[0], $segments), $block);
+        // The lines of a block that stays are its own, even where they hold the lines of the block that goes.
+        $taken = [];
+
+        foreach ($kept as $stub) {
+            $own = Lines::split(Lines::normalise($stub));
+            $at = self::offset($lines, $own);
+
+            if ($at !== null) {
+                $taken = [
+                    ...$taken,
+                    ...array_slice(array_keys($lines), $at, count($own)),
+                ];
+            }
+        }
+
+        $offset = self::offset($lines, $block, $taken);
 
         if ($block === [] || $offset === null) {
             return $existing;
@@ -145,16 +163,20 @@ final readonly class PrependMode implements ModeInterface
      *
      * @param list<string> $lines Lines to search.
      * @param list<string> $block Lines of the block.
+     * @param list<int> $taken Indexes of the lines a run may not include.
      *
      * @return int|null Index of the first line of the first run, or `null` when the lines hold no such run.
      */
-    private static function offset(array $lines, array $block): int|null
+    private static function offset(array $lines, array $block, array $taken = []): int|null
     {
         $size = count($block);
 
         // A run that starts too close to the end is shorter than the block, so it never matches.
         foreach (array_keys($lines) as $offset) {
-            if (array_slice($lines, $offset, $size) === $block) {
+            if (
+                array_slice($lines, $offset, $size) === $block
+                && array_intersect(array_slice(array_keys($lines), $offset, $size), $taken) === []
+            ) {
                 return $offset;
             }
         }

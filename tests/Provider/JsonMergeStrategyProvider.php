@@ -209,10 +209,16 @@ final class JsonMergeStrategyProvider
             [],
             "{}\n",
         ];
-        yield 'key that stays with another value' => [
+        yield 'key a content that stays gives another value goes' => [
+            '{"a": 1, "o": {"b": 1, "c": 1}}',
+            "{\n    \"a\": 1,\n    \"o\": {\n        \"b\": 1,\n        \"c\": 1,\n        \"own\": true\n    }\n}\n",
+            ['{"a": 2, "o": {"b": 2}}'],
+            "{\n    \"o\": {\n        \"own\": true\n    }\n}\n",
+        ];
+        yield 'key a content that stays gives the same value stays' => [
             '{"a": 1}',
             "{\n    \"a\": 1\n}\n",
-            ['{"a": 2}'],
+            ['{"b": 2}', '{"a": 1}'],
             "{\n    \"a\": 1\n}\n",
         ];
         yield 'empty containers of the consumer against provider scalars stay' => [
@@ -232,6 +238,30 @@ final class JsonMergeStrategyProvider
             "{\n    \"own\": true,\n    \"l\": [\n        1\n    ]\n}\n",
             ['{"l": []}'],
             "{\n    \"own\": true,\n    \"l\": []\n}\n",
+        ];
+        yield 'empty containers of the consumer against provider containers stay' => [
+            '{"l": [1], "o": {"a": 1}, "x": 1}',
+            "{\n    \"l\": [],\n    \"o\": {},\n    \"x\": 1\n}\n",
+            [],
+            "{\n    \"l\": [],\n    \"o\": {}\n}\n",
+        ];
+        yield 'containers that taking out empties go with their keys' => [
+            '{"l": [1, 2], "o": {"a": 1, "b": 2}}',
+            "{\n    \"own\": true,\n    \"l\": [\n        2,\n        1\n    ],\n    \"o\": {\n        \"a\": 1\n    }\n}\n",
+            [],
+            "{\n    \"own\": true\n}\n",
+        ];
+        yield 'empty containers of the provider go with their keys' => [
+            '{"l": [], "o": {}}',
+            "{\n    \"own\": true,\n    \"l\": [],\n    \"o\": {}\n}\n",
+            [],
+            "{\n    \"own\": true\n}\n",
+        ];
+        yield 'null of the consumer against a provider value stays' => [
+            '{"a": 1, "n": null}',
+            "{\n    \"a\": null,\n    \"n\": null\n}\n",
+            [],
+            "{\n    \"a\": null\n}\n",
         ];
     }
 

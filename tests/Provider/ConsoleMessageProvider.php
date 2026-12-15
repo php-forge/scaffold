@@ -44,6 +44,33 @@ final class ConsoleMessageProvider
     }
 
     /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function shellArguments(): iterable
+    {
+        yield 'package name' => [
+            'p/runtime',
+            'p/runtime',
+        ];
+        yield 'space' => [
+            'front end',
+            "'front end'",
+        ];
+        yield 'single quote' => [
+            "it's",
+            "'it'\\''s'",
+        ];
+        yield 'expansion' => [
+            '$HOME',
+            "'\$HOME'",
+        ];
+        yield 'empty' => [
+            '',
+            "''",
+        ];
+    }
+
+    /**
      * @return array<string, array{list<int|string>, string}>
      */
     private static function literals(): array
@@ -145,6 +172,17 @@ final class ConsoleMessageProvider
             'COMMAND_WORKING_DIR_NOT_FOUND' => [
                 ['/missing'],
                 '[scaffold] Working directory "/missing" does not exist.',
+            ],
+            'CONTRIBUTIONS_PROVIDER_UNREADABLE' => [
+                [
+                    'p/a',
+                    'p/b',
+                    'p/a',
+                    'p/b',
+                ],
+                '[scaffold] "p/a" cannot change while "p/b" is allowed but not installed or cannot be read, since it may '
+                . 'need what "p/a" contributes; run "composer require p/b" or repair its manifest, or check '
+                . 'extra.scaffold.allowed-packages, then run the command again.',
             ],
             'DIFF_CREATED_EMPTY' => [
                 ['a.txt'],
@@ -523,6 +561,14 @@ final class ConsoleMessageProvider
                 [],
                 '[scaffold] Nothing was written. Run with --yes to apply this change.',
             ],
+            'ROOT_REQUIREMENTS_CHANGED' => [
+                [
+                    'x/a, x/b',
+                    'x/a x/b',
+                ],
+                '[scaffold] composer.json requires x/a, x/b with another constraint; run "composer update x/a x/b" so '
+                . 'Composer installs a version that matches it.',
+            ],
             'ROOT_UPDATED' => [
                 ['composer.json'],
                 '[scaffold] Updated composer.json; run "composer update --lock" so composer.lock matches it.',
@@ -641,6 +687,16 @@ final class ConsoleMessageProvider
                 '[scaffold] Run "vendor/bin/scaffold remove p/runtime --layer=gone --yes" to take the layer "gone" out '
                 . 'of the selection of "p/runtime".',
             ],
+            'SCAFFOLD_SELECTION_REPLACE' => [
+                [
+                    'p/runtime',
+                    'nginx, frankenphp',
+                    'gone',
+                    'p/runtime',
+                ],
+                '[scaffold] Run "vendor/bin/scaffold add p/runtime --layer=<name> --yes" with one of nginx, frankenphp to '
+                . 'take the place of the layer "gone" in the selection of "p/runtime".',
+            ],
             'SCAFFOLD_SUMMARY' => [
                 [
                     '',
@@ -649,7 +705,7 @@ final class ConsoleMessageProvider
                 '[scaffold] 3 files written, 8 unchanged, 1 conflict, 1 warning.',
             ],
             'SCAFFOLD_UNTRACKED_OVERWRITTEN' => [
-                ['a.txt'],
+                ['a.txt', 'a.txt'],
                 'Overwrote untracked existing file "a.txt"; review it with git diff or run "scaffold eject a.txt '
                 . '--yes" to keep your version.',
             ],

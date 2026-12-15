@@ -102,7 +102,20 @@ final class LayerSyncTest
                     JSON_THROW_ON_ERROR,
                 ),
             )
-            ->installed(['p/frontend' => '1.0.0']);
+            ->file(
+                'vendor/p/other/x.txt',
+                "x\n",
+            )
+            ->file(
+                'vendor/p/other/composer.json',
+                '{"name": "p/other", "extra": {"scaffold": {"layers": {"x": {"copy": ["x.txt"]}}}}}',
+            )
+            ->installed(
+                [
+                    'p/frontend' => '1.0.0',
+                    'p/other' => '1.0.0',
+                ],
+            );
 
         $plan = new BufferedOutputWriter();
         $taken = new BufferedOutputWriter();

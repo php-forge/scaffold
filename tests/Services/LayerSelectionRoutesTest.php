@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Services;
 
+use PHPForge\Scaffold\Console\Message;
 use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
 use PHPForge\Scaffold\Manifest\ManifestLoader;
 use PHPForge\Scaffold\Services\{AddService, ContributionRecord, EjectService, PruneService, RemoveService, StatusService};
 use PHPForge\Scaffold\Services\{ProviderContributions, ProviderLines, RootManifest};
+use PHPForge\Scaffold\Services\SyncService;
 use PHPForge\Scaffold\Tests\Provider\LayerSelectionRoutesProvider;
 use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, HookedOutputWriter, InspectionProject, TempDirectoryTrait};
 use RecursiveDirectoryIterator;
@@ -485,6 +487,138 @@ final class LayerSelectionRoutesTest
                 $before,
             ],
             'The failure must be reported and every file written back as it was.',
+        );
+    }
+
+    /**
+     * Ensures a change of the selection, and a removal, waits while another allowed provider is not installed or
+     * cannot be read, and ends as one `add` of the new selection once it can be; a first `add` takes back nothing, so
+     * it is applied and the next run converges.
+     *
+     * @param list<string> $taken Layers the project takes before the change; none when it has not added `p/rt` yet.
+     * @param string $command Command of the change, `add` or `remove`.
+     * @param list<string> $layers Layers given to the command; none removes the provider.
+     * @param bool $broken Whether `p/other` cannot be read, or else is not installed.
+     * @param list<string> $selection Layers one `add` takes to reach the same project; none for no `add`.
+     * @param bool $refused Whether the change is refused while `p/other` cannot be read.
+     */
+    #[DataProvider(LayerSelectionRoutesProvider::class . '::unreadableProviders')]
+    public function selectionWaitsWhileAnotherAllowedProviderCannotBeRead(
+        array $taken,
+        string $command,
+        array $layers,
+        bool $broken,
+        array $selection,
+        bool $refused,
+    ): void {
+        $fresh = $this->project('fresh');
+        $route = $this->project('route');
+
+        foreach ([$fresh, $route] as $each) {
+            $each->change(
+                new BufferedOutputWriter(),
+                'add',
+                'p/other',
+            );
+        }
+
+        if ($selection !== []) {
+            $fresh->change(
+                new BufferedOutputWriter(),
+                'add',
+                'p/rt',
+                $selection,
+            );
+        }
+
+        if ($taken !== []) {
+            $route->change(
+                new BufferedOutputWriter(),
+                'add',
+                'p/rt',
+                $taken,
+            );
+        }
+
+        $before = self::state($route);
+
+        $manifest = (string) file_get_contents("{$route->root}/vendor/p/other/composer.json");
+
+        if ($broken) {
+            $route->file(
+                'vendor/p/other/composer.json',
+                '{broken',
+            );
+        } else {
+            $route->installed(
+                [
+                    'p/rt' => '1.0.0',
+                    'p/plain' => '1.0.0',
+                ],
+            );
+        }
+
+        $out = new BufferedOutputWriter();
+
+        $code = $route->change(
+            $out,
+            $command,
+            'p/rt',
+            $layers,
+        );
+
+        $waited = self::state($route) === $before;
+
+        $route
+            ->file(
+                'vendor/p/other/composer.json',
+                $manifest,
+            )
+            ->installed(
+                [
+                    'p/rt' => '1.0.0',
+                    'p/plain' => '1.0.0',
+                    'p/other' => '1.0.0',
+                ],
+            );
+
+        $route->change(
+            new BufferedOutputWriter(),
+            $command,
+            'p/rt',
+            $layers,
+        );
+
+        // The next run writes what a first `add` could not sync, and `prune` deletes the orphans of dropped layers.
+        foreach ([$fresh, $route] as $each) {
+            (new SyncService())->run(
+                $each->context(),
+                new BufferedOutputWriter(),
+            );
+            (new PruneService())->run(
+                $each->context(),
+                new BufferedOutputWriter(),
+                true,
+            );
+        }
+
+        Assert::same(
+            [
+                $refused ? [$code, $out->stderrBuffer, $waited] : [$waited],
+                self::state($route),
+            ],
+            [
+                $refused
+                    ? [
+                        1,
+                        Message::CONTRIBUTIONS_PROVIDER_UNREADABLE->getMessage('p/rt', 'p/other', 'p/rt', 'p/other')
+                        . PHP_EOL,
+                        true,
+                    ]
+                    : [false],
+                self::state($fresh),
+            ],
+            'The change must wait for the provider, then leave the project of one add of the selection.',
         );
     }
 

@@ -34,6 +34,7 @@ use function str_contains;
 use function str_ends_with;
 use function str_starts_with;
 use function strstr;
+use function substr_count;
 
 /**
  * Unit tests for {@see AddService} adding an installed provider to the root `composer.json` and syncing the project.
@@ -516,15 +517,101 @@ final class AddServiceTest
     }
 
     /**
+     * Ensures a layer that replaces another in a root `composer.json` its layers add to in the `append` mode writes one
+     * document that holds the new selection and the lines of the new layer, with one diff.
+     */
+    public function layerReplacementInAManifestTheLayersAddToTakesBothChanges(): void
+    {
+        $layer = static fn(string $name): array => [
+            'group' => 'one',
+            'copy' => [
+                [
+                    'from' => "{$name}.json",
+                    'to' => 'composer.json',
+                ],
+            ],
+            'modes' => ['composer.json' => 'append'],
+        ];
+
+        $project = (new InspectionProject($this->tempDir))
+            ->file(
+                'composer.json',
+                '{"extra": {"scaffold": {"allowed-packages": ["p/a"], "layer": {"p/a": "x"}}}}',
+            )
+            ->installed(['p/a' => '1.0.0'])
+            ->file(
+                'vendor/p/a/x.json',
+                '{"scripts": {"x": "x"}}',
+            )
+            ->file(
+                'vendor/p/a/z.json',
+                '{"scripts": {"z": "z"}}',
+            )
+            ->file(
+                'vendor/p/a/composer.json',
+                json_encode(
+                    [
+                        'name' => 'p/a',
+                        'extra' => [
+                            'scaffold' => [
+                                'layers' => [
+                                    'x' => $layer('x'),
+                                    'z' => $layer('z'),
+                                ],
+                            ],
+                        ],
+                    ],
+                    JSON_THROW_ON_ERROR,
+                ),
+            );
+
+        (new SyncService())->run(
+            $project->context(),
+            new BufferedOutputWriter(),
+        );
+
+        $out = new BufferedOutputWriter();
+
+        (new AddService())->run(
+            $project->context(),
+            $out,
+            'p/a',
+            true,
+            false,
+            ['z'],
+        );
+
+        $manifest = json_decode(
+            (string) file_get_contents("{$this->tempDir}/composer.json"),
+            true,
+        );
+
+        Assert::same(
+            [
+                substr_count($out->stdoutBuffer, '--- a/composer.json'),
+                is_array($manifest) ? [$manifest['extra'] ?? null, $manifest['scripts'] ?? null] : null,
+            ],
+            [
+                1,
+                [
+                    [
+                        'scaffold' => [
+                            'allowed-packages' => ['p/a'],
+                            'layer' => ['p/a' => 'z'],
+                        ],
+                    ],
+                    ['z' => 'z'],
+                ],
+            ],
+            'The new layer must be selected and its lines must take the place of the ones of the old layer.',
+        );
+    }
+
+    /**
      * Ensures a package that cannot be added is reported and nothing is written.
      */
-    #[DataSet(['p/missing', 'not installed'], 'not installed')]
-    #[DataSet(['p/plain', 'no manifest'], 'no manifest')]
-    #[DataSet(['p/broken', 'invalid manifest'], 'invalid manifest')]
-    #[DataSet(['p/listed', 'invalid layers'], 'invalid layers')]
-    #[DataSet(['p/bigint', 'number'], 'contributes a number beyond the native range')]
-    #[DataSet(['p/orphan', 'extends'], 'extends a provider that is not allowed')]
-    public function packageThatCannotBeAddedIsRejected(string $package, string $case): void
+    #[DataProvider(AddServiceProvider::class . '::rejectedPackages')]
+    public function packageThatCannotBeAddedIsRejected(string $package, string $expected): void
     {
         $project = $this->project()
             ->file(
@@ -576,24 +663,6 @@ final class AddServiceTest
             );
 
         $out = new BufferedOutputWriter();
-
-        $expected = match ($case) {
-            'not installed' => ConsoleMessage::ADD_NOT_INSTALLED->getMessage('p/missing', 'p/missing'),
-            'no manifest' => ConsoleMessage::ADD_NOT_A_PROVIDER->getMessage('p/plain'),
-            'invalid manifest' => Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
-                'p/broken',
-                Message::MANIFEST_COPY_MISSING->getMessage(),
-            ),
-            'invalid layers' => Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
-                'p/listed',
-                Message::MANIFEST_LAYERS_NOT_OBJECT->getMessage(),
-            ),
-            'number' => Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
-                'p/bigint',
-                Message::MERGE_JSON_NUMBER_UNSUPPORTED->getMessage(),
-            ),
-            default => ConsoleMessage::ADD_EXTENDS_NOT_ALLOWED->getMessage('p/orphan', 'p/absent', 'p/absent'),
-        };
 
         Assert::same(
             [

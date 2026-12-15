@@ -58,7 +58,8 @@ A provider that ships only what differs from another one names it in `extends`:
   allowed, is not installed or fails to load, the run stops before writing any file:
   `[scaffold] Failed to load manifest for "acme/layer": Manifest "extends" names "acme/base", which has no usable manifest: it must be allowed, installed and load without errors.`
 - Providers that extend each other are rejected the same way: `Manifest "extends" forms a cycle through "acme/layer".`
-- `status`, `diff`, `reapply` and `prune` report such a provider like one whose manifest cannot be loaded.
+- `status`, `diff`, `reapply` and `prune` report such a provider like one whose manifest cannot be loaded, and so is a
+  provider that extends one whose layers fail: it contributes no file and removes none.
 - When any provider declares `extends`, a provider named more than once in `allowed-packages` is applied once, at its
   first position.
 

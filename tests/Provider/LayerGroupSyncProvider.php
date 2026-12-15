@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Provider;
 
+use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Tests\Services\LayerGroupSyncTest;
 
@@ -82,7 +83,7 @@ final class LayerGroupSyncProvider
     }
 
     /**
-     * @return iterable<string, array{list<string>, string, list<string>, bool, string}>
+     * @return iterable<string, array{list<string>, string, list<string>, string, string}>
      */
     public static function staleSelections(): iterable
     {
@@ -93,35 +94,37 @@ final class LayerGroupSyncProvider
             ],
             'remove',
             ['tailwind'],
-            true,
+            ConsoleMessage::SCAFFOLD_SELECTION_REPAIR->getMessage('p/runtime', 'tailwind', 'tailwind', 'p/runtime'),
             '{"p\\/runtime":"nginx"}',
+        ];
+        yield 'only layer the provider no longer declares' => [
+            ['gone'],
+            'add',
+            ['phpstorm'],
+            ConsoleMessage::SCAFFOLD_SELECTION_REPLACE->getMessage(
+                'p/runtime',
+                'phpstorm, nginx, frankenphp',
+                'gone',
+                'p/runtime',
+            ),
+            '{"p\\/runtime":"phpstorm"}',
         ];
         yield 'two layers of one group' => [
             [
                 'nginx',
                 'frankenphp',
             ],
-            'add',
+            'remove',
             ['frankenphp'],
-            true,
-            '{"p\\/runtime":"frankenphp"}',
+            ConsoleMessage::SCAFFOLD_SELECTION_REPAIR->getMessage('p/runtime', 'frankenphp', 'frankenphp', 'p/runtime'),
+            '{"p\\/runtime":"nginx"}',
         ];
-        yield 'group a layer requires now' => [
+        yield 'group the only layer requires now' => [
             ['vscode'],
             'add',
             ['nginx'],
-            true,
+            ConsoleMessage::SCAFFOLD_SELECTION_REPLACE->getMessage('p/runtime', 'nginx, frankenphp', 'vscode', 'p/runtime'),
             '{"p\\/runtime":["vscode","nginx"]}',
-        ];
-        yield 'provider removed whole' => [
-            [
-                'nginx',
-                'tailwind',
-            ],
-            'remove',
-            [],
-            true,
-            'null',
         ];
         yield 'entry that names no layer' => [
             [
@@ -130,7 +133,7 @@ final class LayerGroupSyncProvider
             ],
             'add',
             ['nginx'],
-            false,
+            '',
             '{"p\\/runtime":"nginx"}',
         ];
     }
@@ -146,7 +149,7 @@ final class LayerGroupSyncProvider
                 'frankenphp',
             ],
             Message::MANIFEST_LAYER_GROUP_MANY->getMessage('nginx', 'frankenphp', 'runtime'),
-            'frankenphp',
+            ConsoleMessage::SCAFFOLD_SELECTION_REPAIR->getMessage('p/runtime', 'frankenphp', 'frankenphp', 'p/runtime'),
         ];
         yield 'layer the provider does not declare' => [
             [
@@ -154,12 +157,12 @@ final class LayerGroupSyncProvider
                 'tailwind',
             ],
             Message::MANIFEST_LAYER_UNKNOWN->getMessage('tailwind', 'vscode, phpstorm, nginx, frankenphp, xdebug'),
-            'tailwind',
+            ConsoleMessage::SCAFFOLD_SELECTION_REPAIR->getMessage('p/runtime', 'tailwind', 'tailwind', 'p/runtime'),
         ];
         yield 'layer without the group it requires' => [
             ['vscode'],
             Message::MANIFEST_LAYER_GROUP_MISSING->getMessage('vscode', 'runtime', 'nginx, frankenphp'),
-            'vscode',
+            ConsoleMessage::SCAFFOLD_SELECTION_REPLACE->getMessage('p/runtime', 'nginx, frankenphp', 'vscode', 'p/runtime'),
         ];
     }
 }

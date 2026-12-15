@@ -17,7 +17,9 @@ use RuntimeException;
 use stdClass;
 
 use function basename;
+use function implode;
 use function json_decode;
+use function realpath;
 
 use const JSON_THROW_ON_ERROR;
 
@@ -94,6 +96,42 @@ final readonly class RootManifest
     }
 
     /**
+     * Returns the content of each file the provider adds to in the `append` or `prepend` mode once the change is
+     * written, as {@see ProviderLines::changes()} returns it; when that file is this one, its lines are reconciled in
+     * `$proposed`, so {@see self::propose()} writes both changes as one document.
+     *
+     * @param ExpectedState $current Mappings the project expects now.
+     * @param ExpectedState $next Mappings the project expects after the change.
+     * @param string $provider Composer package name of the provider whose selection changes, or that goes.
+     * @param string $proposed Content the change writes into this file.
+     *
+     * @throws RuntimeException when a file or a stub cannot be read, fails path validation, or a merge strategy rejects
+     * a document.
+     *
+     * @return array<array-key, array{string, string}> Other files the change rewrites, as {@see self::propose()} takes
+     * them; this file with its content on disk and the content the change leaves in it.
+     */
+    public function lines(ExpectedState $current, ExpectedState $next, string $provider, string $proposed): array
+    {
+        $files = ProviderLines::changes(
+            $current,
+            $next,
+            $provider,
+            $this->projectRoot,
+            [(string) realpath($this->path) => $proposed],
+        );
+
+        // This file is compared with what the lock recorded as it is on disk, as every other file is.
+        foreach ($files as $destination => [, $after]) {
+            if ($this->locates((string) $destination)) {
+                $files[$destination] = [$this->content, $after];
+            }
+        }
+
+        return $files;
+    }
+
+    /**
      * Prints the diff between the content on disk and `$proposed`, then writes `$proposed` when `$confirmed`, or
      * tells how to confirm.
      *
@@ -129,17 +167,28 @@ final readonly class RootManifest
     ): bool {
         $name = basename($this->path);
 
-        $renderer = new UnifiedDiffRenderer();
+        // A file the change rewrites that is this very file already holds what the change writes into it.
+        foreach ($files as $destination => [, $after]) {
+            if ($this->locates((string) $destination)) {
+                $proposed = $after;
 
-        $diff = $renderer->render($this->content, $proposed, "a/{$name}", "b/{$name}");
-
-        foreach ($files as $destination => [$before, $after]) {
-            $diff .= $renderer->render($before, $after, "a/{$destination}", "b/{$destination}");
+                unset($files[$destination]);
+            }
         }
 
-        $out->writeStdout(
-            $decorated ? (new DiffColorizer())->colorize($diff) : $diff,
-        );
+        $renderer = new UnifiedDiffRenderer();
+
+        $diffs = [$renderer->render($this->content, $proposed, "a/{$name}", "b/{$name}")];
+
+        foreach ($files as $destination => [$before, $after]) {
+            $diffs[] = $renderer->render($before, $after, "a/{$destination}", "b/{$destination}");
+        }
+
+        foreach ($diffs as $diff) {
+            $out->writeStdout(
+                $decorated ? (new DiffColorizer())->colorize($diff) : $diff,
+            );
+        }
 
         if (!$confirmed) {
             $out->writeStdout(
@@ -155,19 +204,23 @@ final readonly class RootManifest
             ExceptionMessage::ROOT_MANIFEST_UNWRITABLE->getMessage($this->path),
         );
 
+        $written = [];
+
         try {
             // Written in place, as a run writes an `append` or `prepend` file, so each one keeps its permissions.
-            foreach ($files as $destination => [, $after]) {
+            foreach ($files as $destination => $change) {
                 $path = PathResolver::destination($this->projectRoot, (string) $destination);
 
-                Filesystem::write($path, $after, ExceptionMessage::MODE_WRITE_FAILED->getMessage($path));
+                Filesystem::write($path, $change[1], ExceptionMessage::MODE_WRITE_FAILED->getMessage($path));
+
+                $written[$destination] = $change;
             }
 
             if ($commit !== null) {
                 $commit();
             }
         } catch (RuntimeException $e) {
-            throw $this->restore($e, $files);
+            throw $this->restore($e, $written);
         }
 
         $out->writeStdout(
@@ -199,7 +252,8 @@ final readonly class RootManifest
 
     /**
      * Returns the work that records a change in the lock: what `add` wrote into this file, and the content each other
-     * file the change rewrote now holds, so the lock follows the files it tracks.
+     * file the change rewrote now holds, so the lock follows the files it tracks. A file that did not hold what the
+     * lock recorded keeps its recorded hash, so it still reads as changed by the project.
      *
      * @param LockFile $lock Lock of the project.
      * @param stdClass|null $recorded Record of the contributions, as {@see ContributionRecord::toLock()} returns it.
@@ -217,8 +271,9 @@ final readonly class RootManifest
         return static function () use ($lock, $recorded, $files): void {
             $data = [...$lock->read(), 'composer' => $recorded];
 
-            foreach ($files as $destination => [, $after]) {
-                if (isset($data['files'][$destination])) {
+            foreach ($files as $destination => [$before, $after]) {
+                // A file the project changed since the lock recorded it stays changed, so a later `replace` keeps it.
+                if (($data['files'][$destination]['hash'] ?? null) === Hasher::content($before)) {
                     $data['files'][$destination]['hash'] = Hasher::content($after);
                 }
             }
@@ -260,24 +315,44 @@ final readonly class RootManifest
     }
 
     /**
+     * Returns whether a destination, as `scaffold-lock.json` records it, is this file.
+     *
+     * @param string $destination Destination relative to the project root.
+     *
+     * @return bool `true` when both resolve to the same file, `false` otherwise.
+     */
+    private function locates(string $destination): bool
+    {
+        return realpath(PathResolver::destination($this->projectRoot, $destination)) === realpath($this->path);
+    }
+
+    /**
      * Writes the file back as it was read, and the other files the change rewrote, after `$failure` stopped the change.
      *
-     * @param RuntimeException $failure Error that stopped the change.
-     * @param array<array-key, array{string, string}> $files Other files the change rewrote, as
-     * {@see self::propose()} takes them.
+     * Every file is written back even when another one cannot be, and this file last, whatever happened to the others.
      *
-     * @return RuntimeException Error that reports `$failure` and whether the file is back as it was, with the error of
-     * writing it back when that fails too.
+     * @param RuntimeException $failure Error that stopped the change.
+     * @param array<array-key, array{string, string}> $files Other files the change wrote, as {@see self::propose()}
+     * takes them.
+     *
+     * @return RuntimeException Error that reports `$failure`, whether the files are back as they were, and the error
+     * of each one that could not be written back.
      */
-    private function restore(RuntimeException $failure, array $files = []): RuntimeException
+    private function restore(RuntimeException $failure, array $files): RuntimeException
     {
-        try {
-            foreach ($files as $destination => [$before]) {
-                $path = PathResolver::destination($this->projectRoot, (string) $destination);
+        $errors = [];
 
+        foreach ($files as $destination => [$before]) {
+            $path = PathResolver::destination($this->projectRoot, (string) $destination);
+
+            try {
                 Filesystem::write($path, $before, ExceptionMessage::MODE_WRITE_FAILED->getMessage($path));
+            } catch (RuntimeException $e) {
+                $errors[] = $e->getMessage();
             }
+        }
 
+        try {
             Filesystem::writeAtomic(
                 $this->path,
                 $this->content,
@@ -285,7 +360,21 @@ final readonly class RootManifest
             );
         } catch (RuntimeException $e) {
             return new RuntimeException(
-                ExceptionMessage::ROOT_MANIFEST_NOT_RESTORED->getMessage($failure->getMessage(), $e->getMessage()),
+                ExceptionMessage::ROOT_MANIFEST_NOT_RESTORED->getMessage(
+                    $failure->getMessage(),
+                    implode(' ', [...$errors, $e->getMessage()]),
+                ),
+                previous: $failure,
+            );
+        }
+
+        if ($errors !== []) {
+            return new RuntimeException(
+                ExceptionMessage::ROOT_FILES_NOT_RESTORED->getMessage(
+                    $failure->getMessage(),
+                    implode(' ', $errors),
+                    $this->path,
+                ),
                 previous: $failure,
             );
         }

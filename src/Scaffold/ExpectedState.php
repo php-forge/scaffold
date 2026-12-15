@@ -127,7 +127,23 @@ final readonly class ExpectedState
         $merged = [];
 
         foreach ($order['order'] as $name) {
+            // A provider that failed contributes nothing, wherever the list repeats it.
+            if (isset($reasons[$name])) {
+                continue;
+            }
+
             $manifest = $manifests[$name] ?? new ProviderManifest([]);
+
+            // A provider that layers on one that failed fails too, as it would if the manifest of its base had not
+            // loaded; the order puts every base first, so the failure reaches each provider that extends it in turn.
+            foreach ($manifest->extends as $base) {
+                if (isset($reasons[$base])) {
+                    $reasons[$name] = Message::MANIFEST_EXTENDS_UNAVAILABLE->getMessage($base);
+                    $warnings[] = Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($name, $reasons[$name]);
+
+                    continue 2;
+                }
+            }
 
             // Merged on a copy: a provider whose layers cannot stack on the mode they inherit contributes nothing, like
             // one whose manifest failed to load.

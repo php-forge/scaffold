@@ -116,7 +116,9 @@ final readonly class ManifestLoader
             }
 
             // The layers win over the provider key by key, as they do over its `modes` and `merge`.
-            $contributions->{$section} = self::override($values[''] ?? null, $layers);
+            $base = $values[''] ?? null;
+
+            $contributions->{$section} = $seen === [] ? $base : self::override($base, $layers);
         }
 
         return $contributions;
@@ -306,7 +308,7 @@ final readonly class ManifestLoader
 
             foreach ($values as $owner => $value) {
                 // The provider contributes only what no selected layer gives another value.
-                $value = $owner === '' ? self::without($value, $layered) : $value;
+                $value = $owner === '' && $layered !== null ? self::without($value, $layered) : $value;
 
                 if ($value !== null) {
                     $parts[$owner] ??= new stdClass();
@@ -344,7 +346,9 @@ final readonly class ManifestLoader
             return null;
         }
 
-        return JsonMergeStrategy::signature($ours) === JsonMergeStrategy::signature($theirs) ? null : $path;
+        return JsonMergeStrategy::signature($ours) === JsonMergeStrategy::signature($theirs)
+            ? null
+            : $path;
     }
 
     /**
@@ -427,23 +431,23 @@ final readonly class ManifestLoader
 
     /**
      * Returns `$base` with the values of `$layer` laid over it key by key: two objects are merged, and any other value of
-     * the layer, a list included, replaces the one of the base.
+     * the layer, a list and `null` included, replaces the one of the base.
      *
-     * @param mixed $base Value the provider contributes; `null` when it contributes none.
-     * @param mixed $layer Value the selected layers contribute together; `null` when they contribute none.
+     * @param mixed $base Value the provider contributes at the keys the layers give a value.
+     * @param mixed $layer Value the selected layers contribute together.
      *
      * @return mixed Merged value.
      */
     private static function override(mixed $base, mixed $layer): mixed
     {
         if (!$base instanceof stdClass || !$layer instanceof stdClass) {
-            return $layer ?? $base;
+            return $layer;
         }
 
         $merged = get_object_vars($base);
 
         foreach (get_object_vars($layer) as $key => $value) {
-            $merged[$key] = self::override($merged[$key] ?? null, $value);
+            $merged[$key] = array_key_exists($key, $merged) ? self::override($merged[$key], $value) : $value;
         }
 
         return (object) $merged;
@@ -475,7 +479,7 @@ final readonly class ManifestLoader
             );
         }
 
-        return $this->decodeFile($packagePath . '/' . $manifestPath, $packageName, 'manifest file');
+        return $this->decodeFile("{$packagePath}/{$manifestPath}", $packageName, 'manifest file');
     }
 
     /**
@@ -653,33 +657,38 @@ final readonly class ManifestLoader
     }
 
     /**
-     * Returns what `$base` holds at the keys `$layer` does not give a value, two objects compared key by key.
+     * Returns what `$base` holds at the keys `$layer` does not give a value, two objects compared key by key; a `null`
+     * is a value like any other.
      *
      * @param mixed $base Value the provider contributes.
-     * @param mixed $layer Value the selected layers contribute together; `null` when they contribute none.
+     * @param mixed $layer Value the selected layers contribute together at the same keys.
      *
-     * @return mixed What is left of `$base`; `null` when the layers give a value at every key of it.
+     * @return stdClass|null What is left of `$base`; `null` when the layers give a value at every key of it.
      */
-    private static function without(mixed $base, mixed $layer): mixed
+    private static function without(mixed $base, mixed $layer): stdClass|null
     {
-        if ($layer === null) {
-            return $base;
-        }
-
         if (!$base instanceof stdClass || !$layer instanceof stdClass) {
             return null;
         }
 
-        $left = [];
+        $left = get_object_vars($base);
 
-        foreach (get_object_vars($base) as $key => $value) {
-            $rest = self::without($value, get_object_vars($layer)[$key] ?? null);
+        foreach (get_object_vars($layer) as $key => $value) {
+            if (!array_key_exists($key, $left)) {
+                continue;
+            }
 
-            if ($rest !== null) {
+            $rest = self::without($left[$key], $value);
+
+            if ($rest === null) {
+                unset($left[$key]);
+            } else {
                 $left[$key] = $rest;
             }
         }
 
-        return $left === [] ? null : (object) $left;
+        return $left === []
+            ? null
+            : (object) $left;
     }
 }

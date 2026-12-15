@@ -10,11 +10,13 @@ use PHPForge\Scaffold\Manifest\{FileMapping, FileMode};
 use PHPForge\Scaffold\Scaffold\{ExpectedState, PathResolver, Stub};
 use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use PHPForge\Scaffold\Scaffold\Modes\PrependMode;
+use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
 use function array_filter;
 use function array_values;
 use function is_file;
+use function realpath;
 
 /**
  * Computes what the files a provider adds to in the `append` or `prepend` mode hold once its selection of layers
@@ -34,16 +36,26 @@ final class ProviderLines
      * @param ExpectedState $next Mappings the project expects after the change.
      * @param string $provider Composer package name of the provider whose selection changes, or that goes.
      * @param string $projectRoot Absolute path to the project root.
+     * @param array<string, string> $pending Content the same change writes into a file before this one is written,
+     * keyed by the canonical absolute path of that file; read instead of the content on disk, so both writes end in one
+     * document.
      *
-     * @throws RuntimeException when a file or a stub cannot be read, or a merge strategy rejects a document.
+     * @throws RuntimeException when a file or a stub cannot be read, fails path validation, or a merge strategy rejects
+     * a document.
      *
      * @return array<array-key, array{string, string}> Content now and content after the change, keyed by the
      * destination of each file that changes, as `scaffold-lock.json` records it.
      */
-    public static function changes(ExpectedState $current, ExpectedState $next, string $provider, string $projectRoot): array
-    {
+    public static function changes(
+        ExpectedState $current,
+        ExpectedState $next,
+        string $provider,
+        string $projectRoot,
+        array $pending = [],
+    ): array {
         $changes = [];
         $tracked = (new LockFile($projectRoot))->read()['files'];
+        $validator = new PathValidator();
 
         foreach ($current->all() as $destination => $mapping) {
             $own = array_values(
@@ -75,6 +87,11 @@ final class ProviderLines
                 continue;
             }
 
+            // Nothing is read or written through a path that escapes its root, as a run would not.
+            $validator->validateDestination((string) $destination, $projectRoot);
+            $validator->validateStubs($mapping);
+            $validator->validateStubs($after);
+
             $kept = Stub::read(
                 array_values(
                     array_filter(
@@ -84,7 +101,9 @@ final class ProviderLines
                 ),
             );
 
-            $before = Filesystem::read($path, Message::MODE_DESTINATION_UNREADABLE->getMessage($path));
+            $before = $pending[(string) realpath($path)]
+                ?? Filesystem::read($path, Message::MODE_DESTINATION_UNREADABLE->getMessage($path));
+
             $content = $before;
 
             foreach (Stub::read($own) as $stub) {

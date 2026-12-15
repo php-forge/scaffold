@@ -6,6 +6,7 @@ namespace PHPForge\Scaffold\Tests\Services;
 
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
+use PHPForge\Scaffold\Scaffold\Lock\Hasher;
 use PHPForge\Scaffold\Services\ProviderContributions;
 use PHPForge\Scaffold\Services\{RemoveService, RootManifest, SyncService};
 use PHPForge\Scaffold\Tests\Support\{
@@ -26,6 +27,7 @@ use function is_array;
 use function json_decode;
 use function str_contains;
 use function strstr;
+use function substr_count;
 
 /**
  * Unit tests for {@see RemoveService} taking a provider out of the root `composer.json` and syncing the project.
@@ -81,81 +83,6 @@ final class RemoveServiceTest
                 "only\n",
             ],
             'Only the list of allowed providers may change, and the shared file must go back to the base.',
-        );
-    }
-
-    /**
-     * Ensures a contributed list item is recognised whatever the order of its keys, and that a provider whose files
-     * cannot be read exactly is removed without a report of contributions.
-     */
-    public function contributedItemsAreComparedAsJsonAndUnreadableContributionsAreSkipped(): void
-    {
-        $project = (new InspectionProject($this->tempDir))
-            ->file(
-                'composer.json',
-                <<<JSON
-                {
-                    "extra": {
-                        "tools": [{"enabled": true, "name": "lint"}],
-                        "scaffold": {
-                            "allowed-packages": ["p/a", "p/big"]
-                        }
-                    }
-                }
-                JSON,
-            )
-            ->installed(['p/a' => '1.0.0', 'p/big' => '1.0.0'])
-            ->provider('p/a', ['a.txt' => "a\n"])
-            ->file(
-                'vendor/p/a/composer.json',
-                <<<JSON
-                {
-                    "extra": {
-                        "scaffold": {
-                            "copy": ["stubs"],
-                            "composer": {
-                                "extra": {
-                                    "tools": [{"name": "lint", "enabled": true}]
-                                }
-                            }
-                        }
-                    }
-                }
-                JSON,
-            )
-            ->provider('p/big', ['b.txt' => "b\n"])
-            ->file(
-                'vendor/p/big/composer.json',
-                <<<JSON
-                {
-                    "extra": {
-                        "id": 9223372036854775809,
-                        "scaffold": {
-                            "copy": ["stubs"],
-                            "composer": {
-                                "extra": {
-                                    "tools": [{"name": "lint", "enabled": true}]
-                                }
-                            }
-                        }
-                    }
-                }
-                JSON,
-            );
-
-        $ordered = new BufferedOutputWriter();
-        $unreadable = new BufferedOutputWriter();
-
-        (new RemoveService())->run($project->context(), $ordered, 'p/a');
-        (new RemoveService())->run($project->context(), $unreadable, 'p/big');
-
-        Assert::same(
-            [
-                strstr($ordered->stdoutBuffer, '--- a/composer.json', true),
-                strstr($unreadable->stdoutBuffer, '--- a/composer.json', true),
-            ],
-            [ConsoleMessage::REMOVE_CONTRIBUTION_LEFT->getMessage('extra.tools', 'p/a') . PHP_EOL, ''],
-            'Only the provider whose files can be read exactly may name its contribution.',
         );
     }
 
@@ -218,6 +145,80 @@ final class RemoveServiceTest
                 ],
             ],
             'Only the requirement the project holds as contributed must be named, and none may be taken away.',
+        );
+    }
+
+    /**
+     * Ensures a line the project added to an `append` file stays when the removal leaves the file to a provider that
+     * replaces it, because the file still reads as changed by the project.
+     */
+    public function lineTheProjectAddedStaysWhenTheFileIsLeftToReplace(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/base', 'p/top'])
+            ->installed(['p/base' => '1.0.0', 'p/top' => '1.0.0'])
+            ->provider('p/base', ['output.txt' => "BASE\n"])
+            ->provider('p/top', ['output.txt' => "OLD\n"], ['output.txt' => 'append'], extends: ['p/base']);
+
+        (new SyncService())->run($project->context(), new BufferedOutputWriter());
+
+        $project->file('output.txt', "OLD\nMINE\n");
+
+        $out = new BufferedOutputWriter();
+
+        (new RemoveService())->run($project->context(), $out, 'p/top', true);
+
+        Assert::same(
+            [
+                file_get_contents("{$this->tempDir}/output.txt"),
+                str_contains($out->stderrBuffer, ConsoleMessage::SCAFFOLD_USER_MODIFIED_SKIPPED->getMessage('output.txt')),
+            ],
+            [
+                "MINE\n",
+                true,
+            ],
+            'The line of the project must stay, and the replace must be skipped as a change of the project.',
+        );
+    }
+
+    /**
+     * Ensures a removal from a root `composer.json` that providers add to in the `append` mode writes one document that
+     * leaves the provider list and takes the lines of the provider out, with one diff.
+     */
+    public function manifestTheProvidersAddToTakesBothChanges(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/a', 'p/b'])
+            ->installed(['p/a' => '1.0.0', 'p/b' => '1.0.0'])
+            ->provider('p/a', ['composer.json' => '{"scripts": {"a": "a"}}'], ['composer.json' => 'append'])
+            ->provider('p/b', ['composer.json' => '{"scripts": {"b": "b"}}'], ['composer.json' => 'append']);
+
+        (new SyncService())->run($project->context(), new BufferedOutputWriter());
+
+        $out = new BufferedOutputWriter();
+
+        (new RemoveService())->run($project->context(), $out, 'p/b', true);
+
+        $manifest = json_decode(
+            (string) file_get_contents("{$this->tempDir}/composer.json"),
+            true,
+        );
+
+        Assert::same(
+            [
+                substr_count($out->stdoutBuffer, '--- a/composer.json'),
+                is_array($manifest) ? [$manifest['extra'] ?? null, $manifest['scripts'] ?? null] : null,
+                $project->lock()->read()['files']['composer.json']['hash'] ?? null,
+            ],
+            [
+                1,
+                [
+                    ['scaffold' => ['allowed-packages' => ['p/a']]],
+                    ['a' => 'a'],
+                ],
+                Hasher::content((string) file_get_contents("{$this->tempDir}/composer.json")),
+            ],
+            'The provider must leave the list and its lines the file, and the lock must record what is written.',
         );
     }
 
@@ -503,6 +504,85 @@ final class RemoveServiceTest
                 Fixture::json(self::ROOT),
             ],
             'The reason must be the only output and the manifest must stay as it is.',
+        );
+    }
+
+    /**
+     * Ensures a provider whose files cannot be read exactly is removed without a report of contributions, and holds
+     * back the removal of another provider, since what it needs is unknown.
+     */
+    public function providerWhoseContributionsCannotBeReadExactlyHoldsBackTheOthers(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->file(
+                'composer.json',
+                <<<JSON
+                {
+                    "extra": {
+                        "tools": [{"enabled": true, "name": "lint"}],
+                        "scaffold": {
+                            "allowed-packages": ["p/a", "p/big"]
+                        }
+                    }
+                }
+                JSON,
+            )
+            ->installed(['p/a' => '1.0.0', 'p/big' => '1.0.0'])
+            ->provider('p/a', ['a.txt' => "a\n"])
+            ->file(
+                'vendor/p/a/composer.json',
+                <<<JSON
+                {
+                    "extra": {
+                        "scaffold": {
+                            "copy": ["stubs"],
+                            "composer": {
+                                "extra": {
+                                    "tools": [{"name": "lint", "enabled": true}]
+                                }
+                            }
+                        }
+                    }
+                }
+                JSON,
+            )
+            ->provider('p/big', ['b.txt' => "b\n"])
+            ->file(
+                'vendor/p/big/composer.json',
+                <<<JSON
+                {
+                    "extra": {
+                        "id": 9223372036854775809,
+                        "scaffold": {
+                            "copy": ["stubs"],
+                            "composer": {
+                                "extra": {
+                                    "tools": [{"name": "lint", "enabled": true}]
+                                }
+                            }
+                        }
+                    }
+                }
+                JSON,
+            );
+
+        $ordered = new BufferedOutputWriter();
+        $unreadable = new BufferedOutputWriter();
+
+        Assert::same(
+            [
+                (new RemoveService())->run($project->context(), $ordered, 'p/a'),
+                $ordered->stderrBuffer,
+                (new RemoveService())->run($project->context(), $unreadable, 'p/big'),
+                strstr($unreadable->stdoutBuffer, '--- a/composer.json', true),
+            ],
+            [
+                1,
+                ConsoleMessage::CONTRIBUTIONS_PROVIDER_UNREADABLE->getMessage('p/a', 'p/big', 'p/a', 'p/big') . PHP_EOL,
+                0,
+                '',
+            ],
+            'The provider that cannot be read exactly must hold back the other and go without a report.',
         );
     }
 

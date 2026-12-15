@@ -6,9 +6,13 @@ namespace PHPForge\Scaffold\Services;
 
 use PHPForge\Scaffold\Config\ProjectContext;
 use PHPForge\Scaffold\Manifest\{ManifestLoader, ProviderManifest};
+use PHPForge\Scaffold\Merge\JsonMergeStrategy;
 use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use stdClass;
 use Throwable;
+
+use function array_key_exists;
+use function get_object_vars;
 
 /**
  * Reads what the providers a project allows contribute to the root `composer.json`, so `add` and `remove` keep the
@@ -16,6 +20,37 @@ use Throwable;
  */
 final class ProviderContributions
 {
+    /**
+     * Returns the packages that `$after` requires in a section with another constraint than `$before` holds there.
+     *
+     * @param mixed $before Decoded `composer.json` before the change.
+     * @param mixed $after Decoded `composer.json` after the change.
+     *
+     * @return list<string> Package names, `require` before `require-dev`, in the order of `$after`.
+     */
+    public static function changed(mixed $before, mixed $after): array
+    {
+        $names = [];
+
+        foreach (['require', 'require-dev'] as $section) {
+            $held = JsonMergeStrategy::at($before, $section);
+            $next = JsonMergeStrategy::at($after, $section);
+
+            $own = $held instanceof stdClass ? get_object_vars($held) : [];
+
+            foreach ($next instanceof stdClass ? get_object_vars($next) : [] as $name => $constraint) {
+                if (
+                    array_key_exists($name, $own)
+                    && JsonMergeStrategy::signature($own[$name]) !== JsonMergeStrategy::signature($constraint)
+                ) {
+                    $names[] = (string) $name;
+                }
+            }
+        }
+
+        return $names;
+    }
+
     /**
      * Returns what the provider contributes to the root `composer.json`.
      *
@@ -70,6 +105,58 @@ final class ProviderContributions
         }
 
         return $manifests;
+    }
+
+    /**
+     * Returns the Composer plugins that `$after` allows and `$before` does not, so a change never allows a plugin
+     * without naming it.
+     *
+     * @param mixed $before Decoded `composer.json` before the change.
+     * @param mixed $after Decoded `composer.json` after the change.
+     *
+     * @return list<string> Plugin names, in the order of `config.allow-plugins` in `$after`.
+     */
+    public static function plugins(mixed $before, mixed $after): array
+    {
+        $allowed = JsonMergeStrategy::at($after, 'config', 'allow-plugins');
+        $held = JsonMergeStrategy::at($before, 'config', 'allow-plugins');
+
+        $own = $held instanceof stdClass ? get_object_vars($held) : [];
+
+        $plugins = [];
+
+        foreach ($allowed instanceof stdClass ? get_object_vars($allowed) : [] as $plugin => $value) {
+            if ($value === true && ($own[$plugin] ?? null) !== true) {
+                $plugins[] = (string) $plugin;
+            }
+        }
+
+        return $plugins;
+    }
+
+    /**
+     * Returns the contributions of `$remaining` when every provider in it can be read, or else the name of the first
+     * one that cannot: what it needs is unknown, so nothing may be taken back while it stays so.
+     *
+     * @param array<string, stdClass|null> $remaining Contributions keyed by provider name, as {@see self::remaining()}
+     * returns them.
+     *
+     * @return array<string, stdClass>|string Contributions keyed by provider name, or the name of the provider that
+     * cannot be read.
+     */
+    public static function readable(array $remaining): array|string
+    {
+        $readable = [];
+
+        foreach ($remaining as $name => $contributions) {
+            if ($contributions === null) {
+                return $name;
+            }
+
+            $readable[$name] = $contributions;
+        }
+
+        return $readable;
     }
 
     /**

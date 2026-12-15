@@ -91,6 +91,62 @@ final class ManifestLoaderTest
     }
 
     /**
+     * Ensures a `null` is a value of its own: one a layer gives replaces the value of the provider, and one the
+     * provider gives at a key no layer gives stays with the provider, which keeps no section the layers fully replace.
+     */
+    public function contributionsOfLayersKeepTheNullsTheyAndTheProviderGive(): void
+    {
+        $this->seed('a.txt');
+        $this->seed('b.txt');
+        $this->seed(
+            'composer.json',
+            <<<JSON
+            {
+                "extra": {
+                    "scaffold": {
+                        "copy": [],
+                        "composer": {
+                            "config": {"sort-packages": true},
+                            "extra": {"flag": true, "keep": null, "labels": {"0": "base"}, "tool": {"a": 1, "b": null}}
+                        },
+                        "layers": {
+                            "a": {
+                                "group": "one",
+                                "copy": ["a.txt"],
+                                "composer": {"extra": {"flag": null, "labels": {"1": "a"}, "other": true, "tool": {"a": null}}}
+                            },
+                            "b": {
+                                "group": "two",
+                                "copy": ["b.txt"],
+                                "composer": {"config": {"sort-packages": false}, "extra": {"bee": true}, "scripts": {"build": "build"}}
+                            }
+                        }
+                    }
+                }
+            }
+            JSON,
+        );
+
+        $loader = $this->loader();
+        $manifest = $loader->manifestFromPath('p/a', $this->tempDir, ['a', 'b']);
+
+        Assert::same(
+            [
+                json_encode($loader->contributions($manifest, $this->tempDir, ['a', 'b'])),
+                json_encode($loader->parts($manifest, $this->tempDir, ['a', 'b'])),
+            ],
+            [
+                '{"config":{"sort-packages":false},"extra":{"flag":null,"keep":null,"labels":{"0":"base","1":"a"},'
+                . '"tool":{"a":null,"b":null},"other":true,"bee":true},"scripts":{"build":"build"}}',
+                '{"b":{"config":{"sort-packages":false},"extra":{"bee":true},"scripts":{"build":"build"}},"":{"extra":'
+                . '{"keep":null,"labels":{"0":"base"},"tool":{"b":null}}},"a":{"extra":{"flag":null,"labels":{"1":"a"},'
+                . '"other":true,"tool":{"a":null}}}}',
+            ],
+            'A null of a layer must win, and a null of the provider at a key no layer gives must stay its own.',
+        );
+    }
+
+    /**
      * Ensures an external manifest named in `composer.json` next to consumer keys is read from the provider root.
      */
     public function expandsTheExternalManifestOfComposerJson(): void

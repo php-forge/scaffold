@@ -420,6 +420,8 @@ vendor/bin/scaffold add acme/starter-runtime --layer=xdebug --yes
   `"acme/starter-runtime": ["nginx", "vscode", "xdebug"]`. A list of the same layers in another order is left as it is.
 - Asking again for a layer the project takes adds nothing:
   `[scaffold] "acme/starter-runtime" is already allowed and composer.json holds what it contributes.`
+- A layer the provider no longer declares leaves the selection when `add` names another, since it could never be
+  applied.
 - A layer of a group the project already takes replaces the layer of that group in the same step, as above; the layers
   that require the group stay, since the new layer is of the same group:
   `vendor/bin/scaffold add acme/starter-runtime --layer=frankenphp --yes` leaves `["frankenphp", "vscode", "xdebug"]`.
@@ -444,6 +446,12 @@ vendor/bin/scaffold add acme/starter-runtime --layer=xdebug --yes
   [scaffold] composer.json requires new packages (acme/runtime, acme/debug); run "composer update" to install them.
   ```
 
+  A layer that replaces another and requires a package the project requires with another constraint names it too:
+
+  ```text
+  [scaffold] composer.json requires acme/runtime with another constraint; run "composer update acme/runtime" so Composer installs a version that matches it.
+  ```
+
 Without `--yes` the command prints the plan and writes nothing:
 
 ```text
@@ -463,8 +471,8 @@ $ vendor/bin/scaffold add acme/layer
 [scaffold] Nothing was written. Run with --yes to apply this change.
 ```
 
-- Each Composer plugin the provider asks to allow is named on its own line before the diff, so a plugin is never allowed
-  without being shown.
+- Each Composer plugin the change allows is named on its own line before the diff, also one that a layer turns on where
+  the layer it replaces turned it off, so a plugin is never allowed without being shown.
 - With `--yes` the command writes `composer.json`, prints
   `[scaffold] Updated composer.json; run "composer update --lock" so composer.lock matches it.` and then runs `sync`.
   When the provider adds packages to `require` or `require-dev`, the line is only `[scaffold] Updated composer.json.`: a
@@ -473,8 +481,11 @@ $ vendor/bin/scaffold add acme/layer
 
 `add` exits with `1` when the package is not installed, declares no scaffold manifest, has an invalid manifest, the
 selection breaks a rule of the [layers](providers.md#layers-several-variants-in-one-provider), it extends a provider
-that is not allowed, `allowed-packages` is not a list, the change would leave a provider that a run cannot apply, or the
-sync fails. A provider that is already listed and contributes nothing new prints a notice and exits with `0`.
+that is not allowed, `allowed-packages` is not a list, the change would leave a provider that a run cannot apply, it
+changes the selection of an allowed provider while another allowed provider is not installed or cannot be read (as
+[`remove`](#remove) refuses), or the sync fails. A first `add` of a provider takes nothing back, so it is applied in
+that case; the next run writes the files the failing provider held back. A provider that is already listed and
+contributes nothing new prints a notice and exits with `0`.
 
 When the record cannot be written to `scaffold-lock.json`, `add` writes `composer.json` back as it was, syncs nothing,
 reports the error on stderr and exits with `1`: nothing changed, so run it again once the lock can be written. Should
@@ -509,8 +520,13 @@ and writes nothing; with `--yes` it writes `composer.json`, updates the record i
 - A value you changed stays and is named, for you to review:
   `[scaffold] composer.json still holds "scripts.test", which "acme/layer" contributes; review it by hand.` A list item
   you changed is yours: it stays, without a notice.
-- Nothing is taken back while another allowed provider is not installed or cannot be read, since it may need any of it;
-  each contributed value the project still holds is named instead.
+- While another allowed provider is not installed or cannot be read, `remove` refuses and changes nothing, since that
+  provider may need any of it; once it can be read, `remove` takes back what it would have taken back:
+
+  ```text
+  [scaffold] "acme/layer" cannot change while "acme/base" is allowed but not installed or cannot be read, since it may need what "acme/layer" contributes; run "composer require acme/base" or repair its manifest, or check extra.scaffold.allowed-packages, then run the command again.
+  ```
+
 - A provider added before scaffold `0.6.0` has no record: its contributions stay, and each one the project still holds
   is named.
 - A requirement taken back leaves its package installed, and `composer update --lock` would not uninstall it. The line
@@ -538,7 +554,8 @@ vendor/bin/scaffold remove acme/starter-runtime --layer=vscode --yes
 - What the provider contributes to `composer.json` is taken back by the rules above and merged again with the layers
   that stay, as one `add` of them would leave it: an entry only the dropped layer gave goes, a value it gave a key the
   provider declares too is replaced by the value of the provider, and an entry it replaced is written again. A value you
-  changed stays and is named.
+  changed stays and is named. A plugin that is allowed again is named before the diff, as `add` names it, and a package
+  that is required with another constraint is named on stderr with the `composer update` to run.
 - It refuses, and changes nothing, when the layers that stay could not be applied, such as two layers that would ship
   one file on a mode they cannot stack on, with the error a run would report.
 - It refuses, and changes nothing, when another layer the project takes requires the group of the layer, when the
@@ -555,10 +572,11 @@ To take another layer of a group, use [`add`](#add): it replaces the layer of th
 drops a layer without a replacement, so it keeps refusing when that would leave the selection invalid.
 
 `remove` exits with `1` when the package is not in `allowed-packages`, another allowed provider extends it (remove that
-one first), a layer cannot be dropped as listed above or the manifest of its provider cannot be loaded, `composer.json`
-holds a number beyond the range PHP can represent (it could not be written back unchanged), or the sync fails. When the
-record in `scaffold-lock.json` cannot be updated, `remove` writes `composer.json`, and the files it took lines out of,
-back as they were and syncs nothing, as [`add`](#add) does, so the provider stays allowed and `remove` can run again.
+one first), another allowed provider is not installed or cannot be read, a layer cannot be dropped as listed above or
+the manifest of its provider cannot be loaded, `composer.json` holds a number beyond the range PHP can represent (it
+could not be written back unchanged), or the sync fails. When the record in `scaffold-lock.json` cannot be updated,
+`remove` writes `composer.json`, and the files it took lines out of, back as they were and syncs nothing, as
+[`add`](#add) does, so the provider stays allowed and `remove` can run again.
 
 ## Typical workflow
 

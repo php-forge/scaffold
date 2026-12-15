@@ -54,9 +54,9 @@ constraint of such a provider to `^0.7` when it starts using them.
 
 In 0.6, `vendor/bin/scaffold remove <package>` left the lines the provider had added to an `append` or `prepend` file
 that another allowed provider also ships. From 0.7.0 those lines go, unless another allowed provider ships them too, as
-`remove --layer` takes out the lines of a layer: your lines stay, and so does a line of yours that is identical to one
-of the provider, since the two cannot be told apart. Run `remove` without `--yes` first: the plan shows the diff of each
-of those files. A file only the removed provider shipped is still an orphan for `prune`.
+`remove --layer` takes out the lines of a layer: your lines stay, except a line of yours that is identical to one of the
+provider, which goes with it, since the two cannot be told apart. Run `remove` without `--yes` first: the plan shows the
+diff of each of those files. A file only the removed provider shipped is still an orphan for `prune`.
 
 `scaffold-lock.json` is deleted, instead of written with nothing in it, when a write would leave it recording nothing,
 as `prune --force` does after the last provider is removed. Commit the deletion.
@@ -74,6 +74,27 @@ fail where `status --exit-code` passed and pass where it failed. From 0.7.0 both
   it. Take the provider version with `reapply <file> --force`, or keep yours with `eject <file> --yes`.
 - An unmodified `replace` file that differs from its stub is `outdated` even when the stub did not change since the last
   run, because the next run rewrites it.
+
+### `remove` waits for a provider that cannot be read
+
+In 0.6, `vendor/bin/scaffold remove <package>` took nothing back from `composer.json` while another allowed provider was
+not installed or could not be read, named every contribution the project still held, and removed the provider, leaving
+those values for you to review. From 0.7.0 it refuses and changes nothing:
+
+```text
+[scaffold] "acme/layer" cannot change while "acme/base" is allowed but not installed or cannot be read, since it may need what "acme/layer" contributes; run "composer require acme/base" or repair its manifest, or check extra.scaffold.allowed-packages, then run the command again.
+```
+
+Install or repair that provider, or take it out of `extra.scaffold.allowed-packages`, and run `remove` again: it then
+takes back what the provider contributed. `add` and `remove --layer` refuse a change of the selection of layers the same
+way; a first `add` of a provider is applied as before.
+
+### Commands that messages name quote their arguments
+
+A message that names a command to run writes a package, layer or file name the shell would split or expand in single
+quotes, so the command can be copied as it is: `scaffold eject 'my file.txt' --yes` where 0.6 printed
+`scaffold eject my file.txt --yes`. Names without such characters are written as before. A script that matches these
+messages for such names needs the quoted form.
 
 ### `MergeStrategy` gained `remove()`
 

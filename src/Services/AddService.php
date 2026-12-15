@@ -74,7 +74,7 @@ final class AddService
     ): int {
         if (!$context->isInstalled($package)) {
             $out->writeStderr(
-                Message::ADD_NOT_INSTALLED->getMessage($package, $package),
+                Message::ADD_NOT_INSTALLED->getMessage($package, Message::arguments($package)),
             );
 
             return ExitCode::Error->value;
@@ -100,12 +100,14 @@ final class AddService
             return ExitCode::Error->value;
         }
 
-        // A layer asked for takes the place of the one the project takes in its group, in one step.
+        // A layer asked for takes the place of the one the project takes in its group, in one step; a layer the
+        // provider no longer declares gives way too, as it could never be applied.
         $groups = array_map($catalog->group(...), $layers);
 
         $kept = array_filter(
             $allowed ? $selected : [],
-            static fn(string $layer): bool => !in_array($catalog->group($layer), $groups, true),
+            static fn(string $layer): bool => array_key_exists($layer, $catalog->groups)
+                && !in_array($catalog->group($layer), $groups, true),
         );
 
         $selection = $catalog->order($layers === [] ? $selected : [...$kept, ...$layers]);
@@ -135,7 +137,7 @@ final class AddService
         foreach ($manifest->extends as $base) {
             if ($base !== $package && !$context->config->isAllowed($base)) {
                 $out->writeStderr(
-                    Message::ADD_EXTENDS_NOT_ALLOWED->getMessage($package, $base, $base),
+                    Message::ADD_EXTENDS_NOT_ALLOWED->getMessage($package, $base, Message::arguments($base)),
                 );
 
                 return ExitCode::Error->value;
@@ -159,18 +161,36 @@ final class AddService
         $changes = $allowed && $ours instanceof stdClass && !self::selects($selected, $selection);
 
         if ($changes) {
-            [$contributed, $named, $elsewhere] = $record->reapply(
-                $package,
-                $ours,
-                $root->content,
-                $theirs,
-                $parts,
+            $remaining = ProviderContributions::readable(
                 ProviderContributions::remaining(
                     $context,
                     $loader,
                     ProviderContributions::manifests($context, $loader),
                     $package,
                 ),
+            );
+
+            // What a provider that cannot be read needs is unknown, so the selection stays until it can be.
+            if (is_string($remaining)) {
+                $out->writeStderr(
+                    Message::CONTRIBUTIONS_PROVIDER_UNREADABLE->getMessage(
+                        $package,
+                        $remaining,
+                        $package,
+                        Message::arguments($remaining),
+                    ),
+                );
+
+                return ExitCode::Error->value;
+            }
+
+            [$contributed, $named, $elsewhere] = $record->reapply(
+                $package,
+                $ours,
+                $root->content,
+                $theirs,
+                $parts,
+                $remaining,
             );
         } else {
             [$contributed, $elsewhere] = $record->merge($package, $ours, $root->content, $theirs, $parts);
@@ -240,7 +260,7 @@ final class AddService
         }
 
         // The lines the old selection added to `append` and `prepend` files go, and the new one merges again.
-        $files = $changes ? ProviderLines::changes($current, $next, $package, $context->projectRoot) : [];
+        $files = $changes ? $root->lines($current, $next, $package, $proposed->content) : [];
 
         foreach ($elsewhere as [$name, $held, $asked]) {
             $out->writeStdout(
@@ -248,7 +268,8 @@ final class AddService
             );
         }
 
-        foreach (self::plugins($before, $theirs) as $plugin) {
+        // A plugin the change allows is named, whether the provider adds it or the new selection turns it on.
+        foreach (ProviderContributions::plugins($before, $document) as $plugin) {
             $out->writeStdout(
                 Message::ADD_PLUGIN->getMessage($package, $plugin),
             );
@@ -271,6 +292,7 @@ final class AddService
 
         $required = self::required($before, $document);
         $released = self::required($document, $before);
+        $changed = ProviderContributions::changed($before, $document);
 
         // A write the lock cannot record is undone, or a later `add` would find nothing to add and the record would stay
         // lost.
@@ -284,7 +306,7 @@ final class AddService
                 $confirmed,
                 $out,
                 $decorated,
-                $required !== [] || $released !== [],
+                $required !== [] || $released !== [] || $changed !== [],
                 $commit,
                 $files,
             )
@@ -299,7 +321,7 @@ final class AddService
         // A requirement the old selection took leaves its package installed until Composer updates it.
         if ($released !== []) {
             $out->writeStderr(
-                Message::REMOVE_REQUIREMENTS_RELEASED->getMessage(implode(', ', $released), implode(' ', $released)),
+                Message::REMOVE_REQUIREMENTS_RELEASED->getMessage(implode(', ', $released), Message::arguments(...$released)),
             );
         }
 
@@ -307,6 +329,13 @@ final class AddService
         if ($required !== []) {
             $out->writeStdout(
                 Message::ADD_REQUIREMENTS_ADDED->getMessage(implode(', ', $required)),
+            );
+        }
+
+        // Nor are the versions a constraint the new selection gives asks for.
+        if ($changed !== []) {
+            $out->writeStdout(
+                Message::ROOT_REQUIREMENTS_CHANGED->getMessage(implode(', ', $changed), Message::arguments(...$changed)),
             );
         }
 
@@ -362,34 +391,6 @@ final class AddService
         $allowed = JsonMergeStrategy::at($document, 'extra', 'scaffold', 'allowed-packages');
 
         return is_array($allowed) && in_array($package, $allowed, true);
-    }
-
-    /**
-     * Returns the Composer plugins the provider asks to allow that the project does not list yet.
-     *
-     * @param mixed $ours Decoded `composer.json` of the project.
-     * @param mixed $theirs Decoded contributions of the provider.
-     *
-     * @return list<string> Plugin package names or patterns, in the order the provider declares them.
-     */
-    private static function plugins(mixed $ours, mixed $theirs): array
-    {
-        $asked = JsonMergeStrategy::at($theirs, 'config', 'allow-plugins');
-        $listed = JsonMergeStrategy::at($ours, 'config', 'allow-plugins') ?? new stdClass();
-
-        if (!$asked instanceof stdClass || !$listed instanceof stdClass) {
-            return [];
-        }
-
-        $plugins = [];
-
-        foreach (get_object_vars($asked) as $plugin => $allowed) {
-            if ($allowed === true && !array_key_exists($plugin, get_object_vars($listed))) {
-                $plugins[] = (string) $plugin;
-            }
-        }
-
-        return $plugins;
     }
 
     /**

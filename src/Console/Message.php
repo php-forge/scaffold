@@ -8,6 +8,11 @@ use PHPForge\Scaffold\Exception\LayerSelectionException;
 use PHPForge\Scaffold\MessageTemplate;
 use Throwable;
 
+use function array_map;
+use function implode;
+use function preg_match;
+use function str_replace;
+
 /**
  * Represents the message templates of the console output written by the scaffold plugin.
  */
@@ -99,6 +104,14 @@ enum Message: string
      * Error when the `--working-dir` directory does not exist.
      */
     case COMMAND_WORKING_DIR_NOT_FOUND = '[scaffold] Working directory "%s" does not exist.';
+
+    /**
+     * Error when a change would take back what a provider contributes while another allowed provider, which may need
+     * it, is not installed or cannot be read.
+     */
+    case CONTRIBUTIONS_PROVIDER_UNREADABLE = '[scaffold] "%s" cannot change while "%s" is allowed but not installed or '
+        . 'cannot be read, since it may need what "%s" contributes; run "composer require %s" or repair its manifest, '
+        . 'or check extra.scaffold.allowed-packages, then run the command again.';
 
     /**
      * Notice when applying the provider would create an empty file.
@@ -475,6 +488,13 @@ enum Message: string
     case ROOT_CONFIRMATION_REQUIRED = '[scaffold] Nothing was written. Run with --yes to apply this change.';
 
     /**
+     * Last line of a change that gives a package the project requires another constraint, which the installed version
+     * may not match, naming the update that installs one that does.
+     */
+    case ROOT_REQUIREMENTS_CHANGED = '[scaffold] composer.json requires %s with another constraint; run "composer update '
+        . '%s" so Composer installs a version that matches it.';
+
+    /**
      * Notice after the root `composer.json` is written.
      */
     case ROOT_UPDATED = '[scaffold] Updated %s; run "composer update --lock" so composer.lock matches it.';
@@ -589,6 +609,14 @@ enum Message: string
         . '"%s" out of the selection of "%s".';
 
     /**
+     * Hint after a selection a provider cannot honour, when the layer at fault is the only one the project takes of a
+     * provider that ships its files only through layers, so dropping it is refused: it names the `add` that puts one of
+     * the layers listed in its place.
+     */
+    case SCAFFOLD_SELECTION_REPLACE = '[scaffold] Run "vendor/bin/scaffold add %s --layer=<name> --yes" with one of %s to '
+        . 'take the place of the layer "%s" in the selection of "%s".';
+
+    /**
      * Summary line of a scaffold run.
      */
     case SCAFFOLD_SUMMARY = '[scaffold] %s%s.';
@@ -596,8 +624,8 @@ enum Message: string
     /**
      * Warning when an untracked existing file is overwritten.
      */
-    case SCAFFOLD_UNTRACKED_OVERWRITTEN = 'Overwrote untracked existing file "%1$s"; review it with git diff or run '
-        . '"scaffold eject %1$s --yes" to keep your version.';
+    case SCAFFOLD_UNTRACKED_OVERWRITTEN = 'Overwrote untracked existing file "%s"; review it with git diff or run '
+        . '"scaffold eject %s --yes" to keep your version.';
 
     /**
      * Warning when a user-modified `replace` file is skipped.
@@ -656,6 +684,27 @@ enum Message: string
     case SYNC_NO_ALLOWED_PACKAGES = '[scaffold] No allowed-packages configured. Nothing to sync.';
 
     /**
+     * Returns `$values` as arguments of a POSIX shell command a message names, separated by a space: each as it is
+     * when the shell would neither split nor expand it, such as a package name, and single quoted otherwise.
+     *
+     * @param string ...$values Values of the arguments, such as package, layer or file names.
+     *
+     * @return string Arguments to write in the command.
+     */
+    public static function arguments(string ...$values): string
+    {
+        return implode(
+            ' ',
+            array_map(
+                static fn(string $value): string => preg_match('#^[A-Za-z0-9_./:@%+=,-]+$#', $value) === 1
+                    ? $value
+                    : "'" . str_replace("'", "'\\''", $value) . "'",
+                $values,
+            ),
+        );
+    }
+
+    /**
      * Returns the hint that names the command repairing the selection of a provider, when `$failure` comes from a
      * selection of layers the provider cannot honour.
      *
@@ -666,8 +715,25 @@ enum Message: string
      */
     public static function repair(Throwable $failure, string $package): string|null
     {
-        return $failure instanceof LayerSelectionException
-            ? self::SCAFFOLD_SELECTION_REPAIR->getMessage($package, $failure->layer, $failure->layer, $package)
-            : null;
+        if (!$failure instanceof LayerSelectionException) {
+            return null;
+        }
+
+        // Dropping the only layer of a provider that ships its files only through layers is refused: one replaces it.
+        if ($failure->replacements !== []) {
+            return self::SCAFFOLD_SELECTION_REPLACE->getMessage(
+                self::arguments($package),
+                implode(', ', array_map(self::arguments(...), $failure->replacements)),
+                $failure->layer,
+                $package,
+            );
+        }
+
+        return self::SCAFFOLD_SELECTION_REPAIR->getMessage(
+            self::arguments($package),
+            self::arguments($failure->layer),
+            $failure->layer,
+            $package,
+        );
     }
 }

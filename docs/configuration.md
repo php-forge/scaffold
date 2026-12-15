@@ -122,6 +122,12 @@ project takes of it, or to the list of layers it takes when the provider puts it
   stops the run with a message that names the layers. When one selected layer is the cause, as after a provider update
   that removes or regroups a layer, the next line names the command that takes it out:
   `[scaffold] Run "vendor/bin/scaffold remove acme/starter-runtime --layer=tailwind --yes" to take the layer "tailwind" out of the selection of "acme/starter-runtime".`
+  When that layer is the only one the project takes of a provider that ships its files only through layers, `remove`
+  would refuse to drop it, so the line names the `add` that puts another in its place, with the layers that can be taken
+  on their own:
+  `[scaffold] Run "vendor/bin/scaffold add acme/starter-runtime --layer=<name> --yes" with one of nginx, frankenphp to take the place of the layer "tailwind" in the selection of "acme/starter-runtime".`
+  A name the shell would split or expand is single quoted in the command, as in `--layer='front end'`, and so is a file
+  name in every command a message names.
 - Changing the selection changes the files: what only an old layer shipped becomes an orphan, to review with `prune`.
 - `vendor/bin/scaffold add <package> --layer=<name>` writes one layer as its name and several as a list, in place of the
   layer the project takes in the same group; `remove <package> --layer=<name>` takes one out (see

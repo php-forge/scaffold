@@ -160,7 +160,7 @@ final class ContributionRecordTest
     /**
      * Ensures taking back follows what the project changed and what the other providers record or contribute.
      *
-     * @param array<string, string|null> $remaining Contributions of the remaining providers as JSON, keyed by name.
+     * @param array<string, string> $remaining Contributions of the remaining providers as JSON, keyed by name.
      * @param list<string> $named Dotted paths expected to be named.
      */
     #[DataProvider(ContributionRecordProvider::class . '::takenBack')]
@@ -183,10 +183,10 @@ final class ContributionRecordTest
                 'p/a',
                 $current,
                 array_map(
-                    static function (string|null $json): stdClass|null {
-                        $contributions = $json === null ? null : self::decode($json);
+                    static function (string $json): stdClass {
+                        $contributions = self::decode($json);
 
-                        return $contributions instanceof stdClass ? $contributions : null;
+                        return $contributions instanceof stdClass ? $contributions : new stdClass();
                     },
                     $remaining,
                 ),

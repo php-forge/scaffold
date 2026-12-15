@@ -103,6 +103,49 @@ final class PathValidatorProvider
     }
 
     /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function canonicalPaths(): iterable
+    {
+        yield 'canonical path' => [
+            'a.txt',
+            'a.txt',
+        ];
+        yield 'leading dot segment' => [
+            './a.txt',
+            'a.txt',
+        ];
+        yield 'empty segment' => [
+            'config//web.php',
+            'config/web.php',
+        ];
+        yield 'inner dot segment and trailing separator' => [
+            'docs/./b.md/',
+            'docs/b.md',
+        ];
+        yield 'backslash is part of the name' => [
+            'assets/./a\\b.txt',
+            'assets/a\\b.txt',
+        ];
+        yield 'absolute path is unchanged' => [
+            '/etc//./x',
+            '/etc//./x',
+        ];
+        yield 'dot file' => [
+            '.gitignore',
+            '.gitignore',
+        ];
+        yield 'root with separator' => [
+            './',
+            '.',
+        ];
+        yield 'root' => [
+            '.',
+            '.',
+        ];
+    }
+
+    /**
      * @return iterable<string, array{string, bool, bool}>
      */
     public static function paths(): iterable
