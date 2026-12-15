@@ -113,7 +113,9 @@ name whatever the layer.
 What the project gets is the body of the provider with the selected layer laid over it:
 
 - `copy`, `exclude`, `extends` and `remove` of the layer follow the ones of the provider.
-- An entry of `modes` or `merge`, or a section of `composer`, replaces the entry of the provider with the same name.
+- An entry of `modes` or `merge`, or a section of `composer`, replaces the entry of the provider with the same name. A
+  pattern is one name whatever its spelling, `./.gitignore` or `.gitignore`; when one body spells it twice, the first
+  spelling counts.
 - `summary` (a string), `requires-tools` (a list of executable names) and `recommended` (`true` or `false`) describe the
   layer to a tool that offers the choice; scaffold checks their shape and does nothing else with them. A provider
   recommends at most one layer of each group, the one a chooser offers already selected; a project still gets a layer

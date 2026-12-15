@@ -120,7 +120,8 @@ final class ManifestSchema
      * over it in declaration order, and without the `layers` key.
      *
      * The lists of a layer (`copy`, `exclude`, `extends`, `remove`) follow the ones laid before it; an entry of its
-     * maps (`modes`, `merge`, a `composer` section) replaces the entry with the same name. Two selected layers that
+     * maps (`modes`, `merge`, a `composer` section) replaces the entry with the same name, a `modes` or `merge` entry
+     * whatever the spelling of its pattern, where the first spelling a body declares counts. Two selected layers that
      * declare one pattern of `modes` or `merge` must give it the same value. The shape of every layer is validated,
      * selected or not; whether the paths of a layer exist is checked only when the selection is expanded.
      *
@@ -497,10 +498,55 @@ final class ManifestSchema
             $base[$key] = match (true) {
                 !is_array($own) || !is_array($value) => $value,
                 in_array($key, self::LIST_KEYS, true) => [...$own, ...$value],
-                // `modes`, `merge` and `composer` are maps: an entry of the layer replaces the one with its name.
-                // `array_replace` keeps a name PHP stores as an integer key, such as the destination "123".
+                $key === 'modes' || $key === 'merge' => self::replace($own, $value),
+                // A `composer` section of the layer replaces the one with its name. `array_replace` keeps a name PHP
+                // stores as an integer key.
                 default => array_replace($own, $value),
             };
+        }
+
+        return $base;
+    }
+
+    /**
+     * Lays the `modes` or `merge` map of a layer over the one built so far, by pattern whatever its spelling, as
+     * {@see self::validateEnumMap()} reads them.
+     *
+     * The first spelling the layer declares replaces every entry with the same pattern, where the first of them stands,
+     * so a glob keeps its place among the others; a later spelling in the layer follows it, so it does not count. Every
+     * key is kept as written, for {@see self::validate()} to check.
+     *
+     * @param array<mixed> $base Map built so far.
+     * @param array<mixed> $layer Map of the layer.
+     *
+     * @return array<mixed> Map with the entries of the layer.
+     */
+    private static function replace(array $base, array $layer): array
+    {
+        $declared = [];
+
+        foreach ($layer as $pattern => $value) {
+            // PHP turns integer-like patterns ("123") into integer array keys.
+            $name = PathValidator::normalize((string) $pattern);
+
+            if (in_array($name, $declared, true)) {
+                $base[$pattern] = $value;
+
+                continue;
+            }
+
+            $declared[] = $name;
+            $composed = [];
+
+            foreach ($base as $held => $entry) {
+                if (PathValidator::normalize((string) $held) !== $name) {
+                    $composed[$held] = $entry;
+                } elseif (!array_key_exists($pattern, $composed)) {
+                    $composed[$pattern] = $value;
+                }
+            }
+
+            $base = $composed + [$pattern => $value];
         }
 
         return $base;

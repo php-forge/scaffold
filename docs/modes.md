@@ -218,8 +218,9 @@ merged in the order the providers are applied, with the strategy of the provider
   way, in the order the provider declares them, after the stubs of the providers applied before it. The lock records the
   provider, with the source of the last layer. Two layers that ship a destination in another mode stop the run.
 - A layer dropped with [`remove --layer`](console.md#remove) leaves in the file the lines it added, because `append` and
-  `prepend` never remove lines. Delete those lines by hand: the next run does not add them back, and the file stays
-  `synced`.
+  `prepend` never remove lines. Delete by hand the lines that no remaining layer or provider ships: the next run does
+  not add them back, and the file stays `synced`. A line that a kept layer or another provider also ships comes back on
+  the next run, and until then `status` reports the file `outdated`.
 
 ## prepend
 

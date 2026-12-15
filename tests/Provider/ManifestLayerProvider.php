@@ -14,6 +14,73 @@ use PHPForge\Scaffold\Tests\Manifest\ManifestLayerTest;
 final class ManifestLayerProvider
 {
     /**
+     * @return iterable<string, array{array<mixed>, list<string>, array<string, string>, array<string, string>}>
+     */
+    public static function composed(): iterable
+    {
+        yield 'second spelling of a pattern in a later layer' => [
+            [
+                'copy' => ['src'],
+                'layers' => [
+                    'x' => [
+                        'group' => 'one',
+                        'modes' => ['./stub.txt' => 'append'],
+                        'merge' => ['./a.json' => 'json'],
+                    ],
+                    'y' => [
+                        'group' => 'two',
+                        'modes' => [
+                            'stub.txt' => 'append',
+                            './stub.txt' => 'preserve',
+                            'c.txt' => 'prepend',
+                        ],
+                        'merge' => [
+                            'a.json' => 'json',
+                            './a.json' => 'text',
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'x',
+                'y',
+            ],
+            [
+                'stub.txt' => 'append',
+                'c.txt' => 'prepend',
+            ],
+            ['a.json' => 'json'],
+        ];
+        yield 'layer that spells the pattern of the provider otherwise' => [
+            [
+                'copy' => ['src'],
+                'modes' => [
+                    '*.txt' => 'preserve',
+                    './a.txt' => 'preserve',
+                    'b.txt' => 'replace',
+                ],
+                'merge' => ['./.env' => 'ini'],
+                'layers' => [
+                    'x' => [
+                        'modes' => [
+                            './*.txt' => 'append',
+                            'a.txt' => 'prepend',
+                        ],
+                        'merge' => ['.env' => 'text'],
+                    ],
+                ],
+            ],
+            ['x'],
+            [
+                '*.txt' => 'append',
+                'a.txt' => 'prepend',
+                'b.txt' => 'replace',
+            ],
+            ['.env' => 'text'],
+        ];
+    }
+
+    /**
      * @return iterable<string, array{array<mixed>, list<string>, bool, string}>
      */
     public static function rejected(): iterable
@@ -662,10 +729,7 @@ final class ManifestLayerProvider
             ],
             [
                 'copy' => ['src'],
-                'modes' => [
-                    '.gitignore' => 'append',
-                    './.gitignore' => 'append',
-                ],
+                'modes' => ['./.gitignore' => 'append'],
                 'merge' => ['.env' => 'text'],
             ],
         ];

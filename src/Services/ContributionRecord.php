@@ -231,16 +231,15 @@ final class ContributionRecord
      * An entry recorded for the layer leaves its record, and so does one recorded for the provider itself, by a
      * selection of one layer or before the project took several, unless the provider with the layers the project keeps
      * still contributes it: the record cannot tell which part of the provider wrote it. One that other names still
-     * record stays, recorded for them; one that a provider in `$remaining` contributes stays, recorded for the first
-     * such provider. The rest is taken back as {@see self::takeBack()} does.
+     * record stays, recorded for them; one that the provider with the kept layers, or a provider in `$remaining`,
+     * contributes stays, recorded for the first of them. The rest is taken back as {@see self::takeBack()} does.
      *
      * @param string $provider Composer package name of the provider.
      * @param string $layer Layer of the provider the project drops.
      * @param stdClass $document Decoded `composer.json` of the project; changed in place.
      * @param stdClass $kept Decoded contributions of the provider with the layers the project keeps, keyed by section.
-     * @param array<string, stdClass|null> $remaining Contributions of the provider with the layers the project keeps,
-     * and of every other provider the project allows, keyed by name; `null` for one whose contributions cannot be
-     * read.
+     * @param array<string, stdClass|null> $remaining Contributions of every other provider the project allows, keyed by
+     * name; `null` for one whose contributions cannot be read.
      *
      * @return list<string> Dotted paths of the values the project still holds, in the order of the record.
      */
@@ -252,6 +251,12 @@ final class ContributionRecord
         array $remaining,
     ): array {
         $apply = !in_array(null, $remaining, true);
+
+        // What the provider still contributes with the layers that stay is recorded for the provider itself.
+        $remaining = [
+            $provider => $kept,
+            ...$remaining,
+        ];
 
         $owner = self::owner($provider, $layer);
 
@@ -276,7 +281,10 @@ final class ContributionRecord
             $providers = $providers === [] ? self::contributor($entry, $remaining) : $providers;
 
             if ($providers !== []) {
-                $entries[] = [...$entry, 'providers' => $providers];
+                $entries[] = [
+                    ...$entry,
+                    'providers' => $providers,
+                ];
             } elseif (!$this->undo($document, $entry, $apply)) {
                 $named[] = implode('.', $entry['path']);
             }
@@ -597,6 +605,7 @@ final class ContributionRecord
     private function undo(stdClass $document, array $entry, bool $apply): bool
     {
         $path = $entry['path'];
+
         $key = array_pop($path);
 
         $parent = JsonMergeStrategy::at($document, ...$path);

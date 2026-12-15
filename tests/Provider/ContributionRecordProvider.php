@@ -555,6 +555,7 @@ final class ContributionRecordProvider
                 {"path": ["scripts", "s6"], "value": "f", "providers": ["p/a#x"]},
                 {"path": ["scripts", "s7"], "value": "g", "providers": ["p/a#x"]},
                 {"path": ["scripts", "s8"], "value": "h", "providers": ["p/a"]},
+                {"path": ["scripts", "s9"], "value": "k", "providers": ["p/a#x"]},
                 {"path": ["require", "x/r"], "value": "^1.0", "providers": ["p/a#x", "p/b"]},
                 {"path": ["extra", "tool"], "value": 1, "providers": ["p/a#x"]}
             ]
@@ -563,21 +564,23 @@ final class ContributionRecordProvider
         $document = <<<JSON
         {
             "require": {"x/r": "^1.0"},
-            "scripts": {"s1": "a", "s2": "b", "s3": "c", "s4": "d", "s5": "e", "s6": "f", "s7": "own", "s8": "mine"},
+            "scripts": {
+                "s1": "a", "s2": "b", "s3": "c", "s4": "d", "s5": "e", "s6": "f", "s7": "own", "s8": "mine", "s9": "k"
+            },
             "extra": {"tool": 1}
         }
         JSON;
-        $kept = '{"scripts": {"s4": "d"}}';
+        $kept = '{"scripts": {"s4": "d", "s9": "k"}}';
 
         yield 'entries of the layer and of its provider' => [
             $lock,
             $document,
             $kept,
             [
-                'p/a' => '{"scripts": {"s4": "d"}}',
                 'p/b' => '{"scripts": {"s6": "f"}}',
             ],
-            '{"require": {"x/r": "^1.0"}, "scripts": {"s2": "b", "s4": "d", "s6": "f", "s7": "own", "s8": "mine"}}',
+            '{"require": {"x/r": "^1.0"}, "scripts": {"s2": "b", "s4": "d", "s6": "f", "s7": "own", "s8": "mine", '
+            . '"s9": "k"}}',
             [
                 'scripts.s7',
                 'scripts.s8',
@@ -589,6 +592,7 @@ final class ContributionRecordProvider
                     {"path": ["scripts", "s2"], "value": "b", "providers": ["p/a#y"]},
                     {"path": ["scripts", "s4"], "value": "d", "providers": ["p/a"]},
                     {"path": ["scripts", "s6"], "value": "f", "providers": ["p/b"]},
+                    {"path": ["scripts", "s9"], "value": "k", "providers": ["p/a"]},
                     {"path": ["require", "x/r"], "value": "^1.0", "providers": ["p/b"]}
                 ]
             }
@@ -599,7 +603,6 @@ final class ContributionRecordProvider
             $document,
             $kept,
             [
-                'p/a' => '{"scripts": {"s4": "d"}}',
                 'p/b' => null,
             ],
             $document,
@@ -618,6 +621,7 @@ final class ContributionRecordProvider
                 "entries": [
                     {"path": ["scripts", "s2"], "value": "b", "providers": ["p/a#y"]},
                     {"path": ["scripts", "s4"], "value": "d", "providers": ["p/a"]},
+                    {"path": ["scripts", "s9"], "value": "k", "providers": ["p/a"]},
                     {"path": ["require", "x/r"], "value": "^1.0", "providers": ["p/b"]}
                 ]
             }

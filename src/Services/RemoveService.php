@@ -142,10 +142,7 @@ final class RemoveService
                         $layer,
                         $document,
                         $dropped['kept'],
-                        [
-                            $package => $dropped['kept'],
-                            ...$remaining,
-                        ],
+                        $remaining,
                     ),
                     ...$record->held($document, $dropped['contributions']),
                 ];

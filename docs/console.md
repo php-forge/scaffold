@@ -531,7 +531,8 @@ vendor/bin/scaffold remove acme/starter-runtime --layer=vscode --yes
 - The layer leaves `extra.scaffold.layer`; one layer left is written as its name, and no layer left takes the selection
   away. The sync then treats the files only that layer shipped as orphans, as above.
 - A file the layer added to in the `append` or `prepend` mode keeps the lines the layer added, because those modes never
-  remove lines (see [Several providers, one file](modes.md#several-providers-one-file)). Delete them by hand.
+  remove lines (see [Several providers, one file](modes.md#several-providers-one-file)). Delete by hand the ones that no
+  remaining layer or provider ships; a line that another one still ships comes back on the next run.
 - What `add` recorded for the layer is taken back by the rules above. An entry recorded for the provider itself, as
   `add` records what one selected layer writes, is taken back too, unless the provider with the layers that stay, or
   another allowed provider, still contributes it; a value you changed stays and is named.

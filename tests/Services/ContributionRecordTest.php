@@ -213,8 +213,7 @@ final class ContributionRecordTest
      * the provider with the kept layers no longer contributes, keeping what other names record or other contributions
      * hold, and naming a value the project changed.
      *
-     * @param array<string, string|null> $remaining Contributions of the provider with the kept layers and of the other
-     * providers as JSON, keyed by name.
+     * @param array<string, string|null> $remaining Contributions of the other providers as JSON, keyed by name.
      * @param list<string> $named Dotted paths expected to be named.
      */
     #[DataProvider(ContributionRecordProvider::class . '::takenBackLayer')]
