@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix!: `add` names a new package once, and `reapply` reports a file whose bytes do not change as already up to date, counted as unchanged.
 - chore: update documentation and SVG for version `0.7`, including installation instructions and feature descriptions.
 - fix: `remove` of the last provider drops the empty `extra.scaffold`, `--version` falls back to `0.7.x-dev`, and `--force` help says what it does.
+- fix: `add` lists the provider before it merges the contributions, so `composer.json` keeps one key order whatever the route.
 
 ## 0.6.0 December 09, 2026
 
