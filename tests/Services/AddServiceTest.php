@@ -741,7 +741,7 @@ final class AddServiceTest
      * @param string $notices Expected requirement notices on stdout.
      * @param array<string, string>|null $require Expected `require` section.
      * @param array<string, string>|null $requireDev Expected `require-dev` section.
-     * @param string|false $added Expected stderr notice naming the new packages, or `false` when none is new.
+     * @param false|string $added Expected stderr notice naming the new packages, or `false` when none is new.
      */
     #[DataProvider(AddServiceProvider::class . '::requirements')]
     public function requirementsAreWrittenOnceAndNamedForComposer(
