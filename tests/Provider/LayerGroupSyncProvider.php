@@ -89,6 +89,31 @@ final class LayerGroupSyncProvider
             ['nginx-fpm'],
             '{"p\\/runtime":["nginx-fpm","vscode"]}',
         ];
+        yield 'layer the provider no longer declares, beside two layers it put in one group' => [
+            [
+                'nginx' => self::layer('nginx', 'runtime'),
+                'a' => self::layer('a', 'ide', ['runtime']),
+                'b' => self::layer('b', 'ide', ['runtime']),
+            ],
+            false,
+            [
+                'gone',
+                'a',
+                'b',
+            ],
+            ConsoleMessage::SCAFFOLD_SELECTION_COMPLETE->getMessage(
+                'p/runtime',
+                '--layer=<runtime> --layer=<ide>',
+                'p/runtime',
+                'runtime (nginx), ide (a, b)',
+            ),
+            'add',
+            [
+                'nginx',
+                'a',
+            ],
+            '{"p\\/runtime":["nginx","a"]}',
+        ];
         yield 'layer the provider no longer declares, which the rest does not need' => [
             [
                 'nginx' => self::layer('nginx', 'runtime'),
@@ -104,6 +129,27 @@ final class LayerGroupSyncProvider
             'remove',
             ['old'],
             '{"p\\/runtime":["nginx","vscode"]}',
+        ];
+        yield 'layer the provider no longer declares, beside a layer without a group' => [
+            [
+                'tools' => [
+                    'copy' => [
+                        [
+                            'from' => 'tools.txt',
+                            'to' => 'tools.txt',
+                        ],
+                    ],
+                ],
+            ],
+            false,
+            [
+                'gone',
+                'tools',
+            ],
+            ConsoleMessage::SCAFFOLD_SELECTION_REPAIR->getMessage('p/runtime', 'gone', 'gone', 'p/runtime'),
+            'remove',
+            ['gone'],
+            '{"p\\/runtime":"tools"}',
         ];
         yield 'group named by a number' => [
             [

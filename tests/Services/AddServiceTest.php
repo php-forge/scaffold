@@ -813,7 +813,7 @@ final class AddServiceTest
                 $exitCode,
                 strstr($out->stdoutBuffer, '--- a/composer.json', true),
                 is_array($manifest) ? [$manifest['require'] ?? null, $manifest['require-dev'] ?? null] : null,
-                strstr($out->stdoutBuffer, '[scaffold] composer.json requires'),
+                strstr($out->stderrBuffer, '[scaffold] composer.json requires'),
                 file_get_contents("{$this->tempDir}/r.txt"),
                 [
                     str_contains(
@@ -898,7 +898,7 @@ final class AddServiceTest
             [
                 $exitCode,
                 is_array($manifest) ? [$manifest['require'] ?? null, $manifest['require-dev'] ?? null] : null,
-                strstr($out->stdoutBuffer, '[scaffold] composer.json requires'),
+                strstr($out->stderrBuffer, '[scaffold] composer.json requires'),
             ],
             [
                 0,

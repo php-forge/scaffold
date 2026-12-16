@@ -285,7 +285,7 @@ The keys scaffold knows are checked once, when the lock is read: a destination o
 `..`, `.` or empty segments, a missing `hash`, `provider`, `source` or `mode`, an unknown `mode` or `merge`, a provider
 without a string `version` and `path`, or a `composer` record that is not the one `add` writes is one error that names
 the file and the key, such as
-`Lock file "/app/scaffold-lock.json" is not valid: files.a.txt.mode must be append, prepend, preserve or replace.` The
+`Lock file "/app/scaffold-lock.json" is not valid: files."a.txt".mode must be append, prepend, preserve or replace.` The
 command stops there and writes nothing.
 
 ## Composer events

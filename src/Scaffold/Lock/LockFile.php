@@ -375,7 +375,7 @@ final class LockFile
      *
      * @param array<mixed> $lock Decoded lock.
      *
-     * @return array{string, string}|null Key path, such as `files.a.txt.mode`, and what the key must hold; `null`
+     * @return array{string, string}|null Key path, such as `files."a.txt".mode`, and what the key must hold; `null`
      * when both maps are valid.
      */
     private static function problem(array $lock): array|null
@@ -405,11 +405,11 @@ final class LockFile
         foreach ($files as $destination => $entry) {
             // PHP turns integer-like destinations ("123") into integer array keys.
             if (!self::isRelative((string) $destination)) {
-                return ["files.{$destination}", self::RELATIVE];
+                return ["files.\"{$destination}\"", self::RELATIVE];
             }
 
             if (!is_array($entry)) {
-                return ["files.{$destination}", 'an object'];
+                return ["files.\"{$destination}\"", 'an object'];
             }
 
             // An optional key that is absent is valid.
@@ -429,7 +429,7 @@ final class LockFile
             $key = array_search(false, $valid, true);
 
             if ($key !== false) {
-                return ["files.{$destination}.{$key}", self::ENTRY[$key]];
+                return ["files.\"{$destination}\".{$key}", self::ENTRY[$key]];
             }
         }
 

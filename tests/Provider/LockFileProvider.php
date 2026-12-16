@@ -114,32 +114,32 @@ final class LockFileProvider
         ];
         yield 'absolute destination' => [
             ['files' => ['/etc/passwd' => $entry]],
-            'files./etc/passwd',
+            'files."/etc/passwd"',
             $relative,
         ];
         yield 'destination with a traversal' => [
             ['files' => ['a/../../b.txt' => $entry]],
-            'files.a/../../b.txt',
+            'files."a/../../b.txt"',
             $relative,
         ];
         yield 'destination with a dot segment' => [
             ['files' => ['./a.txt' => $entry]],
-            'files../a.txt',
+            'files."./a.txt"',
             $relative,
         ];
         yield 'destination with an empty segment' => [
             ['files' => ['a//b.txt' => $entry]],
-            'files.a//b.txt',
+            'files."a//b.txt"',
             $relative,
         ];
         yield 'destination is the project root' => [
             ['files' => ['.' => $entry]],
-            'files..',
+            'files."."',
             $relative,
         ];
         yield 'entry is a string' => [
             ['files' => ['a.txt' => 'sha256:a']],
-            'files.a.txt',
+            'files."a.txt"',
             'an object',
         ];
         yield 'entry without hash' => [
@@ -152,7 +152,7 @@ final class LockFileProvider
                     ],
                 ],
             ],
-            'files.a.txt.hash',
+            'files."a.txt".hash',
             'a string',
         ];
         yield 'provider of an entry is a number' => [
@@ -164,7 +164,7 @@ final class LockFileProvider
                     ],
                 ],
             ],
-            'files.a.txt.provider',
+            'files."a.txt".provider',
             'a string',
         ];
         yield 'source with a traversal' => [
@@ -176,7 +176,7 @@ final class LockFileProvider
                     ],
                 ],
             ],
-            'files.a.txt.source',
+            'files."a.txt".source',
             $relative,
         ];
         yield 'source is a number' => [
@@ -188,7 +188,7 @@ final class LockFileProvider
                     ],
                 ],
             ],
-            'files.a.txt.source',
+            'files."a.txt".source',
             $relative,
         ];
         yield 'unknown mode' => [
@@ -200,7 +200,7 @@ final class LockFileProvider
                     ],
                 ],
             ],
-            'files.a.txt.mode',
+            'files."a.txt".mode',
             'append, prepend, preserve or replace',
         ];
         yield 'unknown merge strategy' => [
@@ -212,7 +212,7 @@ final class LockFileProvider
                     ],
                 ],
             ],
-            'files.a.txt.merge',
+            'files."a.txt".merge',
             'ini, json, list or text',
         ];
         yield 'stub-hash is null' => [
@@ -224,7 +224,7 @@ final class LockFileProvider
                     ],
                 ],
             ],
-            'files.a.txt.stub-hash',
+            'files."a.txt".stub-hash',
             'a string',
         ];
         yield 'ejected is a string' => [
@@ -236,7 +236,7 @@ final class LockFileProvider
                     ],
                 ],
             ],
-            'files.a.txt.ejected',
+            'files."a.txt".ejected',
             'true or false',
         ];
         yield 'adopted is a number' => [
@@ -248,7 +248,7 @@ final class LockFileProvider
                     ],
                 ],
             ],
-            'files.a.txt.adopted',
+            'files."a.txt".adopted',
             'true or false',
         ];
         yield 'composer is a string' => [

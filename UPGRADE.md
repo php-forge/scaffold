@@ -77,15 +77,15 @@ the lock is checked when it is read, and a key that does not hold what scaffold 
 every command before anything is written, with one error that names the key:
 
 ```text
-Lock file "/app/scaffold-lock.json" is not valid: files.a.txt.mode must be append, prepend, preserve or replace.
-Lock file "/app/scaffold-lock.json" is not valid: files../a.txt must be a relative path without empty, "." or ".." segments.
+Lock file "/app/scaffold-lock.json" is not valid: files."a.txt".mode must be append, prepend, preserve or replace.
+Lock file "/app/scaffold-lock.json" is not valid: files."./a.txt" must be a relative path without empty, "." or ".." segments.
 ```
 
 A lock that scaffold wrote passes, also one from 0.2.x without `stub-hash` or from 0.5.1 without `composer`, and the
 keys scaffold does not know are kept as before. A lock written by 0.4.x or earlier for a provider whose manifest spells
 a path with `./` or `//` holds that spelling: run `composer install` with 0.6 once before you upgrade, or write the
-destination and its `source` in their canonical form. See the
-[configuration reference](docs/configuration.md#scaffold-lockjson).
+destination and its `source` in their canonical form. 0.6 leaves the `source` of an ejected file as it is: write that
+one by hand. See the [configuration reference](docs/configuration.md#scaffold-lockjson).
 
 ### A layer merges its `composer` sections with the provider's
 
@@ -149,6 +149,13 @@ A message that names a command to run writes a package, layer or file name the s
 quotes, so the command can be copied as it is: `scaffold eject 'my file.txt' --yes` where 0.6 printed
 `scaffold eject my file.txt --yes`. Names without such characters are written as before. A script that matches these
 messages for such names needs the quoted form.
+
+### `add` prints its requirement notices on stderr, and `reapply` reports a manifest that does not load
+
+In 0.6, `add` printed `composer.json requires new packages` and `composer.json requires ... with another constraint` on
+stdout. From 0.7.0 both lines go to stderr, with the other notices. In 0.6, `reapply` said nothing about an allowed
+provider whose manifest could not be loaded and exited with `0`. From 0.7.0 it prints the failure on stderr, as `status`
+and `diff` do, counts it as an error and exits with `1`; it still reapplies the files the lock records.
 
 ### `MergeStrategy` gained `remove()`
 

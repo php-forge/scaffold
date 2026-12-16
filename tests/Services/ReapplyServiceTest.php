@@ -404,7 +404,9 @@ final class ReapplyServiceTest
             ->track('a.txt', 'p/b')
             ->file('vendor/p/b/composer.json', '{broken');
 
-        $this->reapply($project, new BufferedOutputWriter(), 'a.txt');
+        $out = new BufferedOutputWriter();
+
+        $exitCode = $this->reapply($project, $out, 'a.txt');
 
         FileAssert::contentSame(
             "{$this->tempDir}/a.txt",
@@ -415,6 +417,16 @@ final class ReapplyServiceTest
             $project->lock()->read()['files']['a.txt']['provider'] ?? null,
             'p/b',
             'The lock must keep the recorded owner.',
+        );
+        Assert::same(
+            [$exitCode, $out->stderrBuffer, $out->stdoutBuffer],
+            [
+                1,
+                Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage('p/b', PhpMessageHelper::jsonError('{broken')) . PHP_EOL,
+                ConsoleMessage::REAPPLY_APPLIED->getMessage('a.txt') . PHP_EOL
+                . ExpectedSummary::reapply(1, 0, 0, 1) . PHP_EOL,
+            ],
+            'The manifest failure must be reported and counted as an error.',
         );
     }
 
@@ -672,7 +684,8 @@ final class ReapplyServiceTest
         );
         Assert::same(
             $out->stderrBuffer,
-            ConsoleMessage::REAPPLY_ORPHANED->getMessage('a.txt') . PHP_EOL,
+            Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage('p/a', PhpMessageHelper::jsonError('{broken')) . PHP_EOL
+            . ConsoleMessage::REAPPLY_ORPHANED->getMessage('a.txt') . PHP_EOL,
             'The file must be reported as orphaned.',
         );
     }
@@ -763,7 +776,11 @@ final class ReapplyServiceTest
         );
         Assert::same(
             $out->stderrBuffer,
-            ConsoleMessage::REAPPLY_STUB_NOT_FOUND->getMessage(
+            Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
+                'p/a',
+                Message::MANIFEST_COPY_ENTRY_NOT_FOUND->getMessage('stubs/first.txt', (string) realpath("{$this->tempDir}/vendor/p/a")),
+            ) . PHP_EOL
+            . ConsoleMessage::REAPPLY_STUB_NOT_FOUND->getMessage(
                 PathResolver::source((string) realpath("{$this->tempDir}/vendor/p/a"), 'stubs/first.txt'),
             ) . PHP_EOL,
             'Missing stub must be reported.',
@@ -771,7 +788,7 @@ final class ReapplyServiceTest
         Assert::same(
             $out->stdoutBuffer,
             ConsoleMessage::REAPPLY_APPLIED->getMessage('second.txt') . PHP_EOL
-            . ExpectedSummary::reapply(1, 0, 0, 1) . PHP_EOL,
+            . ExpectedSummary::reapply(1, 0, 0, 2) . PHP_EOL,
             "'second.txt' must still be reapplied.",
         );
     }
@@ -947,6 +964,34 @@ final class ReapplyServiceTest
         );
     }
 
+    public function providerThatIsNotInstalledReportsOnlyTheOrphan(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/a'])
+            ->installed([])
+            ->file('a.txt', "a\n")
+            ->track('a.txt', 'p/a');
+
+        $data = $project->lock()->read();
+
+        $data['providers']['p/a'] = [
+            'version' => '1.0.0',
+            'path' => '../outside-vendor',
+        ];
+
+        $project->lock()->write($data);
+
+        $out = new BufferedOutputWriter();
+
+        $this->reapply($project, $out);
+
+        Assert::same(
+            $out->stderrBuffer,
+            ConsoleMessage::REAPPLY_ORPHANED->getMessage('a.txt') . PHP_EOL,
+            'Only the orphan may be reported.',
+        );
+    }
+
     public function reapplySyncsTheExecutableBitOfTheStub(): void
     {
         if (DIRECTORY_SEPARATOR === '\\') {
@@ -1003,7 +1048,8 @@ final class ReapplyServiceTest
         );
         Assert::same(
             $out->stderrBuffer,
-            ConsoleMessage::REAPPLY_ORPHANED->getMessage('a.txt') . PHP_EOL,
+            Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage('p/a', PhpMessageHelper::jsonError('{broken')) . PHP_EOL
+            . ConsoleMessage::REAPPLY_ORPHANED->getMessage('a.txt') . PHP_EOL,
             'The file must be reported as orphaned.',
         );
     }
@@ -1220,11 +1266,11 @@ final class ReapplyServiceTest
     {
         $project = (new InspectionProject($this->tempDir))
             ->composer(['p/a'])
-            ->provider('p/a', ['a.txt' => "a\n", 'b.txt' => "b2\n"])
+            ->provider('p/a', ['a.txt' => "a\n", 'z.txt' => "b2\n"])
             ->file('a.txt', "a\n")
-            ->file('b.txt', "b1\n")
+            ->file('z.txt', "b1\n")
             ->track('composer.json', 'p/a')
-            ->track('b.txt', 'p/a');
+            ->track('z.txt', 'p/a');
 
         $out = new BufferedOutputWriter();
 
@@ -1243,9 +1289,9 @@ final class ReapplyServiceTest
         );
         Assert::same(
             $out->stdoutBuffer,
-            ConsoleMessage::REAPPLY_APPLIED->getMessage('b.txt') . PHP_EOL
+            ConsoleMessage::REAPPLY_APPLIED->getMessage('z.txt') . PHP_EOL
             . ExpectedSummary::reapply(1, 0, 0, 1) . PHP_EOL,
-            "'b.txt' must still be reapplied.",
+            "'z.txt' must still be reapplied.",
         );
     }
 

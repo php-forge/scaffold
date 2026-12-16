@@ -162,7 +162,7 @@ final class LayerRemovalComposerTest
                     Message::ADD_PLUGIN->getMessage('p/a', 'x/installer'),
                 ),
                 str_contains(
-                    $replaced->stdoutBuffer,
+                    $replaced->stderrBuffer,
                     Message::ROOT_REQUIREMENTS_CHANGED->getMessage('x/pkg, x/other', 'x/pkg x/other'),
                 ),
                 str_contains(

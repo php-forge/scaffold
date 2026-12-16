@@ -95,17 +95,23 @@ final class PathValidator
     /**
      * Validates that a destination path does not escape the project root.
      *
-     * @param string $destination Relative destination path without `..` segments, as the manifest and the lock
-     * declare it.
+     * @param string $destination Destination path without `..` segments, as the manifest and the lock declare it.
      * @param string $projectRoot Absolute path to the project root directory.
      *
-     * @throws RuntimeException when the project root does not exist, or the destination escapes the root through a
-     * symlink or is reserved.
+     * @throws RuntimeException when the project root does not exist, or the destination is absolute, escapes the root
+     * through a symlink or is reserved.
      *
      * @return string Canonical absolute path of the project root.
      */
     public function validateDestination(string $destination, string $projectRoot): string
     {
+        // A file name the expansion of a copied directory yields, such as 'C:a.txt', can be drive-qualified.
+        if (self::isAbsolute($destination)) {
+            throw new RuntimeException(
+                Message::PATH_ABSOLUTE->getMessage('destination', $destination),
+            );
+        }
+
         $this->assertNotReserved($destination, $projectRoot);
 
         $realRoot = realpath($projectRoot);
@@ -142,16 +148,22 @@ final class PathValidator
     /**
      * Validates that a source path does not escape the provider root.
      *
-     * @param string $source Relative source path without `..` segments, as the manifest and the lock declare it.
+     * @param string $source Source path without `..` segments, as the manifest and the lock declare it.
      * @param string $providerRoot Absolute path to the provider root inside vendor.
      *
-     * @throws RuntimeException when the provider root does not exist, or the source escapes the root through a
-     * symlink.
+     * @throws RuntimeException when the provider root does not exist, or the source is absolute or escapes the root
+     * through a symlink.
      *
      * @return string Canonical absolute path of the provider root.
      */
     public function validateSource(string $source, string $providerRoot): string
     {
+        if (self::isAbsolute($source)) {
+            throw new RuntimeException(
+                Message::PATH_ABSOLUTE->getMessage('source', $source),
+            );
+        }
+
         $realRoot = realpath($providerRoot);
 
         if ($realRoot === false) {
@@ -174,7 +186,8 @@ final class PathValidator
      *
      * @param FileMapping $mapping Mapping whose stubs are validated.
      *
-     * @throws RuntimeException when a provider root does not exist, or a source escapes its root through a symlink.
+     * @throws RuntimeException when a provider root does not exist, or a source is absolute or escapes its root
+     * through a symlink.
      */
     public function validateStubs(FileMapping $mapping): void
     {

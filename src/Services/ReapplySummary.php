@@ -15,7 +15,7 @@ use function implode;
 final class ReapplySummary
 {
     /**
-     * Number of entries skipped for an error.
+     * Number of errors: entries skipped for one, and providers whose manifest failed to load.
      */
     public int $errors = 0;
     /**
