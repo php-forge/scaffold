@@ -12,6 +12,7 @@ use RuntimeException;
 use stdClass;
 
 use function array_column;
+use function array_flip;
 use function array_intersect_key;
 use function array_key_exists;
 use function array_key_first;
@@ -454,42 +455,14 @@ final readonly class ManifestLoader
     }
 
     /**
-     * Reads and decodes the external manifest file named by `extra.scaffold.manifest`.
-     *
-     * @param mixed $manifestPath Raw `manifest` value, expected to be a non-empty relative path inside the provider.
-     * @param string $packageName Provider package name, used in error messages.
-     * @param string $packagePath Absolute path to the provider root.
-     *
-     * @throws RuntimeException when the path is invalid or the file is missing, unreadable, or not a JSON object.
-     * @throws \JsonException when the file is not valid JSON.
-     *
-     * @return array<mixed> Decoded manifest.
-     */
-    private function readExternal(mixed $manifestPath, string $packageName, string $packagePath): array
-    {
-        if (!is_string($manifestPath) || $manifestPath === '') {
-            throw new RuntimeException(
-                Message::MANIFEST_REFERENCE_EMPTY->getMessage($packageName),
-            );
-        }
-
-        if (PathValidator::isAbsolute($manifestPath) || PathValidator::hasTraversal($manifestPath)) {
-            throw new RuntimeException(
-                Message::MANIFEST_REFERENCE_NOT_RELATIVE->getMessage($packageName),
-            );
-        }
-
-        return $this->decodeFile("{$packagePath}/{$manifestPath}", $packageName, 'manifest file');
-    }
-
-    /**
      * Returns the manifest that the `extra` section of a provider declares, inline or in the file it names.
      *
      * @param array<mixed> $extra `extra` section of the provider package.
      * @param string $packageName Provider package name, used in error messages.
      * @param string $packagePath Absolute path to the provider root.
      *
-     * @throws RuntimeException when the manifest file is missing or unreadable, or its path is invalid.
+     * @throws RuntimeException when the manifest path is empty or not relative, or the file it names is missing,
+     * unreadable, or not a JSON object.
      * @throws \JsonException when the external manifest file is not valid JSON.
      *
      * @return array{manifest: array<mixed>, inline: bool}|null Raw manifest and whether it is the inline block, which
@@ -505,11 +478,27 @@ final readonly class ManifestLoader
 
         // The inline block may carry consumer-side keys ('manifest', 'allowed-packages', 'auto'); an external manifest
         // body may not.
-        $inline = !isset($scaffold['manifest']);
+        if (!isset($scaffold['manifest'])) {
+            return ['manifest' => $scaffold, 'inline' => true];
+        }
+
+        $manifestPath = $scaffold['manifest'];
+
+        if (!is_string($manifestPath) || $manifestPath === '') {
+            throw new RuntimeException(
+                Message::MANIFEST_REFERENCE_EMPTY->getMessage($packageName),
+            );
+        }
+
+        if (PathValidator::isAbsolute($manifestPath) || PathValidator::hasTraversal($manifestPath)) {
+            throw new RuntimeException(
+                Message::MANIFEST_REFERENCE_NOT_RELATIVE->getMessage($packageName),
+            );
+        }
 
         return [
-            'manifest' => $inline ? $scaffold : $this->readExternal($scaffold['manifest'], $packageName, $packagePath),
-            'inline' => $inline,
+            'manifest' => $this->decodeFile("{$packagePath}/{$manifestPath}", $packageName, 'manifest file'),
+            'inline' => false,
         ];
     }
 
@@ -537,14 +526,9 @@ final readonly class ManifestLoader
         }
 
         $declared = JsonMergeStrategy::at($scaffold, 'layers');
+        $fields = $declared instanceof stdClass ? get_object_vars($declared) : [];
 
-        $selected = [];
-
-        foreach ($declared instanceof stdClass ? get_object_vars($declared) : [] as $name => $body) {
-            if (in_array((string) $name, $layers, true)) {
-                $selected[$name] = $body;
-            }
-        }
+        $selected = array_intersect_key($fields, array_flip($layers));
 
         $sections = [];
 

@@ -169,11 +169,7 @@ final class ManifestExpander
      */
     private static function translate(string $source, string $sourcePrefix, string $destPrefix): string
     {
-        if ($sourcePrefix === '') {
-            return $destPrefix === '' ? $source : "{$destPrefix}/{$source}";
-        }
-
-        $tail = substr($source, strlen($sourcePrefix) + 1);
+        $tail = $sourcePrefix === '' ? $source : substr($source, strlen($sourcePrefix) + 1);
 
         return $destPrefix === '' ? $tail : "{$destPrefix}/{$tail}";
     }

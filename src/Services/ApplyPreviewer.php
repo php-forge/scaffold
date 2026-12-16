@@ -62,7 +62,7 @@ final readonly class ApplyPreviewer
                 $exists,
                 $current,
                 $stub,
-                userModified: $exists && $this->isUserModified($destPath, $entry),
+                userModified: $exists && Hasher::modified($destPath, $entry),
             ),
             FileMode::Preserve => new ApplyPreview(
                 $mapping,
@@ -84,28 +84,5 @@ final readonly class ApplyPreviewer
                 Stub::prepend($mapping, $exists ? $current : null),
             ),
         };
-    }
-
-    /**
-     * Returns whether an existing `replace` destination is adopted or differs from its recorded hash.
-     *
-     * @param string $destPath Absolute path to the existing destination.
-     * @param LockEntry|null $entry Lock entry of the destination, or `null` when it is untracked.
-     *
-     * @throws RuntimeException when the destination cannot be hashed.
-     *
-     * @return bool `true` when the tracked destination is adopted or changed since the last apply, `false` otherwise.
-     */
-    private function isUserModified(string $destPath, array|null $entry): bool
-    {
-        if ($entry === null) {
-            return false;
-        }
-
-        if (($entry['adopted'] ?? false) === true) {
-            return true;
-        }
-
-        return Hasher::hash($destPath) !== $entry['hash'];
     }
 }

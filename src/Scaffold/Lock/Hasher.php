@@ -12,6 +12,8 @@ use function hash;
 
 /**
  * Computes the `sha256:<hex>` hashes that `scaffold-lock.json` records for scaffolded files.
+ *
+ * @phpstan-import-type LockEntry from LockFile
  */
 final class Hasher
 {
@@ -39,5 +41,20 @@ final class Hasher
     public static function hash(string $absolutePath): string
     {
         return 'sha256:' . Filesystem::hash($absolutePath, Message::LOCK_HASH_FAILED->getMessage($absolutePath));
+    }
+
+    /**
+     * Returns whether a tracked destination is adopted or differs from its recorded hash; adopted is checked first.
+     *
+     * @param string $absolutePath Absolute path to the existing destination.
+     * @param LockEntry|null $entry Lock entry of the destination, or `null` when it is untracked.
+     *
+     * @throws RuntimeException when the destination cannot be hashed.
+     *
+     * @return bool `true` when the tracked destination is adopted or changed since the last apply, `false` otherwise.
+     */
+    public static function modified(string $absolutePath, array|null $entry): bool
+    {
+        return $entry !== null && (($entry['adopted'] ?? false) === true || self::hash($absolutePath) !== $entry['hash']);
     }
 }

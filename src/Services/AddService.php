@@ -37,14 +37,6 @@ use function sort;
 final class AddService
 {
     /**
-     * Sections of the root `composer.json` that require packages, each with the other one.
-     */
-    private const array REQUIREMENTS = [
-        'require' => 'require-dev',
-        'require-dev' => 'require',
-    ];
-
-    /**
      * Shows what adding `$package` changes in the root `composer.json`, and with `$confirmed` writes it and syncs the
      * project.
      *
@@ -92,27 +84,19 @@ final class AddService
         try {
             $providerRoot = $context->providerRoot($package)['root'];
             $catalog = $loader->layersFromPath($package, $providerRoot);
-        } catch (Throwable $e) {
-            $out->writeStderr(
-                ExceptionMessage::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($package, $e->getMessage()),
+
+            // A layer asked for takes the place of the one the project takes in its group, in one step; a layer the
+            // provider no longer declares gives way too, as it could never be applied.
+            $groups = array_map($catalog->group(...), $layers);
+
+            $kept = array_filter(
+                $allowed ? $selected : [],
+                static fn(string $layer): bool => array_key_exists($layer, $catalog->groups)
+                    && !in_array($catalog->group($layer), $groups, true),
             );
 
-            return ExitCode::Error->value;
-        }
+            $selection = $catalog->order($layers === [] ? $selected : [...$kept, ...$layers]);
 
-        // A layer asked for takes the place of the one the project takes in its group, in one step; a layer the
-        // provider no longer declares gives way too, as it could never be applied.
-        $groups = array_map($catalog->group(...), $layers);
-
-        $kept = array_filter(
-            $allowed ? $selected : [],
-            static fn(string $layer): bool => array_key_exists($layer, $catalog->groups)
-                && !in_array($catalog->group($layer), $groups, true),
-        );
-
-        $selection = $catalog->order($layers === [] ? $selected : [...$kept, ...$layers]);
-
-        try {
             $manifest = $loader->manifestFromPath($package, $providerRoot, $selection);
             $theirs = $loader->contributions($manifest, $providerRoot, $selection);
 
@@ -382,7 +366,7 @@ final class AddService
     {
         $names = [];
 
-        foreach (self::REQUIREMENTS as $section => $_) {
+        foreach (['require', 'require-dev'] as $section) {
             $next = JsonMergeStrategy::at($proposed, $section);
 
             if (!$next instanceof stdClass) {

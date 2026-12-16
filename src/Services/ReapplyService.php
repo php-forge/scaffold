@@ -247,23 +247,6 @@ final class ReapplyService
     }
 
     /**
-     * Returns whether an existing destination is adopted or differs from its recorded hash.
-     *
-     * @param string $destPath Absolute path to the destination.
-     * @param LockEntry $entry Lock entry of the destination.
-     *
-     * @throws RuntimeException when the destination cannot be hashed.
-     *
-     * @return bool `true` when the destination is a file that is adopted or changed since the last apply, `false`
-     * otherwise.
-     */
-    private static function isUserModified(string $destPath, array $entry): bool
-    {
-        return is_file($destPath)
-            && (($entry['adopted'] ?? false) === true || Hasher::hash($destPath) !== $entry['hash']);
-    }
-
-    /**
      * Builds the mapping of a lock entry.
      *
      * @param string $destination Destination path relative to the project root.
@@ -381,13 +364,11 @@ final class ReapplyService
         $validator = new PathValidator();
 
         if (!$context->config->isAllowed($entry['provider'])) {
-            $out->writeStderr(
+            return self::report(
+                $out,
+                $summary,
                 Message::COMMAND_PROVIDER_NOT_ALLOWED->getMessage($destination, $entry['provider']),
             );
-
-            $summary->errors++;
-
-            return null;
         }
 
         $providerRoot = $context->providerRoot($entry['provider'], $providerLock)['root'];
@@ -395,46 +376,32 @@ final class ReapplyService
         try {
             $validator->validateDestination($destination, $projectRoot);
         } catch (RuntimeException $e) {
-            $out->writeStderr(
+            return self::report(
+                $out,
+                $summary,
                 Message::REAPPLY_UNSAFE_ENTRY->getMessage($destination, $e->getMessage()),
             );
-
-            $summary->errors++;
-
-            return null;
         }
 
         if (!$force && ($entry['ejected'] ?? false) === true) {
-            $out->writeStderr(
-                Message::REAPPLY_EJECTED->getMessage($destination),
-            );
-            $summary->skip('ejected');
-
-            return null;
+            return self::report($out, $summary, Message::REAPPLY_EJECTED->getMessage($destination), 'ejected');
         }
 
         // While a provider fails to load, a missing mapping is an orphan only when the destination is taken away from
         // it by the project's `ignore` or by the `remove` of a later provider.
         if ($expected->mapping($destination) === null && !$expected->shipsUnknown($destination, $entry['provider'])) {
-            $out->writeStderr(
-                Message::REAPPLY_ORPHANED->getMessage($destination),
-            );
-            $summary->skip('orphaned');
-
-            return null;
+            return self::report($out, $summary, Message::REAPPLY_ORPHANED->getMessage($destination), 'orphaned');
         }
 
         try {
             // The source is validated after the orphan check: the root of an uninstalled provider does not exist.
             $validator->validateSource($entry['source'], $providerRoot);
         } catch (RuntimeException $e) {
-            $out->writeStderr(
+            return self::report(
+                $out,
+                $summary,
                 Message::REAPPLY_UNSAFE_ENTRY->getMessage($destination, $e->getMessage()),
             );
-
-            $summary->errors++;
-
-            return null;
         }
 
         $merge = !$force
@@ -443,22 +410,11 @@ final class ReapplyService
         $stubPath = PathResolver::source($providerRoot, $entry['source']);
 
         if (!$force && $entry['mode'] === FileMode::Preserve->value && is_file($destPath)) {
-            $out->writeStderr(
-                Message::REAPPLY_PRESERVE->getMessage($destination),
-            );
-            $summary->skip('preserve');
-
-            return null;
+            return self::report($out, $summary, Message::REAPPLY_PRESERVE->getMessage($destination), 'preserve');
         }
 
         if (!is_file($stubPath)) {
-            $out->writeStderr(
-                Message::REAPPLY_STUB_NOT_FOUND->getMessage($stubPath),
-            );
-
-            $summary->errors++;
-
-            return null;
+            return self::report($out, $summary, Message::REAPPLY_STUB_NOT_FOUND->getMessage($stubPath));
         }
 
         try {
@@ -478,19 +434,19 @@ final class ReapplyService
 
             $mapping = self::mapping($destination, $entry, $providerRoot, $merge, $stack);
 
-            if (!$merge && !$force && self::isUserModified($destPath, $entry)) {
+            if (!$merge && !$force && is_file($destPath) && Hasher::modified($destPath, $entry)) {
                 // An adopted file was never written by scaffold and a stacked one has no single stub: neither has a
                 // base to merge from.
                 if ($threeWay && ($entry['adopted'] ?? false) !== true && $mapping->stack === []) {
                     return $this->threeWay($mapping, $entry, $projectRoot, $destPath, $stubPath, $summary, $out, $dryRun);
                 }
 
-                $out->writeStderr(
+                return self::report(
+                    $out,
+                    $summary,
                     Message::REAPPLY_USER_MODIFIED->getMessage($destination),
+                    'user-modified',
                 );
-                $summary->skip('user-modified');
-
-                return null;
             }
 
             if ($dryRun) {
@@ -511,14 +467,34 @@ final class ReapplyService
                 ? $this->merge($mapping, $entry, $projectRoot, $summary, $out)
                 : $this->write($applier, $mapping, $entry, $projectRoot, $destPath, $summary, $out);
         } catch (Throwable $e) {
-            $out->writeStderr(
-                Message::REAPPLY_FAILED->getMessage($destination, $e->getMessage()),
-            );
-
-            $summary->errors++;
-
-            return null;
+            return self::report($out, $summary, Message::REAPPLY_FAILED->getMessage($destination, $e->getMessage()));
         }
+    }
+
+    /**
+     * Reports a file on stderr, counts it as an error or as a skip for `$skip`, and returns `null`, the entry a skipped
+     * or failed file records.
+     *
+     * @param OutputWriter $out Output sink.
+     * @param ReapplySummary $summary Run counters, updated in place.
+     * @param string $message Message to write.
+     * @param string|null $skip Skip reason, or `null` to count an error.
+     */
+    private static function report(
+        OutputWriter $out,
+        ReapplySummary $summary,
+        string $message,
+        string|null $skip = null,
+    ): null {
+        $out->writeStderr($message);
+
+        if ($skip === null) {
+            $summary->errors++;
+        } else {
+            $summary->skip($skip);
+        }
+
+        return null;
     }
 
     /**
@@ -599,24 +575,18 @@ final class ReapplyService
         $base = (new BaseFinder($this->git))->find($projectRoot, $destination, $entry['hash']);
 
         if ($base === null) {
-            $out->writeStderr(
+            return self::report(
+                $out,
+                $summary,
                 Message::REAPPLY_MERGE_NO_BASE->getMessage($destination),
+                'user-modified',
             );
-            $summary->skip('user-modified');
-
-            return null;
         }
 
         $merged = (new ThreeWayMerger($this->git))->merge($destination, $destPath, $base, $stubPath);
 
         if ($merged === null) {
-            $out->writeStderr(
-                Message::REAPPLY_MERGE_FAILED->getMessage($destination),
-            );
-
-            $summary->errors++;
-
-            return null;
+            return self::report($out, $summary, Message::REAPPLY_MERGE_FAILED->getMessage($destination));
         }
 
         $conflicts = Message::plural($merged['conflicts'], Message::FRAGMENT_CONFLICT, Message::FRAGMENT_CONFLICTS);

@@ -481,30 +481,6 @@ final readonly class ScaffoldRunner
     }
 
     /**
-     * Loads the manifest of one provider from its `extra` section when Composer supplied it, or from its
-     * `composer.json` otherwise.
-     *
-     * @param string $name Composer package name of the provider.
-     * @param ProviderPackage $provider Installed provider package.
-     * @param string $installPath Absolute install path of the provider.
-     * @param list<string> $layers Layers of the provider the project selects; empty for none.
-     *
-     * @throws Throwable when the manifest cannot be loaded.
-     *
-     * @return ProviderManifest Loaded manifest.
-     */
-    private function loadManifest(
-        string $name,
-        ProviderPackage $provider,
-        string $installPath,
-        array $layers,
-    ): ProviderManifest {
-        return $provider->extra === null
-            ? $this->loader->manifestFromPath($name, $installPath, $layers)
-            : $this->loader->manifestFromExtra($provider->extra, $name, $installPath, $layers);
-    }
-
-    /**
      * Loads the manifests of the allowed and installed providers and keeps the failure of each one that cannot be
      * loaded, so the run reports it when it reaches that provider without reading the manifest again.
      *
@@ -528,12 +504,10 @@ final readonly class ScaffoldRunner
             }
 
             try {
-                $manifest = $this->loadManifest(
-                    $name,
-                    $provider,
-                    $provider->installPath,
-                    $config->layers($name),
-                );
+                $layers = $config->layers($name);
+                $manifest = $provider->extra === null
+                    ? $this->loader->manifestFromPath($name, $provider->installPath, $layers)
+                    : $this->loader->manifestFromExtra($provider->extra, $name, $provider->installPath, $layers);
 
                 (new PathValidator())->validateMappings($manifest->mappings, $projectRoot);
 
