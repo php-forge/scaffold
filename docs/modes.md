@@ -147,10 +147,10 @@ indent_size = 2
 - When the destination contains the first comment line of a block, the missing entries of that block are added after the
   last entry under that comment. Otherwise the block is appended at the end with its comments.
 
-> **Note:** ignore files are order-sensitive: the last matching rule wins. An entry appended at the end lands after
-> every consumer line, so it overrides a consumer negation that targets it. For example, a provider block `*.log`
-> appended after a consumer `!keep.log` ignores `keep.log` again. Move the negation below the appended block, or ask the
-> provider to ship the negation.
+- A block with a missing entry that would override a negation of the destination (`*.log` after `!keep.log`) goes,
+  without a comment the destination already holds, before the block of that negation, so the negation keeps the last
+  word; a negation with a wildcard, a character class or an escape, and one without a slash that the entry matches only
+  in a subdirectory (`logs/keep.log` against `!keep.log`), are not detected.
 
 ### json
 

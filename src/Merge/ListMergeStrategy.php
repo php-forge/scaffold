@@ -4,10 +4,17 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Merge;
 
+use PHPForge\Scaffold\Manifest\Glob;
+
 use function array_flip;
 use function array_map;
 use function array_slice;
+use function ltrim;
+use function rtrim;
+use function str_contains;
 use function str_starts_with;
+use function strpbrk;
+use function substr;
 use function trim;
 
 /**
@@ -33,7 +40,7 @@ final class ListMergeStrategy extends AbstractLineMergeStrategy
     }
 
     /**
-     * Plans the missing entries under the matching comment header of the consumer, else as blocks at the end.
+     * Plans the missing entries before a negation they override, else under their comment header, else at the end.
      *
      * @param list<string> $provider Provider lines.
      * @param list<string> $consumer Consumer lines without terminators.
@@ -63,6 +70,20 @@ final class ListMergeStrategy extends AbstractLineMergeStrategy
             }
 
             $anchor = $comments === [] ? null : self::locate($consumer, trim($comments[0]));
+            $start = self::shadowed($consumer, $missing, $anchor);
+
+            // The group lands before the block of the first negation it would override, so the negation keeps the
+            // last word; a header the consumer already holds is not repeated.
+            if ($start !== null) {
+                $insertAfter[$start - 1] = [
+                    ...$insertAfter[$start - 1] ?? [],
+                    ...$anchor === null ? $comments : [],
+                    ...$missing,
+                    '',
+                ];
+
+                continue;
+            }
 
             if ($anchor === null) {
                 $blocks[] = [...$comments, ...$missing];
@@ -181,6 +202,60 @@ final class ListMergeStrategy extends AbstractLineMergeStrategy
             }
 
             return $lastEntry ?? $anchor;
+        }
+
+        return null;
+    }
+
+    /**
+     * Returns whether the ignore pattern `$entry` matches the path a consumer negation re-includes.
+     *
+     * @param string $entry Trimmed provider entry.
+     * @param string $target Negation without its `!`.
+     *
+     * @return bool `true` when the entry matches the target, `false` when it does not or the target is a pattern.
+     */
+    private static function overrides(string $entry, string $target): bool
+    {
+        $pattern = rtrim($entry, '/');
+
+        // A pattern without an inner slash matches at any depth; a wildcard or an escape in the target is not decided.
+        return strpbrk($target, '*?[\\') === false
+            && Glob::matches(str_contains($pattern, '/') ? ltrim($pattern, '/') : "**/{$pattern}", trim($target, '/'));
+    }
+
+    /**
+     * Returns the index of the first line of the consumer block holding the first negation an entry would override.
+     *
+     * @param list<string> $consumer Consumer lines.
+     * @param list<string> $entries Missing entries of one provider group.
+     * @param int|null $anchor Index the entries land after, `null` when they land at the end.
+     *
+     * @return int|null Index of the first line of the block, `null` when no entry overrides a negation.
+     */
+    private static function shadowed(array $consumer, array $entries, int|null $anchor): int|null
+    {
+        $start = 0;
+
+        foreach ($consumer as $index => $line) {
+            $trimmed = trim($line);
+
+            if ($trimmed === '') {
+                $start = $index + 1;
+
+                continue;
+            }
+
+            // Entries that land under an anchor come before every negation below it.
+            if ($anchor !== null && $index > $anchor) {
+                return null;
+            }
+
+            foreach ($entries as $entry) {
+                if (str_starts_with($trimmed, '!') && self::overrides($entry, substr($trimmed, 1))) {
+                    return $start;
+                }
+            }
         }
 
         return null;

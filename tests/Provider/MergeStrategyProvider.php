@@ -327,12 +327,81 @@ final class MergeStrategyProvider
             '',
             $v1,
         ];
-        // Known limitation: the appended '*.log' follows the consumer '!keep.log', and since the last matching rule
-        // wins, 'keep.log' becomes ignored again. The merge does not reorder consumer rules.
-        yield 'entry appended after a consumer negation' => [
+        yield 'block that overrides a consumer negation lands before its block' => [
             "# logs\n*.log\n",
             "build\n!keep.log\n",
-            "build\n!keep.log\n\n# logs\n*.log\n",
+            "# logs\n*.log\n\nbuild\n!keep.log\n",
+        ];
+        yield 'block that overrides nothing is appended after a negation' => [
+            "# logs\n*.log\n\n# env\n.env\n",
+            "build\n!keep.log\n",
+            "# logs\n*.log\n\nbuild\n!keep.log\n\n# env\n.env\n",
+        ];
+        yield 'negations of the starter template override no block' => [
+            "# environment\n.env\n",
+            "/runtime/*\n!/runtime/.gitignore\n\n/public/assets/*\n!/public/assets/.gitignore\n",
+            "/runtime/*\n!/runtime/.gitignore\n\n/public/assets/*\n!/public/assets/.gitignore\n\n# environment\n.env\n",
+        ];
+        yield 'rooted pattern lands before a negation after a whitespace-only line' => [
+            "/storage/*\n",
+            "# app\nsrc\n  \n!/storage/.gitkeep\n",
+            "# app\nsrc\n  \n/storage/*\n\n!/storage/.gitkeep\n",
+        ];
+        yield 'whole group moves when one of its entries overrides' => [
+            "# logs\n*.log\n*.tmp\n",
+            "build\n!keep.log\n",
+            "# logs\n*.log\n*.tmp\n\nbuild\n!keep.log\n",
+        ];
+        // The provider added '*.tmp' to a group the first merge moved: it lands where a fresh merge puts it.
+        yield 'entry added to a moved group' => [
+            "# logs\n*.log\n*.tmp\n",
+            "# logs\n*.log\n\nbuild\n!keep.log\n",
+            "# logs\n*.log\n*.tmp\n\nbuild\n!keep.log\n",
+        ];
+        yield 'groups that override one block keep their order before it' => [
+            "# logs\n*.log\n\n# tmp\n*.tmp\n",
+            "!a.log\n!b.tmp\n",
+            "# logs\n*.log\n\n# tmp\n*.tmp\n\n!a.log\n!b.tmp\n",
+        ];
+        yield 'entry under its header moves above a negation in that block' => [
+            "# logs\n*.log\n",
+            "# logs\n!keep.log\n",
+            "*.log\n\n# logs\n!keep.log\n",
+        ];
+        yield 'entry under its header stays above a later negation' => [
+            "# logs\n*.log\n",
+            "# logs\nx.log\n\n!keep.log\n",
+            "# logs\nx.log\n*.log\n\n!keep.log\n",
+        ];
+        yield 'pattern without a slash overrides a negation at any depth' => [
+            "*.log\n",
+            "!logs/keep.log\n",
+            "*.log\n\n!logs/keep.log\n",
+        ];
+        yield 'rooted pattern overrides no negation deeper down' => [
+            "/keep.log\n",
+            "!logs/keep.log\n",
+            "!logs/keep.log\n\n/keep.log\n",
+        ];
+        yield 'directory pattern overrides the negation of that directory' => [
+            "logs/\n",
+            "!logs/\n",
+            "logs/\n\n!logs/\n",
+        ];
+        yield 'directory pattern stays after the negation of a file inside it' => [
+            "logs/\n",
+            "!logs/keep\n",
+            "!logs/keep\n\nlogs/\n",
+        ];
+        yield 'negation holding a wildcard is not decided' => [
+            "*.log\n",
+            "!keep*.log\n",
+            "!keep*.log\n\n*.log\n",
+        ];
+        yield 'negation holding an escape is not decided' => [
+            "*.log\n",
+            "!\\#keep.log\n",
+            "!\\#keep.log\n\n*.log\n",
         ];
         yield 'group without comment appended as entries only' => [
             "a\n\nb\nc\n",
@@ -435,6 +504,24 @@ final class MergeStrategyProvider
         yield 'list two blank lines below' => ["/a/\n", "x\n\n/a/\n\n\ny\n", [], "x\n\n\ny\n"];
         yield 'list leading blank line of the consumer' => ["/a/\n", "\nx\n/a/\n", [], "\nx\n"];
         yield 'list trailing blank line of the consumer' => ["/a/\n", "/a/\nx\n\n", [], "x\n\n"];
+        yield 'list block moved before a negation' => [
+            "# logs\n*.log\n*.tmp\n",
+            "# logs\n*.log\n*.tmp\n\nbuild\n!keep.log\n",
+            [],
+            "build\n!keep.log\n",
+        ];
+        yield 'list entry moved above the header of a negation' => [
+            "# logs\n*.log\n",
+            "*.log\n\n# logs\n!keep.log\n",
+            [],
+            "# logs\n!keep.log\n",
+        ];
+        yield 'list block moved before a negation in the middle' => [
+            "/storage/*\n",
+            "# app\nsrc\n\n/storage/*\n\n!/storage/.gitkeep\n",
+            [],
+            "# app\nsrc\n\n!/storage/.gitkeep\n",
+        ];
     }
 
     /**

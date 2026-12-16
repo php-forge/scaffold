@@ -174,6 +174,14 @@ its stub, also when the file already held the same bytes. From 0.7.0 such a file
 already were and as `reapply --dry-run` shows it. A script that counts the `Reapplied` lines or reads the `written`
 total sees only the files whose content changed.
 
+### A `list` entry that would override a negation lands before it
+
+In 0.6, the `list` strategy appended a missing entry after every line of the destination, so `*.log` added below a
+project `!keep.log` ignored `keep.log` again. From 0.7.0 such an entry goes before the block of that negation (see
+[list](docs/modes.md#list)). A file that already holds the entry is not rewritten: if 0.6 wrote it below the negation,
+move it above by hand. A stacked file whose later stub overrides a negation of an earlier stub gets a new `stub-hash` in
+`scaffold-lock.json` on the next `sync`; commit it.
+
 ### `MergeStrategy` gained `remove()`
 
 `PHPForge\Scaffold\Merge\MergeStrategy` declares `remove(string $provider, string $consumer, array $kept): string`.

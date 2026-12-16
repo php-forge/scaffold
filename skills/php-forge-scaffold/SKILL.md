@@ -60,10 +60,11 @@ Do not "fix" these intended behaviors:
   lock takes the new `stub-hash`; `diff <file>` keeps showing the difference. Only `reapply <file> --force` rewrites it.
 - `append` never removes, reorders or overrides consumer lines. The `text` strategy compares whole lines, so a provider
   `APP_ENV=dev` lands under a consumer `APP_ENV=prod`; `ini` keeps the consumer value; `json` (the default for `*.json`)
-  merges objects by key and keeps the consumer value; a `list` entry can land after, and override, a consumer negation;
-  YAML is not understood. `prepend` writes the block once and counts it as present wherever it already appears in the
-  file. `reapply --force` bypasses both merges: it rewrites the file from its stub and consumer additions are lost, for
-  every tracked file unless a file or `--provider` narrows the run.
+  merges objects by key and keeps the consumer value; a `list` entry that would override a consumer negation lands
+  before it, unless the negation holds a wildcard or an escape or matches only in a subdirectory; YAML is not
+  understood. `prepend` writes the block once and counts it as present wherever it already appears in the file.
+  `reapply --force` bypasses both merges: it rewrites the file from its stub and consumer additions are lost, for every
+  tracked file unless a file or `--provider` narrows the run.
 - Warnings never fail a run: conflicts, skipped user-modified files and orphans exit 0. Errors (invalid manifest,
   `extra.scaffold` or lock, unsafe path, failed write) exit 1; `status --exit-code` is the drift gate, `pending` counts
   as drift, and `diff --exit-code` counts the same tracked files, orphans included.
