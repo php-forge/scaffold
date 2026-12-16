@@ -148,6 +148,21 @@ final class RemoveService
                     ...$record->held($document, ProviderContributions::contributed($loader, $manifests[$package] ?? null)),
                 ];
 
+                $extra = JsonMergeStrategy::at($document, 'extra');
+
+                // A list left empty goes, then `extra.scaffold` and `extra` when nothing else is left in them.
+                if ($extra instanceof stdClass && $scaffold instanceof stdClass && $scaffold->{'allowed-packages'} === []) {
+                    unset($scaffold->{'allowed-packages'});
+
+                    if ((array) $scaffold === []) {
+                        unset($extra->scaffold);
+                    }
+
+                    if ((array) $extra === []) {
+                        unset($document->extra);
+                    }
+                }
+
                 $proposed = JsonMergeStrategy::encodeLike($document, $root->content);
             } else {
                 // What the layer contributes and the project holds unrecorded is named before the record changes.

@@ -1127,10 +1127,7 @@ final class LayerGroupSyncTest
             ],
             [
                 0,
-                [
-                    'name' => 'app/app',
-                    'extra' => ['scaffold' => ['allowed-packages' => []]],
-                ],
+                ['name' => 'app/app'],
                 null,
             ],
             'Removing the provider must take back what each of its layers and the package itself recorded.',

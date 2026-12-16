@@ -8,7 +8,7 @@ for the command list and `vendor/bin/scaffold <command> --help` for the options 
 | ----------- | ----------------------------------------------------------------------------------------------------------- |
 | `status`    | Shows the state of every tracked and pending file; `--exit-code` gates CI.                                  |
 | `diff`      | Shows what applying the provider would change, as a Git-style unified diff.                                 |
-| `reapply`   | Applies the stubs of tracked files again; `--force` takes user-modified files back.                         |
+| `reapply`   | Applies the stubs of tracked files again; `--force` rewrites every shipped file, whatever its state.        |
 | `eject`     | Marks a file as owned by the project, so scaffold never writes it again.                                    |
 | `prune`     | Lists the files no allowed provider ships anymore; `--force` removes them.                                  |
 | `sync`      | Applies every allowed provider outside Composer, as `composer install` would.                               |
@@ -369,7 +369,7 @@ $ vendor/bin/scaffold sync
 - `--dry-run` prints, for every file the providers ship, the diff that applying it would make (as `diff`), then the
   orphans on stderr, and writes nothing. A file that is not tracked yet counts as a change.
 - `--exit-code` (with `--dry-run`) exits with `1` when applying would write a file or add an entry to the lock.
-- `--force` overwrites user-modified and adopted `replace` files, as `reapply --force` does.
+- `--force` overwrites user-modified and adopted `replace` files with their stubs; ejected files are never written.
 
 `sync` exits with `1` when a provider manifest is invalid (nothing is applied), a file fails to apply, or the lock
 cannot be read or written. With no `allowed-packages`, it prints `No allowed-packages configured. Nothing to sync.` and

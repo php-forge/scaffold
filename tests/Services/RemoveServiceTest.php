@@ -8,6 +8,7 @@ use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Services\ProviderContributions;
 use PHPForge\Scaffold\Services\{RemoveService, RootManifest, SyncService};
+use PHPForge\Scaffold\Tests\Provider\RemoveServiceProvider;
 use PHPForge\Scaffold\Tests\Support\{
     BufferedOutputWriter,
     ExpectedSummary,
@@ -18,7 +19,7 @@ use PHPForge\Scaffold\Tests\Support\{
 use RuntimeException;
 use Testo\Assert;
 use Testo\Codecov\Covers;
-use Testo\Data\DataSet;
+use Testo\Data\{DataProvider, DataSet};
 use Testo\Test;
 
 use function file_get_contents;
@@ -29,6 +30,8 @@ use function strstr;
 
 /**
  * Unit tests for {@see RemoveService} taking a provider out of the root `composer.json` and syncing the project.
+ *
+ * {@see RemoveServiceProvider} for test case data providers.
  */
 #[Test]
 #[Covers(RemoveService::class)]
@@ -211,16 +214,36 @@ final class RemoveServiceTest
                 {
                     "scripts": {
                         "a": "b"
-                    },
-                    "extra": {
-                        "scaffold": {
-                            "allowed-packages": []
-                        }
                     }
                 }
                 JSON,
             ],
-            'The provider must be removed, leaving an empty list that has nothing to sync.',
+            "The provider must be removed with 'extra', leaving nothing to sync.",
+        );
+    }
+
+    /**
+     * @param string $root Root `composer.json` that allows only `p/k`.
+     * @param array<string, mixed> $expected Decoded root `composer.json` after the removal.
+     */
+    #[DataProvider(RemoveServiceProvider::class . '::otherKeysOfExtra')]
+    public function onlyProviderLeavesTheOtherKeysOfExtra(string $root, array $expected): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->file('composer.json', $root)
+            ->installed(['p/k' => '1.0.0'])
+            ->provider('p/k', ['k.txt' => "k\n"]);
+
+        Assert::same(
+            [
+                (new RemoveService())->run($project->context(), new BufferedOutputWriter(), 'p/k', true),
+                json_decode((string) file_get_contents("{$this->tempDir}/composer.json"), true),
+            ],
+            [
+                0,
+                $expected,
+            ],
+            'Only the emptied list, and the object it leaves empty, may go.',
         );
     }
 

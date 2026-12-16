@@ -16,7 +16,7 @@ use Symfony\Component\Console\Input\{InputArgument, InputInterface, InputOption}
  */
 #[AsCommand(
     name: 'reapply',
-    description: 'Re-applies scaffold stubs to the project, optionally overwriting user-modified files.',
+    description: 'Re-applies scaffold stubs to tracked files; --force rewrites every shipped file, whatever its state.',
 )]
 final class ReapplyCommand extends AbstractScaffoldCommand
 {
@@ -36,7 +36,8 @@ final class ReapplyCommand extends AbstractScaffoldCommand
                 'force',
                 null,
                 InputOption::VALUE_NONE,
-                'Overwrite user-modified files without prompting.',
+                'Rewrite every matching file a provider ships from its stub, user-modified, adopted, ejected, '
+                . 'preserve, append and prepend included.',
             )
             ->addOption(
                 'merge',

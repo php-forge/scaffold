@@ -41,7 +41,7 @@ final class SyncCommand extends AbstractScaffoldCommand
                 'force',
                 null,
                 InputOption::VALUE_NONE,
-                'Overwrite user-modified replace files, like reapply --force.',
+                'Overwrite user-modified and adopted replace files with their stubs; ejected files are never written.',
             );
     }
 
