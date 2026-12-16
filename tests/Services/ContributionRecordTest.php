@@ -265,8 +265,6 @@ final class ContributionRecordTest
     private static function record(string $json): stdClass|null
     {
         /** @var LockRecord|null $record */
-        $record = self::decode($json);
-
-        return $record;
+        return self::decode($json);
     }
 }
