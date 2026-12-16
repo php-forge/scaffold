@@ -16,12 +16,13 @@ documentation. Installing this skill does not install dependencies or authorize 
 The supported interface is the Composer plugin, the `vendor/bin/scaffold` commands, the root `extra.scaffold` keys, the
 provider manifest keys (`copy`, `exclude`, `modes`, `merge`, `extends`, `remove`, `composer`, `layers`) and the
 `scaffold-lock.json` format. A provider with `layers` ships variants; the project takes at most one per `group` (layers
-without `group` form one group) with `extra.scaffold.layer` (`{"vendor/package": "name"}` or a list of names), the
-layers are laid over the provider in declaration order, their lists follow the provider's, their `modes` and `merge`
-entries replace the provider's (two selected layers that declare one pattern must give it the same value), the
-`composer` sections of the selected layers merge with the provider's key by key, the layer winning on a key both give
-(two layers that give one key different values stop `add`), and the lock still records the package name. Classes under
-`PHPForge\Scaffold` are implementation details and out of scope for this skill.
+without `group` form one group; a layer can name `requires-groups`, so a project that takes it also takes a layer of
+each) with `extra.scaffold.layer` (`{"vendor/package": "name"}` or a list of names), the layers are laid over the
+provider in declaration order, their lists follow the provider's, their `modes` and `merge` entries replace the
+provider's (two selected layers that declare one pattern must give it the same value), the `composer` sections of the
+selected layers merge with the provider's key by key, the layer winning on a key both give (two layers that give one key
+different values stop `add`), and the lock still records the package name. Classes under `PHPForge\Scaffold` are
+implementation details and out of scope for this skill.
 
 ## Package contracts
 
@@ -29,21 +30,21 @@ The plugin writes consumer files on `post-install-cmd`, `post-update-cmd` and `p
 skipped when one of the others already ran in the same process. `vendor/bin/scaffold` `sync`, `reapply`, `eject`,
 `prune`, `add` and `remove` also write, outside Composer; the last two also change the root `composer.json`. Only the
 root `extra.scaffold` configures a project: `ignore` (destination patterns taken from no provider), `allowed-packages`
-(ordered; a provider that is not listed is ignored without a message), `layer` (the layer, or list of layers, one per
-group, the project takes of a provider that ships `layers`) and `auto` (only an explicit `false` disables the Composer
-hooks). A provider declares its manifest inline in `extra.scaffold` or in the file named by `extra.scaffold.manifest`; a
-`scaffold.json` that nothing references is not read. Inspect those keys, `scaffold-lock.json` and the current files
-before an operation. For one destination the provider listed later in `allowed-packages` wins, except that a provider is
-always applied after the providers its manifest `extends`; `extends` orders and grants nothing, and an extended provider
-that is not allowed and installed fails the run. A provider that overrides a destination without naming a mode for it
-inherits the mode and merge strategy of the provider it overrides. Providers that ship the same destination in `append`
-or in `prepend` all contribute, in the order they are applied; the last one is the recorded owner. `remove` takes
-destinations away from the providers applied before; files already written become orphans. A run reports overrides once
-per pair of providers, counting only the override that decides each file in the end; `status` shows
-`<recorded> -> <next>` for a file that another provider ships now, which becomes its owner when a run or `reapply`
-writes the file. The lock records per file `hash` (the destination as scaffold last left it) and `stub-hash` (the
-provider source at that moment), and under `composer` the values and list items `add` wrote into the root
-`composer.json`, with the providers that contribute them.
+(ordered; a name listed again counts once, at its first position; a provider that is not listed is ignored without a
+message), `layer` (the layer, or list of layers, one per group, the project takes of a provider that ships `layers`) and
+`auto` (only an explicit `false` disables the Composer hooks). A provider declares its manifest inline in
+`extra.scaffold` or in the file named by `extra.scaffold.manifest`; a `scaffold.json` that nothing references is not
+read. Inspect those keys, `scaffold-lock.json` and the current files before an operation. For one destination the
+provider listed later in `allowed-packages` wins, except that a provider is always applied after the providers its
+manifest `extends`; `extends` orders and grants nothing, and an extended provider that is not allowed and installed
+fails the run. A provider that overrides a destination without naming a mode for it inherits the mode and merge strategy
+of the provider it overrides. Providers that ship the same destination in `append` or in `prepend` all contribute, in
+the order they are applied; the last one is the recorded owner. `remove` takes destinations away from the providers
+applied before; files already written become orphans. A run reports overrides once per pair of providers, counting only
+the override that decides each file in the end; `status` shows `<recorded> -> <next>` for a file that another provider
+ships now, which becomes its owner when a run or `reapply` writes the file. The lock records per file `hash` (the
+destination as scaffold last left it) and `stub-hash` (the provider source at that moment), and under `composer` the
+values and list items `add` wrote into the root `composer.json`, with the providers that contribute them.
 
 Do not "fix" these intended behaviors:
 
@@ -63,10 +64,14 @@ Do not "fix" these intended behaviors:
   YAML is not understood. `prepend` writes the block once and counts it as present wherever it already appears in the
   file. `reapply --force` bypasses both merges: it rewrites the file from its stub and consumer additions are lost, for
   every tracked file unless a file or `--provider` narrows the run.
-- Warnings never fail a run: conflicts, skipped user-modified files and orphans exit 0. Errors (invalid manifest or
-  lock, unsafe path, failed write) exit 1; `status --exit-code` is the drift gate, and `pending` counts as drift.
+- Warnings never fail a run: conflicts, skipped user-modified files and orphans exit 0. Errors (invalid manifest,
+  `extra.scaffold` or lock, unsafe path, failed write) exit 1; `status --exit-code` is the drift gate, `pending` counts
+  as drift, and `diff --exit-code` counts the same tracked files, orphans included.
 - Manifests are strict: an unknown key (`mode` for `modes`), unknown mode or merge strategy, absolute path, `..` segment
-  or empty `copy` fails the run before any file is written. Do not relax these checks.
+  or empty `copy` fails the run before any file is written. So are the root `extra.scaffold` and `scaffold-lock.json`: a
+  value of the wrong kind (`allowed-packages` that is not a list of names, an empty `layer` selection) or a lock key
+  that does not hold what scaffold writes there is one error that names the key, and nothing is written; scaffold
+  rewrites neither file to repair it. Do not relax these checks.
 - Orphans are listed, never deleted by Composer or `sync`. `prune` only previews; `--force` deletes the unmodified ones,
   keeps modified, merged and adopted files on disk but drops their lock entries, and `--delete-modified` needs
   `--force`.
@@ -80,12 +85,17 @@ Do not "fix" these intended behaviors:
   provider records or contributes (for a package, in either requirement section), drops a section or list `add` created
   once it is empty, names a value the project changed and leaves it, and names `composer update <packages>` for
   requirements it took back. It takes nothing back while another allowed provider cannot be read, nor for a provider
-  added before `0.6.0` (no record): it names those contributions. `add --layer=<name>` takes a layer in place of the one
-  the project takes in its group (or of the one ungrouped layer); repeat `--layer` to take several, at most one per
-  group. `remove <package> --layer=<name>` drops one layer, refusing while another selected layer `requires-groups` its
-  group or when it is the last layer of a provider without `copy` of its own. Either change leaves `composer.json`, the
-  record and the `append`/`prepend` lines as one `add` of the new selection would. No Composer run applies or takes back
-  `composer` contributions.
+  added before `0.6.0` (no record): it names those contributions. `remove <package>` also takes the provider's lines out
+  of the `append`/`prepend` files another allowed provider still ships, and a lock that would record nothing is deleted.
+  `add --layer=<name>` takes a layer in place of the one the project takes in its group (or of the one ungrouped layer);
+  repeat `--layer` to take several, at most one per group. `remove <package> --layer=<name>` drops one layer, refusing
+  while another selected layer `requires-groups` its group or when it is the last layer of a provider without `copy` of
+  its own. Either change leaves `composer.json`, the record and the `append`/`prepend` lines as one `add` of the new
+  selection would. No Composer run applies or takes back `composer` contributions. The notices that ask for a
+  `composer update` go to stderr.
+- `reapply` reports `Reapplied "<file>"` only for a file whose bytes change and `"<file>" is already up to date`
+  otherwise, ends with `reapply: N written, N unchanged, N skipped (...), N errors.`, and exits 1 when a provider
+  manifest does not load, while it still reapplies the files the lock records.
 - `eject <file>` only previews without `--yes`; an ejected file stays on disk and in the lock, and no run writes it,
   even with `sync --force`, until `reapply <file> --force`.
 - `auto: false`, `composer --no-plugins` and a fresh `--no-dev` install (plugin in `require-dev`) write nothing.
@@ -96,8 +106,9 @@ Use `status` and `diff` (read-only) or `--dry-run` on `sync` and `reapply` befor
 console help for exact flags. Input a command rejects itself (`diff` without a file or `--all`, an unknown
 `status --format`) exits `2`; an unknown option or a missing argument exits `1`, like any other error. Do not enable
 plugin permissions or add providers to `allowed-packages` silently. Preserve the path checks (absolute paths, `..`,
-symlink escapes and the reserved `scaffold-lock.json` destination are rejected). Test idempotence and edited files; a
-successful Composer install does not prove that the intended files were safely synchronized.
+symlink escapes and the reserved destinations `scaffold-lock.json` and the root `composer.json` are rejected). Test
+idempotence and edited files; a successful Composer install does not prove that the intended files were safely
+synchronized.
 
 ## Verify the task
 
