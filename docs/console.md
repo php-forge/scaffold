@@ -292,8 +292,9 @@ and binary files are not merged.
 vendor/bin/scaffold eject <file> [--yes]
 ```
 
-Marks a tracked file as `ejected` in `scaffold-lock.json`. The file stays on disk and in the lock, and no Composer run,
-`sync` or `reapply` without `--force` writes it again. `vendor/bin/scaffold reapply <file> --force` takes it back.
+Marks a tracked file as `ejected` in `scaffold-lock.json`. The file stays on disk and in the lock. Composer runs and
+`sync`, with or without `--force`, never write it again; only `reapply --force` does, and
+`vendor/bin/scaffold reapply <file> --force` takes back this file alone.
 
 ```text
 $ vendor/bin/scaffold eject .styleci.yml

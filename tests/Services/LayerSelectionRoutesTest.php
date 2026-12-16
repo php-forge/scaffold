@@ -74,12 +74,13 @@ final class LayerSelectionRoutesTest
 
     /**
      * @param list<array{string, list<string>}> $steps Command and layers of each step of the route.
+     * @param string $root Root `composer.json` of both projects before the first step.
      */
     #[DataProvider(LayerSelectionRoutesProvider::class . '::routes')]
-    public function everyRouteToASelectionLeavesTheSameProject(array $steps): void
+    public function everyRouteToASelectionLeavesTheSameProject(array $steps, string $root = self::ROOT): void
     {
-        $once = $this->project('once');
-        $route = $this->project('route');
+        $once = $this->project('once', $root);
+        $route = $this->project('route', $root);
 
         $once->change(
             new BufferedOutputWriter(),
@@ -610,10 +611,11 @@ final class LayerSelectionRoutesTest
      * installed, two providers without layers that add to `.gitignore` and prepend to `header.txt`.
      *
      * @param string $name Directory of the project, below the temporary directory.
+     * @param string $composer Root `composer.json` of the project.
      *
      * @return InspectionProject Builder of the project.
      */
-    private function project(string $name): InspectionProject
+    private function project(string $name, string $composer = self::ROOT): InspectionProject
     {
         $root = "{$this->tempDir}/" . md5($name);
 
@@ -631,7 +633,7 @@ final class LayerSelectionRoutesTest
         ];
 
         $project = (new InspectionProject($root))
-            ->file('composer.json', self::ROOT)
+            ->file('composer.json', $composer)
             ->installed(['p/rt' => '1.0.0', 'p/plain' => '1.0.0', 'p/other' => '1.0.0'])
             ->file(
                 'vendor/p/rt/composer.json',

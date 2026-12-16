@@ -122,7 +122,14 @@ final class AddService
         $root = RootManifest::read($context->projectRoot);
 
         $before = $root->decode();
-        $ours = $root->decode();
+
+        // The provider is listed first, so `extra` holds the same place whichever route leads to the selection.
+        $listed = (new JsonMergeStrategy())->merge(
+            (string) json_encode(['extra' => ['scaffold' => ['allowed-packages' => [$package]]]]),
+            $root->content,
+        )->content;
+
+        $ours = json_decode($listed);
 
         $lock = new LockFile($context->projectRoot);
 
@@ -158,7 +165,7 @@ final class AddService
                 return ExitCode::Error->value;
             }
 
-            [$contributed, $named, $elsewhere] = $record->reapply(
+            [$content, $named, $elsewhere] = $record->reapply(
                 $package,
                 $ours,
                 $root->content,
@@ -167,16 +174,8 @@ final class AddService
                 $remaining,
             );
         } else {
-            [$contributed, $elsewhere] = $record->merge($package, $ours, $root->content, $theirs, $parts);
+            [$content, $elsewhere] = $record->merge($package, $ours, $listed, $theirs, $parts);
         }
-
-        // The package is one more list item, so the merge that adds the contributions also lists the provider.
-        $listed = (new JsonMergeStrategy())->merge(
-            (string) json_encode(['extra' => ['scaffold' => ['allowed-packages' => [$package]]]]),
-            $contributed,
-        );
-
-        $content = $listed->content;
 
         $document = json_decode($content);
 

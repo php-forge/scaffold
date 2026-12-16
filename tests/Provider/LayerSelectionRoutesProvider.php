@@ -55,7 +55,7 @@ final class LayerSelectionRoutesProvider
     }
 
     /**
-     * @return iterable<string, array{list<array{string, list<string>}>}>
+     * @return iterable<string, array{0: list<array{string, list<string>}>, 1?: string}>
      */
     public static function routes(): iterable
     {
@@ -142,6 +142,58 @@ final class LayerSelectionRoutesProvider
                     ['xdebug'],
                 ],
             ],
+        ];
+        yield 'separate calls from a root without extra' => [
+            [
+                [
+                    'add',
+                    ['nginx'],
+                ],
+                [
+                    'add',
+                    [
+                        'xdebug',
+                        'vscode',
+                    ],
+                ],
+            ],
+            <<<JSON
+            {
+                "name": "app/app"
+            }
+
+            JSON,
+        ];
+        yield 'round trip through remove from a root without extra' => [
+            [
+                [
+                    'add',
+                    [
+                        'nginx',
+                        'xdebug',
+                        'vscode',
+                        'tailwind',
+                    ],
+                ],
+                [
+                    'remove',
+                    ['xdebug'],
+                ],
+                [
+                    'remove',
+                    ['tailwind'],
+                ],
+                [
+                    'add',
+                    ['xdebug'],
+                ],
+            ],
+            <<<JSON
+            {
+                "name": "app/app"
+            }
+
+            JSON,
         ];
     }
 
