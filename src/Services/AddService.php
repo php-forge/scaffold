@@ -18,6 +18,8 @@ use function array_diff;
 use function array_filter;
 use function array_key_exists;
 use function array_map;
+use function array_unique;
+use function array_values;
 use function count;
 use function get_object_vars;
 use function implode;
@@ -345,7 +347,7 @@ final class AddService
      * @param mixed $ours Decoded `composer.json` of the project.
      * @param mixed $proposed Decoded `composer.json` with the contributions of the provider.
      *
-     * @return list<string> Package names, `require` before `require-dev`, in the order of the document.
+     * @return list<string> Package names, each once, `require` before `require-dev`, in the order of the document.
      */
     private static function required(mixed $ours, mixed $proposed): array
     {
@@ -368,7 +370,7 @@ final class AddService
             }
         }
 
-        return $names;
+        return array_values(array_unique($names));
     }
 
     /**

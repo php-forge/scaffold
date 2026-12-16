@@ -205,7 +205,8 @@ with the skip reasons on stderr:
 ```
 
 - Without `--force`: `replace` files are rewritten unless they are user-modified or adopted; `append` and `prepend`
-  files are merged as on a Composer run; existing `preserve` files and ejected files are skipped.
+  files are merged as on a Composer run; existing `preserve` files and ejected files are skipped. A file whose bytes do
+  not change, with or without `--force`, is reported as already up to date and counted as unchanged.
 - With `--force`: every matching file is rewritten from its stub, user-modified, adopted, `preserve`, `append`,
   `prepend` and ejected files included; the `ejected` and `adopted` flags are cleared. Consumer additions to `append`
   and `prepend` files are lost.

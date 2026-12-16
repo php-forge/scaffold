@@ -335,8 +335,8 @@ final class ReapplyDryRunTest
         );
         Assert::same(
             $out->stdoutBuffer,
-            ConsoleMessage::REAPPLY_APPLIED->getMessage('a.txt') . PHP_EOL
-            . ExpectedSummary::reapply(1, 0, 0, 0) . PHP_EOL,
+            ConsoleMessage::REAPPLY_ALREADY_UP_TO_DATE->getMessage('a.txt') . PHP_EOL
+            . ExpectedSummary::reapply(0, 1, 0, 0) . PHP_EOL,
             'Entry must be reapplied.',
         );
     }
@@ -431,8 +431,8 @@ final class ReapplyDryRunTest
         );
         Assert::same(
             $out->stdoutBuffer,
-            ConsoleMessage::REAPPLY_APPLIED->getMessage('a.txt') . PHP_EOL
-            . ExpectedSummary::reapply(1, 0, 1, 0, 'orphaned') . PHP_EOL,
+            ConsoleMessage::REAPPLY_ALREADY_UP_TO_DATE->getMessage('a.txt') . PHP_EOL
+            . ExpectedSummary::reapply(0, 1, 1, 0, 'orphaned') . PHP_EOL,
             'Summary must count the orphan as skipped.',
         );
         FileAssert::contentSame(
@@ -472,8 +472,8 @@ final class ReapplyDryRunTest
         );
         Assert::same(
             $out->stdoutBuffer,
-            ConsoleMessage::REAPPLY_APPLIED->getMessage('a.txt') . PHP_EOL
-            . ExpectedSummary::reapply(1, 0, 1, 0, 'orphaned') . PHP_EOL,
+            ConsoleMessage::REAPPLY_ALREADY_UP_TO_DATE->getMessage('a.txt') . PHP_EOL
+            . ExpectedSummary::reapply(0, 1, 1, 0, 'orphaned') . PHP_EOL,
             'Summary must count the orphan as skipped.',
         );
     }

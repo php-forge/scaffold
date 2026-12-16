@@ -1193,7 +1193,7 @@ final class LayerGroupSyncTest
                 $out->stderrBuffer,
             ],
             $conflict === []
-                ? [0, ConsoleMessage::ADD_REQUIREMENTS_ADDED->getMessage('x/tool, x/tool') . PHP_EOL]
+                ? [0, ConsoleMessage::ADD_REQUIREMENTS_ADDED->getMessage('x/tool') . PHP_EOL]
                 : [
                     1,
                     Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
