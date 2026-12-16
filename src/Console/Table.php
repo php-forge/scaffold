@@ -26,7 +26,7 @@ final class Table
      * @param list<string> $headers Column headers.
      * @param list<list<string>> $rows Rows with one cell per header.
      *
-     * @return list<string> Lines without trailing newlines or trailing spaces.
+     * @return list<string> Lines without trailing spaces.
      */
     public static function render(array $headers, array $rows): array
     {

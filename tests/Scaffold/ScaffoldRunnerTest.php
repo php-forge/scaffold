@@ -187,11 +187,6 @@ final class ScaffoldRunnerTest
         );
     }
 
-    /**
-     * Ensures a base and a layer that both ship a file in a merge mode both contribute to it: lines of a list file,
-     * keys of a JSON document and blocks of a prepended file. The layer is the recorded owner, no override is
-     * reported, and a second run changes nothing.
-     */
     public function baseAndLayerBothContributeToMergedFiles(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -383,8 +378,7 @@ final class ScaffoldRunnerTest
     }
 
     /**
-     * Ensures a destination removed by a later provider is not written on a fresh project and becomes an orphan on an
-     * installed one, where it stays on disk until it is pruned.
+     * @param bool $installed Whether the project is installed before the later provider is added.
      */
     #[DataSet([false], 'fresh project')]
     #[DataSet([true], 'installed project')]
@@ -422,9 +416,6 @@ final class ScaffoldRunnerTest
     }
 
     /**
-     * Ensures a provider added after the first install takes an untouched file of the earlier provider and leaves an
-     * edited one to its recorded owner as a conflict.
-     *
      * @param string $content Content of the file when the later provider is added.
      * @param string $expected Content of the file afterwards.
      * @param string $owner Provider the lock must name afterwards.
@@ -479,10 +470,6 @@ final class ScaffoldRunnerTest
         );
     }
 
-    /**
-     * Ensures a provider is applied after the provider it extends although the allowed list names it first, and a
-     * provider that is not installed keeps its place.
-     */
     public function layerListedBeforeItsBaseIsAppliedAfterIt(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -521,9 +508,6 @@ final class ScaffoldRunnerTest
         );
     }
 
-    /**
-     * Ensures the failure of a base manifest is reported, not the layer that extends it.
-     */
     public function manifestFailureOfABaseIsReportedInsteadOfItsLayer(): void
     {
         (new InspectionProject($this->tempDir))
@@ -723,10 +707,6 @@ final class ScaffoldRunnerTest
         );
     }
 
-    /**
-     * Ensures an override whose destination a later provider removes is forgotten, although the overriding provider is
-     * listed again and ships the destination into the empty place.
-     */
     public function overrideOfARemovedDestinationIsNotReportedWhenItIsShippedAgain(): void
     {
         (new InspectionProject($this->tempDir))
@@ -754,10 +734,6 @@ final class ScaffoldRunnerTest
         );
     }
 
-    /**
-     * Ensures overrides are reported once per pair of providers with the number of files, counting only the ones
-     * that still decide who writes the file after later providers, `remove` and `ignore`.
-     */
     public function overridesAreReportedOncePerProviderPair(): void
     {
         (new InspectionProject($this->tempDir))
@@ -789,10 +765,6 @@ final class ScaffoldRunnerTest
         );
     }
 
-    /**
-     * Ensures a destination the project ignores is written by no provider, and one already installed becomes an
-     * orphan that stays on disk.
-     */
     public function projectIgnoresADestinationOfEveryProvider(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -828,10 +800,6 @@ final class ScaffoldRunnerTest
         );
     }
 
-    /**
-     * Ensures a destination spelled with redundant segments is the same destination as its canonical spelling: the
-     * project ignores it, and the lock records the canonical path.
-     */
     public function projectIgnoresADestinationSpelledWithRedundantSegments(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -857,8 +825,8 @@ final class ScaffoldRunnerTest
     }
 
     /**
-     * Ensures a provider that overrides a seed-once file without naming a mode inherits `preserve`: the file the user
-     * edited is left alone without a warning, and a missing one is seeded from the overriding provider.
+     * @param string|null $content Content of the existing file, or `null` when it is missing.
+     * @param string $expected Content of the file afterwards.
      */
     #[DataSet(["mine\n", "mine\n"], 'existing file')]
     #[DataSet([null, "layer\n"], 'missing file')]
@@ -896,9 +864,6 @@ final class ScaffoldRunnerTest
         );
     }
 
-    /**
-     * Ensures a provider whose files are all excluded still takes away the destinations it removes.
-     */
     public function providerThatShipsNothingStillTakesAwayWhatItRemoves(): void
     {
         (new InspectionProject($this->tempDir))
@@ -961,6 +926,11 @@ final class ScaffoldRunnerTest
         );
     }
 
+    /**
+     * @param string $installPath Install path of the provider, with placeholders.
+     * @param string $projectRoot Project root, with placeholders.
+     * @param string $expected Expected recorded path, with placeholders.
+     */
     #[DataProvider(ScaffoldRunnerProvider::class . '::providerPaths')]
     public function recordsProviderPathRelativeToProjectRoot(
         string $installPath,
@@ -1002,9 +972,6 @@ final class ScaffoldRunnerTest
     }
 
     /**
-     * Ensures a provider removed from the allowed list hands an untouched shared file back to the remaining provider,
-     * keeps an edited one as a conflict and leaves the files only it shipped as orphans.
-     *
      * @param string $content Content of the shared file when the provider is removed.
      * @param string $expected Content of the shared file afterwards.
      * @param string $owner Provider the lock must name for the shared file afterwards.
@@ -1058,9 +1025,6 @@ final class ScaffoldRunnerTest
         );
     }
 
-    /**
-     * Ensures a provider that extends one that is not allowed aborts the run before any file is written.
-     */
     public function throwScaffoldExceptionWhenAProviderExtendsAnUnavailableOne(): void
     {
         (new InspectionProject($this->tempDir))
@@ -1108,6 +1072,8 @@ final class ScaffoldRunnerTest
 
     /**
      * Returns the counters of `$summary` that a run updates, except the orphan count.
+     *
+     * @param ScaffoldSummary $summary Summary of the run.
      *
      * @return array{written: int, unchanged: int, warnings: int, errors: int, conflict: int, outdated: int}
      */

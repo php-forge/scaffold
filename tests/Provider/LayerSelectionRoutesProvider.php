@@ -4,13 +4,9 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Provider;
 
-use PHPForge\Scaffold\Tests\Services\LayerSelectionRoutesTest;
-
 /**
- * Data provider for {@see LayerSelectionRoutesTest} test cases.
- *
- * Provides the routes of `add` and `remove` calls to one selection of layers, the providers removed whole, and the
- * changes made while another allowed provider cannot be read.
+ * Data provider for {@see \PHPForge\Scaffold\Services\AddService} and {@see \PHPForge\Scaffold\Services\RemoveService}
+ * test cases.
  */
 final class LayerSelectionRoutesProvider
 {

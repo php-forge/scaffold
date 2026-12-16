@@ -17,8 +17,7 @@ use function is_dir;
 use function is_string;
 
 /**
- * Runs a scaffold console command: validates its input, resolves the project root and reports a
- * {@see RuntimeException} of the command body as a `[scaffold]` error.
+ * Runs a scaffold console command: validates its input, resolves the project root and reports its errors.
  */
 abstract class AbstractScaffoldCommand extends Command
 {
@@ -29,7 +28,7 @@ abstract class AbstractScaffoldCommand extends Command
      * @param SymfonyOutputWriter $out Output sink of the command.
      * @param string $projectRoot Absolute path of the directory containing the project `composer.json`.
      *
-     * @throws RuntimeException when the lock file or the project manifest cannot be read or written.
+     * @throws RuntimeException when the command fails; {@see self::execute()} reports it as a `[scaffold]` error.
      *
      * @return int Exit code of the command.
      */
@@ -41,8 +40,7 @@ abstract class AbstractScaffoldCommand extends Command
      * @param InputInterface $input Command input that may carry the global `--working-dir` option.
      * @param OutputInterface $output Console output that receives the command output and the error messages.
      *
-     * @return int Exit code of {@see AbstractScaffoldCommand::handle()}; `1` when the project root is not found or a
-     * runtime error is reported; `2` when the input is invalid.
+     * @return int Exit code, `1` on a missing project root or an error, `2` on invalid input.
      */
     final protected function execute(InputInterface $input, OutputInterface $output): int
     {
@@ -83,13 +81,12 @@ abstract class AbstractScaffoldCommand extends Command
     }
 
     /**
-     * Returns the nearest directory containing the Composer manifest, searching up from `--working-dir` when given or
-     * from the current working directory, or `null` after writing an error to the error output.
+     * Returns the project root found from `--working-dir` or the current directory, writing an error when none is.
      *
      * @param InputInterface $input Command input that may carry the global `--working-dir` option.
      * @param SymfonyOutputWriter $out Output sink that receives the error message.
      *
-     * @return string|null Absolute project root, or `null` when the start directory or the manifest cannot be found.
+     * @return string|null Absolute project root, or `null` when the start directory or the manifest is missing.
      */
     private function resolveProjectRoot(InputInterface $input, SymfonyOutputWriter $out): string|null
     {

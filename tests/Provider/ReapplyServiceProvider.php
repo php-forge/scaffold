@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Provider;
 
 use PHPForge\Scaffold\Console\Message;
-use PHPForge\Scaffold\Tests\Services\{ReapplyDryRunTest, ReapplyServiceTest};
 use PHPForge\Scaffold\Tests\Support\ExpectedSummary;
 
 /**
- * Data provider for {@see ReapplyServiceTest} and {@see ReapplyDryRunTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Services\ReapplyService} test cases.
  */
 final class ReapplyServiceProvider
 {

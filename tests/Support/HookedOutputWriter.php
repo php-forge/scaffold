@@ -10,9 +10,8 @@ use PHPForge\Scaffold\Console\OutputWriter;
 use function str_starts_with;
 
 /**
- * In-memory {@see OutputWriter} that buffers stdout / stderr writes like {@see BufferedOutputWriter} and runs a callback
- * before it buffers a stdout message that starts with a given prefix, so a test can change the disk at that moment of a
- * command.
+ * In-memory {@see OutputWriter} that buffers writes like {@see BufferedOutputWriter} and runs a callback before it
+ * buffers a stdout message that starts with a given prefix, so a test can change the disk at that moment of a command.
  */
 final class HookedOutputWriter implements OutputWriter
 {
@@ -26,6 +25,8 @@ final class HookedOutputWriter implements OutputWriter
     public string $stdoutBuffer = '';
 
     /**
+     * Creates the writer with the prefix that triggers the callback and the callback itself.
+     *
      * @param string $prefix Start of the stdout message that triggers the callback.
      * @param Closure(): void $hook Callback run before each such message is buffered.
      */

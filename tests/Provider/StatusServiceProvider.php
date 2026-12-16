@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Provider;
 
 use Closure;
-use PHPForge\Scaffold\Tests\Services\{DiffServiceTest, StatusServiceTest};
 use PHPForge\Scaffold\Tests\Support\InspectionProject;
 
 use function mkdir;
 
 /**
- * Data provider for {@see StatusServiceTest} and {@see DiffServiceTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Services\StatusService} and
+ * {@see \PHPForge\Scaffold\Services\DiffService} test cases.
  */
 final class StatusServiceProvider
 {
@@ -291,6 +291,10 @@ final class StatusServiceProvider
 
     /**
      * Tracks `ecs.php` in `preserve` mode, identical to its stub.
+     *
+     * @param InspectionProject $project Project to extend.
+     *
+     * @return InspectionProject Project with the tracked file.
      */
     private static function preserve(InspectionProject $project): InspectionProject
     {
@@ -302,6 +306,10 @@ final class StatusServiceProvider
 
     /**
      * Tracks `a.txt` in `replace` mode, identical to its stub.
+     *
+     * @param InspectionProject $project Project to extend.
+     *
+     * @return InspectionProject Project with the tracked file.
      */
     private static function replace(InspectionProject $project): InspectionProject
     {

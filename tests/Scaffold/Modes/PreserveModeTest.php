@@ -17,8 +17,6 @@ use function file_get_contents;
 
 /**
  * Unit tests for {@see PreserveMode} never overwriting an existing destination.
- *
- * The shared mode behavior lives in {@see ModeContractTest}.
  */
 #[Test]
 #[Covers(PreserveMode::class)]
@@ -26,6 +24,9 @@ final class PreserveModeTest
 {
     use TempDirectoryTrait;
 
+    /**
+     * @param string|null $lockHash Hash recorded in the lock, or `null` when none is.
+     */
     #[DataSet([null], 'without lock hash')]
     #[DataSet(['sha256:some-recorded-hash'], 'with lock hash')]
     public function skipsExistingDestination(string|null $lockHash): void

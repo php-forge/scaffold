@@ -28,13 +28,12 @@ use function is_string;
 use function json_decode;
 
 /**
- * Loads a provider manifest, inline in `extra.scaffold` or in the provider file named by `extra.scaffold.manifest`, and
- * expands it into file mappings.
+ * Loads a provider manifest, inline or in the file `extra.scaffold.manifest` names, and expands it into file mappings.
  */
 final readonly class ManifestLoader
 {
     /**
-     * Creates a loader with its schema validator and mapping expander.
+     * Creates the loader.
      *
      * @param ManifestSchema $schema Validates the manifest.
      * @param ManifestExpander $expander Expands the validated manifest into file mappings.
@@ -42,23 +41,15 @@ final readonly class ManifestLoader
     public function __construct(private ManifestSchema $schema, private ManifestExpander $expander) {}
 
     /**
-     * Returns what the provider contributes to the root `composer.json`, read again from its files so every value
-     * keeps its JSON type: an object stays an object, also when it is empty or has numeric keys.
-     *
-     * The sections of the selected layers are merged with the ones of the provider key by key: a layer wins on a key
-     * the provider gives too, an object is merged at each level, and any other value, a list included, is replaced.
-     * Two selected layers that give one key different values are an error; an empty section adds nothing.
+     * Returns what the provider contributes to the root `composer.json`, a selected layer winning key by key.
      *
      * @param ProviderManifest $manifest Manifest loaded from the same provider, whose `composer` sections are valid.
      * @param string $packagePath Absolute path to the provider root.
-     * @param list<string> $layers Layers of the provider the project selects; empty for none.
+     * @param list<string> $layers Layers of the provider the project selects, empty for none.
      *
-     * @throws RuntimeException when a provider file cannot be read, is not valid JSON, or holds a number beyond the
-     * native range, when two selected layers contribute different values at one key, or when one selected layer
-     * requires a package in `require` and another one in `require-dev`.
+     * @throws RuntimeException when a provider file is unreadable or invalid, or selected layers contribute conflicts.
      *
-     * @return stdClass Contributions keyed by section, for the sections the provider or a selected layer declares with
-     * entries.
+     * @return stdClass Contributions keyed by section, for the sections declared with entries.
      */
     public function contributions(ProviderManifest $manifest, string $packagePath, array $layers = []): stdClass
     {
@@ -131,11 +122,10 @@ final readonly class ManifestLoader
      * @param string $packageName Composer package name of the provider.
      * @param string $packagePath Absolute path to the provider root.
      *
-     * @throws RuntimeException when the provider `composer.json` or the manifest file is missing, unreadable or
-     * invalid, or the layers do not validate.
+     * @throws RuntimeException when the provider `composer.json` or the manifest file is missing or invalid.
      * @throws \JsonException when the provider `composer.json` or the external manifest file is not valid JSON.
      *
-     * @return ProviderLayers Layers of the provider; none when the package declares no `extra.scaffold` object.
+     * @return ProviderLayers Layers of the provider, none when the package declares no `extra.scaffold` object.
      */
     public function layersFromPath(string $packageName, string $packagePath): ProviderLayers
     {
@@ -154,19 +144,17 @@ final readonly class ManifestLoader
     }
 
     /**
-     * Loads the provider manifest from the `extra` section of a provider package and expands it into file mappings,
-     * without Composer's package classes.
+     * Loads the provider manifest from the `extra` section of a provider package into file mappings.
      *
      * @param array<mixed> $extra `extra` section of the provider package.
      * @param string $packageName Composer package name of the provider.
      * @param string $packagePath Absolute path to the provider root.
      * @param list<string> $layers Layers of the provider the project selects; empty for none.
      *
-     * @throws RuntimeException when the manifest file is missing or unreadable, the manifest is invalid, the layer
-     * does not exist, or a `copy[]` path does not exist.
+     * @throws RuntimeException when the manifest is invalid, a layer does not exist or a `copy[]` path is missing.
      * @throws \JsonException when the external manifest file is not valid JSON.
      *
-     * @return list<FileMapping> File mappings; empty when `$extra` declares no `scaffold` object.
+     * @return list<FileMapping> File mappings, empty when `$extra` declares no `scaffold` object.
      */
     public function loadFromExtra(
         array $extra,
@@ -178,18 +166,16 @@ final readonly class ManifestLoader
     }
 
     /**
-     * Loads the provider manifest from the `composer.json` at the provider root and expands it into file mappings,
-     * exactly like {@see self::loadFromExtra()}.
+     * Loads the provider manifest from the `composer.json` at the provider root, as {@see self::loadFromExtra()}.
      *
      * @param string $packageName Composer package name of the provider.
      * @param string $packagePath Absolute path to the provider root.
      * @param list<string> $layers Layers of the provider the project selects; empty for none.
      *
-     * @throws RuntimeException when the provider `composer.json` or the manifest file is missing, unreadable or
-     * invalid, the layer does not exist, or a `copy[]` path does not exist.
+     * @throws RuntimeException when a file is missing or invalid, a layer does not exist or a `copy[]` path is missing.
      * @throws \JsonException when the provider `composer.json` or the external manifest file is not valid JSON.
      *
-     * @return list<FileMapping> File mappings; empty when the package declares no `extra.scaffold` object.
+     * @return list<FileMapping> File mappings, empty when the package declares no `extra.scaffold` object.
      */
     public function loadFromPath(string $packageName, string $packagePath, array $layers = []): array
     {
@@ -197,19 +183,17 @@ final readonly class ManifestLoader
     }
 
     /**
-     * Loads the provider manifest from the `extra` section of a provider package: its file mappings and the
-     * providers it layers on, without Composer's package classes.
+     * Loads the provider manifest from the `extra` section of a provider package.
      *
      * @param array<mixed> $extra `extra` section of the provider package.
      * @param string $packageName Composer package name of the provider.
      * @param string $packagePath Absolute path to the provider root.
      * @param list<string> $layers Layers of the provider the project selects; empty for none.
      *
-     * @throws RuntimeException when the manifest file is missing or unreadable, the manifest is invalid, the layer
-     * does not exist, or a `copy[]` path does not exist.
+     * @throws RuntimeException when the manifest is invalid, a layer does not exist or a `copy[]` path is missing.
      * @throws \JsonException when the external manifest file is not valid JSON.
      *
-     * @return ProviderManifest Loaded manifest; without mappings when `$extra` declares no `scaffold` object.
+     * @return ProviderManifest Loaded manifest, without mappings when `$extra` declares no `scaffold` object.
      */
     public function manifestFromExtra(
         array $extra,
@@ -220,7 +204,7 @@ final readonly class ManifestLoader
         $found = $this->scaffold($extra, $packageName, $packagePath);
 
         if ($found === null) {
-            // a package that is no provider has no layers either: the selection is a mistake, not something to skip.
+            // A package that is no provider has no layers either, so the selection is a mistake.
             if ($layers !== []) {
                 throw new RuntimeException(
                     Message::MANIFEST_LAYER_NONE->getMessage($layers[0]),
@@ -232,7 +216,7 @@ final readonly class ManifestLoader
 
         $inline = $found['inline'];
 
-        // The provider is one package whatever layers the project selects: the layers only decide what it ships.
+        // The provider is one package whatever layers are selected; the layers only decide what it ships.
         $selection = $this->schema->select($found['manifest'], $layers, $inline);
         $validated = $this->schema->validate($selection['manifest'], $inline);
 
@@ -251,18 +235,16 @@ final readonly class ManifestLoader
     }
 
     /**
-     * Loads the provider manifest from the `composer.json` at the provider root, exactly like
-     * {@see self::manifestFromExtra()}.
+     * Loads the provider manifest from the `composer.json` at the provider root, as {@see self::manifestFromExtra()}.
      *
      * @param string $packageName Composer package name of the provider.
      * @param string $packagePath Absolute path to the provider root.
      * @param list<string> $layers Layers of the provider the project selects; empty for none.
      *
-     * @throws RuntimeException when the provider `composer.json` or the manifest file is missing, unreadable or
-     * invalid, the layer does not exist, or a `copy[]` path does not exist.
+     * @throws RuntimeException when a file is missing or invalid, a layer does not exist or a `copy[]` path is missing.
      * @throws \JsonException when the provider `composer.json` or the external manifest file is not valid JSON.
      *
-     * @return ProviderManifest Loaded manifest; without mappings when the package declares no `extra.scaffold` object.
+     * @return ProviderManifest Loaded manifest, without mappings when the package declares no `extra.scaffold`.
      */
     public function manifestFromPath(
         string $packageName,
@@ -281,18 +263,15 @@ final readonly class ManifestLoader
     }
 
     /**
-     * Returns what the provider contributes to the root `composer.json`, as {@see self::contributions()} reads it,
-     * split by the part of the provider that contributes it.
+     * Returns what the provider contributes to the root `composer.json`, split by the part that contributes it.
      *
      * @param ProviderManifest $manifest Manifest loaded from the same provider, whose `composer` sections are valid.
      * @param string $packagePath Absolute path to the provider root.
      * @param list<string> $layers Layers of the provider the project selects; empty for none.
      *
-     * @throws RuntimeException when a provider file cannot be read, is not valid JSON, or holds a number beyond the
-     * native range.
+     * @throws RuntimeException when a provider file is unreadable or invalid.
      *
-     * @return array<array-key, stdClass> Sections each part contributes, keyed by the name of the selected layer that
-     * declares them, or by an empty string for what the provider declares at the keys no selected layer gives.
+     * @return array<array-key, stdClass> Sections by selected layer name, or by an empty string for the provider.
      */
     public function parts(ProviderManifest $manifest, string $packagePath, array $layers = []): array
     {
@@ -328,8 +307,7 @@ final readonly class ManifestLoader
      * @param mixed $theirs Value another layer contributes at the same keys.
      * @param non-empty-list<array-key> $path Section and keys of both values.
      *
-     * @return non-empty-list<array-key>|null Section and keys of the first value that differs, or `null` when two
-     * objects hold the same value at every key they share, or the values are equal.
+     * @return non-empty-list<array-key>|null Section and keys of the first value that differs, `null` when none does.
      */
     private static function clash(mixed $ours, mixed $theirs, array $path): array|null
     {
@@ -358,7 +336,7 @@ final readonly class ManifestLoader
      * @param mixed $ours Value merged so far, which does not {@see self::clash()} with `$theirs`.
      * @param mixed $theirs Value another layer contributes at the same keys.
      *
-     * @return mixed Merged object, or `$ours` itself when `$theirs` is not an object and so equals it.
+     * @return mixed Merged object, or `$ours` when `$theirs` is not an object.
      */
     private static function combine(mixed $ours, mixed $theirs): mixed
     {
@@ -381,8 +359,7 @@ final readonly class ManifestLoader
      *
      * @param string $absolutePath Absolute path to the file.
      *
-     * @throws RuntimeException when the file cannot be read, is not valid JSON, or holds a number beyond the native
-     * range.
+     * @throws RuntimeException when the file is unreadable, not valid JSON or holds a number beyond the native range.
      *
      * @return mixed Decoded document.
      */
@@ -431,8 +408,7 @@ final readonly class ManifestLoader
     }
 
     /**
-     * Returns `$base` with the values of `$layer` laid over it key by key: two objects are merged, and any other value of
-     * the layer, a list and `null` included, replaces the one of the base.
+     * Returns `$base` with the values of `$layer` laid over it key by key, a non-object value replacing the base.
      *
      * @param mixed $base Value the provider contributes at the keys the layers give a value.
      * @param mixed $layer Value the selected layers contribute together.
@@ -455,18 +431,16 @@ final readonly class ManifestLoader
     }
 
     /**
-     * Returns the manifest that the `extra` section of a provider declares, inline or in the file it names.
+     * Returns the manifest the `extra` section of a provider declares, inline or in the file it names.
      *
      * @param array<mixed> $extra `extra` section of the provider package.
      * @param string $packageName Provider package name, used in error messages.
      * @param string $packagePath Absolute path to the provider root.
      *
-     * @throws RuntimeException when the manifest path is empty or not relative, or the file it names is missing,
-     * unreadable, or not a JSON object.
+     * @throws RuntimeException when the manifest path is empty or not relative, or its file is missing or invalid.
      * @throws \JsonException when the external manifest file is not valid JSON.
      *
-     * @return array{manifest: array<mixed>, inline: bool}|null Raw manifest and whether it is the inline block, which
-     * may carry the consumer-side keys too; `null` when `$extra` declares no `scaffold` object.
+     * @return array{manifest: array<mixed>, inline: bool}|null Raw manifest and whether it is inline, `null` if absent.
      */
     private function scaffold(array $extra, string $packageName, string $packagePath): array|null
     {
@@ -476,8 +450,7 @@ final readonly class ManifestLoader
             return null;
         }
 
-        // The inline block may carry consumer-side keys ('manifest', 'allowed-packages', 'auto'); an external manifest
-        // body may not.
+        // The inline block may carry consumer-side keys such as 'allowed-packages'; an external manifest may not.
         if (!isset($scaffold['manifest'])) {
             return ['manifest' => $scaffold, 'inline' => true];
         }
@@ -503,18 +476,14 @@ final readonly class ManifestLoader
     }
 
     /**
-     * Returns the values of each `composer` section of the provider, keyed by the part of the provider that
-     * contributes them.
+     * Returns the values of each `composer` section of the provider, by the part that contributes them.
      *
      * @param string $packagePath Absolute path to the provider root.
      * @param list<string> $layers Layers of the provider the project selects; empty for none.
      *
-     * @throws RuntimeException when a provider file cannot be read, is not valid JSON, or holds a number beyond the
-     * native range.
+     * @throws RuntimeException when a provider file is unreadable or invalid.
      *
-     * @return array<string, non-empty-array<array-key, mixed>> Values of each section the provider or a selected layer
-     * declares with entries, keyed by an empty string for the provider, then by the name of each selected layer in
-     * declaration order; a section declared only empty is left out.
+     * @return array<string, non-empty-array<array-key, mixed>> Values by section and by part.
      */
     private static function split(string $packagePath, array $layers): array
     {
@@ -565,25 +534,17 @@ final readonly class ManifestLoader
     }
 
     /**
-     * Stacks the destinations that several selected layers ship: each layer is expanded on its own, with the
-     * `exclude`, `modes` and `merge` of the whole selection, and a destination that two of them ship takes the stubs of
-     * the earlier ones under its own when it is written in the `append` or `prepend` mode. Without a mode in the
-     * manifest, the mapping also names the layers, for {@see \PHPForge\Scaffold\Scaffold\MappingMerger::merge()} to
-     * check against the mode it inherits.
+     * Stacks the stubs of the earlier layers under each destination that several selected layers ship.
      *
-     * @param list<FileMapping> $mappings Mappings of the whole selection, where the last layer that ships a destination
-     * wins it.
-     * @param array{manifest: array<mixed>, copies: array<array-key, mixed>} $selection Selection as
-     * {@see ManifestSchema::select()} returns it.
+     * @param list<FileMapping> $mappings Mappings of the whole selection, the last layer winning a destination.
+     * @param array{manifest: array<mixed>, copies: array<array-key, mixed>} $selection Layer selection.
      * @param bool $inline Whether the manifest is the inline block.
      * @param string $packagePath Absolute path to the provider root.
      * @param string $packageName Composer package name of the provider.
      *
-     * @throws RuntimeException when two selected layers ship a destination for which the manifest names a mode other
-     * than `append` and `prepend`; without a named mode the check waits for the mode the mapping inherits.
+     * @throws RuntimeException when layers ship a destination whose named mode is not `append` or `prepend`.
      *
-     * @return list<FileMapping> `$mappings`, with the stubs of the earlier layers stacked under each shared
-     * destination.
+     * @return list<FileMapping> `$mappings` with the stubs of the earlier layers stacked.
      */
     private function stack(
         array $mappings,
@@ -609,8 +570,7 @@ final readonly class ManifestLoader
                 continue;
             }
 
-            // A mode the manifest names decides now; one it leaves out is taken from the provider applied before, when
-            // the mappings are merged, and decides then.
+            // A named mode decides now; an unnamed one is inherited when the mappings are merged.
             if (
                 $mapping->modeDeclared
                 && $mapping->mode !== FileMode::Append
@@ -641,13 +601,12 @@ final readonly class ManifestLoader
     }
 
     /**
-     * Returns what `$base` holds at the keys `$layer` does not give a value, two objects compared key by key; a `null`
-     * is a value like any other.
+     * Returns what `$base` holds at the keys `$layer` gives no value, compared key by key.
      *
      * @param mixed $base Value the provider contributes.
      * @param mixed $layer Value the selected layers contribute together at the same keys.
      *
-     * @return stdClass|null What is left of `$base`; `null` when the layers give a value at every key of it.
+     * @return stdClass|null What is left of `$base`, `null` when the layers give a value at every key.
      */
     private static function without(mixed $base, mixed $layer): stdClass|null
     {

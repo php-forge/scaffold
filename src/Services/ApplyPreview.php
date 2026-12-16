@@ -21,12 +21,10 @@ final readonly class ApplyPreview
      *
      * @param FileMapping $mapping Mapping that would be applied.
      * @param bool $exists Whether the destination exists on disk.
-     * @param string $current Destination content on disk; an empty string when the destination does not exist.
+     * @param string $current Destination content on disk, empty when the destination does not exist.
      * @param string $proposed Destination content after applying the mapping.
-     * @param bool $userModified Whether the destination is a `replace` file that scaffold skips because it changed
-     * since the last apply or was adopted.
-     * @param bool $informational Whether the destination is an existing `preserve` file that only `reapply --force`
-     * overwrites.
+     * @param bool $userModified Whether the destination is a `replace` file scaffold skips as modified or adopted.
+     * @param bool $informational Whether the destination is an existing `preserve` file.
      */
     public function __construct(
         public FileMapping $mapping,
@@ -40,8 +38,7 @@ final readonly class ApplyPreview
     /**
      * Returns whether applying the mapping would create the destination or change its bytes.
      *
-     * @return bool `true` when the destination is missing or its content differs from the proposed one, `false`
-     * otherwise.
+     * @return bool `true` when the destination is missing or differs from the proposed content, `false` otherwise.
      */
     public function changes(): bool
     {
@@ -51,8 +48,7 @@ final readonly class ApplyPreview
     /**
      * Returns whether the current and proposed contents differ only in their line endings.
      *
-     * @return bool `true` when the destination exists and its content equals the proposed one after normalising line
-     * endings, `false` otherwise.
+     * @return bool `true` when the contents are equal once line endings are normalised, `false` otherwise.
      */
     public function differsOnlyInLineEndings(): bool
     {

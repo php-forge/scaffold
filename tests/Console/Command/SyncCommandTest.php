@@ -30,9 +30,6 @@ final class SyncCommandTest
      */
     private string $originalCwd = '';
 
-    /**
-     * Ensures `--dry-run --exit-code` exits with `1` on a pending change and writes neither the file nor the lock.
-     */
     public function dryRunWithExitCodeReportsPendingChangesWithoutWriting(): void
     {
         $tester = new CommandTester(new SyncCommand());
@@ -53,9 +50,8 @@ final class SyncCommandTest
     }
 
     /**
-     * Ensures only `--force` overwrites a user edit of a synced file with its stub.
-     *
      * @param array<string, bool> $options Command options.
+     * @param string $content Expected content of the synced file.
      */
     #[DataSet([[], "mine\n"], 'without force')]
     #[DataSet([['--force' => true], "a\n"], 'with force')]
@@ -104,9 +100,6 @@ final class SyncCommandTest
         chdir($this->tempDir);
     }
 
-    /**
-     * Ensures a sync writes the provider files and creates the lock.
-     */
     public function syncWritesTheProviderFilesAndTheLock(): void
     {
         $tester = new CommandTester(new SyncCommand());

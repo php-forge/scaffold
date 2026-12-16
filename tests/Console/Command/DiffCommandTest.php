@@ -32,8 +32,7 @@ final class DiffCommandTest
     private string $originalCwd = '';
 
     /**
-     * Ensures the diff of the named file, whichever spelling of the path names it, is colored only when the output is
-     * decorated.
+     * @param bool $decorated Whether the output is decorated.
      */
     #[DataSet([true], 'decorated')]
     #[DataSet([false], 'not decorated')]

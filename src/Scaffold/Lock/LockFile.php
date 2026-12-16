@@ -35,8 +35,7 @@ use function property_exists;
 use function rtrim;
 
 /**
- * Reads and writes `scaffold-lock.json`, which records the provider and hashes of every scaffolded file, and under
- * `composer` what `add` wrote into the root `composer.json`.
+ * Reads and writes `scaffold-lock.json`, which records every scaffolded file and what `add` wrote into `composer.json`.
  *
  * @phpstan-type LockEntry array{
  *   hash: string,
@@ -62,8 +61,7 @@ use function rtrim;
 final class LockFile
 {
     /**
-     * What each entry key that this class manages must hold; {@see self::write()} carries other entry keys over from
-     * disk.
+     * What each entry key this class manages must hold.
      */
     private const array ENTRY = [
         'adopted' => 'true or false',
@@ -76,7 +74,7 @@ final class LockFile
         'stub-hash' => 'a string',
     ];
     /**
-     * Top-level keys that this class manages; {@see self::write()} carries the other ones over from disk.
+     * Top-level keys this class manages.
      */
     private const array KEYS = [
         'composer',
@@ -84,7 +82,7 @@ final class LockFile
         'providers',
     ];
     /**
-     * What a destination and a source must be: the canonical form scaffold writes, which never leaves its root.
+     * What a destination and a source must be.
      */
     private const string RELATIVE = 'a relative path without empty, "." or ".." segments';
 
@@ -92,39 +90,35 @@ final class LockFile
      * @var array{
      *   providers: array<string, LockProvider>,
      *   files: array<array-key, LockEntry>,
-     * }|null Cached lock data to avoid redundant file reads. Set to `null` when the cache is invalidated.
+     * }|null Cached lock data, `null` when the cache is invalidated.
      */
     private array|null $cache = null;
     /**
-     * @var LockRecord|null Value of the top-level `composer` key, decoded with objects kept apart from lists so it is
-     * written back unchanged, or `null` when the lock has none.
+     * @var LockRecord|null Value of the top-level `composer` key, `null` when the lock has none.
      */
     private object|null $composer = null;
     /**
-     * @var array<array-key, array<array-key, mixed>> Entry keys outside {@see self::ENTRY} found in the lock on disk,
-     * keyed by destination.
+     * @var array<array-key, array<array-key, mixed>> Entry keys outside {@see self::ENTRY} on disk, by destination.
      */
     private array $unknownEntryKeys = [];
     /**
-     * @var array<array-key, mixed>|null Top-level keys other than `providers`, `files` and `composer` found in the lock
-     * on disk, or `null` when the lock has not been read yet.
+     * @var array<array-key, mixed>|null Top-level keys outside {@see self::KEYS} found on disk, `null` before a read.
      */
     private array|null $unknownKeys = null;
 
     /**
-     * Creates a lock-file store for a project.
+     * Creates the lock-file store of a project.
      *
      * @param string $projectRoot Absolute path to the project root that holds `scaffold-lock.json`.
      */
     public function __construct(private readonly string $projectRoot) {}
 
     /**
-     * Returns the record of what `add` wrote into the root `composer.json`, as the top-level `composer` key holds it.
+     * Returns the record of what `add` wrote into the root `composer.json`.
      *
-     * @throws RuntimeException when the file exists but cannot be read, is not a JSON object, or is not valid.
+     * @throws RuntimeException when the file exists but cannot be read, decoded or is not valid.
      *
-     * @return LockRecord|null Value of the key with objects kept apart from lists; `null` when the lock or the key is
-     * absent.
+     * @return LockRecord|null Value of the `composer` key, `null` when the lock or the key is absent.
      */
     public function composer(): mixed
     {
@@ -134,7 +128,7 @@ final class LockFile
     }
 
     /**
-     * Returns `true` when `scaffold-lock.json` exists on disk.
+     * Returns whether `scaffold-lock.json` exists on disk.
      *
      * @return bool `true` when the lock file exists, `false` otherwise.
      */
@@ -156,14 +150,12 @@ final class LockFile
     /**
      * Reads and returns the lock data, or a default empty structure when the file does not exist.
      *
-     * @throws RuntimeException when the file exists but cannot be read or decoded as a JSON object, or a key does not
-     * hold what scaffold writes there; the message names the file and the JSON error or the key, and reports Git
-     * conflict markers when present.
+     * @throws RuntimeException when the file exists but cannot be read, decoded as a JSON object or is not valid.
      *
      * @return array{
      *   providers: array<string, LockProvider>,
      *   files: array<array-key, LockEntry>,
-     * } Lock data; integer-like destinations (`"123"`) come back as integer `files` keys.
+     * } Lock data.
      */
     public function read(): array
     {
@@ -235,9 +227,7 @@ final class LockFile
     }
 
     /**
-     * Writes lock data atomically with `providers` and `files` as objects sorted by key, carrying over unknown
-     * top-level keys, the unknown keys of entries still present in `$data`, and the `composer` record unless `$data`
-     * gives one. A lock that would record nothing is deleted instead.
+     * Writes lock data atomically with sorted keys, carrying over unknown keys and the `composer` record unless given.
      *
      * @param array{
      *   providers: array<string, LockProvider>,
@@ -245,8 +235,7 @@ final class LockFile
      *   composer?: LockRecord|null,
      * } $data Lock data to persist; a `composer` key replaces the record, and `null` there takes it away.
      *
-     * @throws RuntimeException when the data cannot be encoded, the existing lock cannot be read, or the file cannot
-     * be written or deleted.
+     * @throws RuntimeException when the data cannot be encoded, the existing lock read, or the file written or deleted.
      */
     public function write(array $data): void
     {
@@ -307,7 +296,7 @@ final class LockFile
     }
 
     /**
-     * Builds the error message for a lock file that is not valid JSON, pointing out Git conflict markers when present.
+     * Builds the error message for a lock file that is not valid JSON, naming Git conflict markers when present.
      *
      * @param string $path Absolute path to the lock file.
      * @param string $content Raw content of the lock file.
@@ -329,8 +318,7 @@ final class LockFile
      *
      * @param mixed $record Value of the `composer` key, decoded with objects kept apart from lists.
      *
-     * @return bool `true` for an object with `created` paths and a non-empty list of `entries`, each with a path, an
-     * item or a value, and providers; `false` otherwise.
+     * @return bool `true` for an object with `created` paths and non-empty `entries`, `false` otherwise.
      *
      * @phpstan-assert-if-true LockRecord $record
      */
@@ -356,7 +344,7 @@ final class LockFile
     }
 
     /**
-     * Returns whether `$path` is a relative path in the canonical form scaffold writes, which stays below its root.
+     * Returns whether `$path` is a relative path in the canonical form scaffold writes.
      *
      * @param string $path Destination or source as the lock records it.
      *
@@ -375,8 +363,7 @@ final class LockFile
      *
      * @param array<mixed> $lock Decoded lock.
      *
-     * @return array{string, string}|null Key path, such as `files."a.txt".mode`, and what the key must hold; `null`
-     * when both maps are valid.
+     * @return array{string, string}|null Key path and what the key must hold, `null` when both maps are valid.
      */
     private static function problem(array $lock): array|null
     {
@@ -437,8 +424,7 @@ final class LockFile
     }
 
     /**
-     * Returns `$map` sorted by key in byte order as an object, so empty maps encode as `{}` and integer-like keys never
-     * turn the map into a JSON list.
+     * Returns `$map` sorted by key as an object, so it always encodes as a JSON object.
      *
      * @param array<array-key, mixed> $map Map to normalise.
      *

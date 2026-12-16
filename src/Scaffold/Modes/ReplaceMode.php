@@ -18,8 +18,7 @@ use RuntimeException;
 final class ReplaceMode implements ModeInterface
 {
     /**
-     * Copies the source over the destination, skipping a destination whose hash differs from the recorded one and
-     * warning when it overwrites an untracked destination with different content.
+     * Copies the source over the destination, skipping one whose hash differs from the recorded one.
      *
      * @param FileMapping $mapping File mapping to apply.
      * @param string $projectRoot Absolute path to the project root.
@@ -27,8 +26,7 @@ final class ReplaceMode implements ModeInterface
      *
      * @throws RuntimeException when a file cannot be read, written or hashed, or a directory cannot be created.
      *
-     * @return ApplyResult `Written` with the new hash and any warning, or `Skipped` with an empty hash and a warning
-     * when the destination is user-modified.
+     * @return ApplyResult `Written` with the new hash, or `Skipped` with an empty hash for a user-modified file.
      */
     public function apply(
         FileMapping $mapping,

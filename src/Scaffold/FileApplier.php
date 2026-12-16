@@ -15,8 +15,7 @@ use RuntimeException;
 use function array_map;
 
 /**
- * Applies a single file mapping after checking that its provider is in `allowed-packages` and validating its source
- * and destination, reporting mode warnings through an {@see OutputWriter}.
+ * Applies one file mapping after checking its provider and validating its source and destination.
  */
 final readonly class FileApplier
 {
@@ -34,18 +33,16 @@ final readonly class FileApplier
     ) {}
 
     /**
-     * Validates a file mapping and applies it with `$mode` against the canonical project and provider roots, writing
-     * the mode warning to stderr.
+     * Validates a file mapping and applies it with `$mode`, writing the mode warning to stderr.
      *
      * @param FileMapping $mapping File mapping to apply.
      * @param string $projectRoot Absolute path to the project root.
      * @param ModeInterface $mode Write mode that applies the mapping.
      * @param string|null $hashAtScaffold Hash recorded in the lock file, or `null` when the destination is untracked.
      *
-     * @throws RuntimeException when the provider is not allowed, a path fails validation, or the mode cannot read,
-     * write or hash a file.
+     * @throws RuntimeException when a provider is not allowed, a path is invalid or the mode fails on a file.
      *
-     * @return ApplyResult Outcome, destination hash and optional warning returned by the mode.
+     * @return ApplyResult Outcome, destination hash and optional warning of the mode.
      */
     public function apply(
         FileMapping $mapping,
@@ -53,7 +50,7 @@ final readonly class FileApplier
         ModeInterface $mode,
         string|null $hashAtScaffold,
     ): ApplyResult {
-        // The stubs of the stacked providers reach the file too, so each of them has to be allowed.
+        // The stubs of the stacked providers reach the file too, so each provider has to be allowed.
         foreach (Stub::parts($mapping) as $part) {
             if (!$this->config->isAllowed($part->providerName)) {
                 throw new RuntimeException(
@@ -65,7 +62,7 @@ final readonly class FileApplier
         $realRoot = $this->pathValidator->validateDestination($mapping->destination, $projectRoot);
         $realProviderPath = $this->pathValidator->validateSource($mapping->source, $mapping->providerPath);
 
-        // The stubs of the stacked providers are read too: each one is validated against its own provider root.
+        // Each stacked stub is validated against its own provider root.
         $stack = array_map(
             fn(FileMapping $part): FileMapping => new FileMapping(
                 $part->destination,

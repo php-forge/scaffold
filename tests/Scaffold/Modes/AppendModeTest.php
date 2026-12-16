@@ -21,8 +21,6 @@ use function umask;
 
 /**
  * Unit tests for {@see AppendMode} merging the stub into an existing destination with its merge strategy.
- *
- * The strategies own the merge rules; the shared mode behavior lives in {@see ModeContractTest}.
  */
 #[Test]
 #[Covers(AppendMode::class)]
@@ -30,10 +28,6 @@ final class AppendModeTest
 {
     use TempDirectoryTrait;
 
-    /**
-     * Ensures a fresh mode ignores what the destination holds and writes only what the providers ship, and skips a
-     * destination that already is exactly that.
-     */
     public function freshModeWritesOnlyWhatTheProvidersShip(): void
     {
         (new InspectionProject($this->tempDir))
@@ -98,10 +92,6 @@ final class AppendModeTest
         );
     }
 
-    /**
-     * Ensures only a fresh write takes the permissions of the stub, as a copy of the stub does; a merge leaves the
-     * permissions of the destination alone.
-     */
     public function onlyAFreshWriteSyncsTheExecutableBit(): void
     {
         if (DIRECTORY_SEPARATOR === '\\') {

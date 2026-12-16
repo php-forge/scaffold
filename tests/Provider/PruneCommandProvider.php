@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Provider;
 
-use PHPForge\Scaffold\Tests\Console\Command\PruneCommandTest;
-
 /**
- * Data provider for {@see PruneCommandTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Console\Command\PruneCommand} test cases.
  */
 final class PruneCommandProvider
 {

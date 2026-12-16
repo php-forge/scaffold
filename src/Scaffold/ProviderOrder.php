@@ -12,23 +12,17 @@ use function array_values;
 use function in_array;
 
 /**
- * Orders providers so each one is applied after the providers its manifest `extends`; a provider that declares
- * `extends` moves after them, and the providers without `extends` keep their `allowed-packages` order.
- *
- * `extends` grants nothing: a provider it names must be allowed and installed on its own, or the provider that names
- * it is rejected.
+ * Orders providers so each one is applied after the providers its manifest `extends`.
  */
 final class ProviderOrder
 {
     /**
-     * Resolves the order in which the providers are applied and the providers whose `extends` cannot be honored.
+     * Resolves the order in which the providers are applied and rejects those whose `extends` cannot be honored.
      *
      * @param list<string> $names Providers with a loaded manifest, in `allowed-packages` order.
-     * @param array<string, list<string>> $extends Providers each provider layers on, keyed by provider name.
+     * @param array<string, list<string>> $extends Providers each provider extends, by provider name.
      *
-     * @return array{order: list<string>, rejected: array<string, string>} Accepted providers with every extended
-     * provider before the one that extends it, and the reason each other provider is rejected, keyed by its name: it
-     * extends a provider that is not in `$names`, was rejected itself, or closes a cycle.
+     * @return array{order: list<string>, rejected: array<string, string>} Accepted providers in order, and reasons.
      */
     public static function resolve(array $names, array $extends): array
     {
@@ -69,7 +63,7 @@ final class ProviderOrder
      *
      * @param string $name Provider whose `extends` are followed.
      * @param list<string> $names Providers still accepted; they bound how far `extends` is followed.
-     * @param array<string, list<string>> $extends Providers each provider layers on, keyed by provider name.
+     * @param array<string, list<string>> $extends Providers each provider extends, by provider name.
      *
      * @return list<string> Providers extended by `$name`, directly or through other providers.
      */
@@ -95,10 +89,9 @@ final class ProviderOrder
      * Returns the first provider whose `extends` cannot be honored among `$names`.
      *
      * @param list<string> $names Providers still accepted, in `allowed-packages` order.
-     * @param array<string, list<string>> $extends Providers each provider layers on, keyed by provider name.
+     * @param array<string, list<string>> $extends Providers each provider extends, by provider name.
      *
-     * @return array{name: string, reason: string}|null Provider to reject and why, or `null` when every `extends` can
-     * be honored.
+     * @return array{name: string, reason: string}|null Provider to reject and why, `null` when none is.
      */
     private static function firstProblem(array $names, array $extends): array|null
     {

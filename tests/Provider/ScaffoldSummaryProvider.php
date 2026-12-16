@@ -7,13 +7,12 @@ namespace PHPForge\Scaffold\Tests\Provider;
 use PHPForge\Scaffold\Console\Message;
 use PHPForge\Scaffold\Scaffold\ScaffoldSummary;
 use PHPForge\Scaffold\Services\ReapplySummary;
-use PHPForge\Scaffold\Tests\Scaffold\ScaffoldSummaryTest;
 use PHPForge\Scaffold\Tests\Support\ExpectedSummary;
 
 use function implode;
 
 /**
- * Data provider for {@see ScaffoldSummaryTest} test cases.
+ * Data provider for {@see ScaffoldSummary} and {@see ReapplySummary} test cases.
  */
 final class ScaffoldSummaryProvider
 {

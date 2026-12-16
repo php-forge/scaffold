@@ -6,10 +6,9 @@ namespace PHPForge\Scaffold\Tests\Provider;
 
 use PHPForge\Scaffold\Console\Message;
 use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
-use PHPForge\Scaffold\Tests\Functional\ScaffolderTest;
 
 /**
- * Data provider for {@see ScaffolderTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Scaffold\Scaffolder} test cases.
  */
 final class ScaffolderProvider
 {

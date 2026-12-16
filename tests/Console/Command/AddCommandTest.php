@@ -33,9 +33,6 @@ final class AddCommandTest
      */
     private string $originalCwd = '';
 
-    /**
-     * Ensures every `--layer` given reaches the service, so the project takes one layer of each group.
-     */
     public function layerOptionTakesEveryLayerGiven(): void
     {
         self::layered(
@@ -76,9 +73,6 @@ final class AddCommandTest
         );
     }
 
-    /**
-     * Ensures a package the service rejects fails the command.
-     */
     public function rejectedPackageFailsTheCommand(): void
     {
         $tester = new CommandTester(new AddCommand());
@@ -130,10 +124,9 @@ final class AddCommandTest
     }
 
     /**
-     * Ensures only `--yes` writes `composer.json`; without it the plan is shown and the file is left untouched, and
-     * the diff is colored only when the output is decorated.
-     *
      * @param array<string, bool> $options Command options.
+     * @param bool $decorated Whether the output is decorated.
+     * @param bool $written Whether `composer.json` is expected to change.
      */
     #[DataSet([[], false, false], 'plan')]
     #[DataSet([[], true, false], 'decorated plan')]
@@ -171,6 +164,9 @@ final class AddCommandTest
 
     /**
      * Writes the root `composer.json` and an installed provider `p/l` with the layers `x` and `y` in two groups.
+     *
+     * @param string $root Project root directory.
+     * @param string $composer Content of the root `composer.json`.
      */
     private static function layered(string $root, string $composer): void
     {

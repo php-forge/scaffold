@@ -16,9 +16,6 @@ use Testo\Test;
 #[Covers(Table::class)]
 final class TableTest
 {
-    /**
-     * Ensures columns are as wide as their longest cell, separated by two spaces, without trailing spaces.
-     */
     public function rendersPaddedColumnsWithoutTrailingSpaces(): void
     {
         Assert::same(

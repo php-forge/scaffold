@@ -18,15 +18,12 @@ use function rmdir;
 use function substr_count;
 
 /**
- * Functional tests that run `composer create-project` of a template without `composer.lock` with the real Composer
- * binary.
+ * Integration tests for the {@see \PHPForge\Scaffold\Plugin} running `composer create-project` of a template without
+ * `composer.lock` with the real Composer binary.
  */
 #[Test]
 final class CreateProjectTest extends AbstractComposerScenario
 {
-    /**
-     * Ensures `post-update-cmd` and `post-create-project-cmd` of one `create-project` run scaffold the template once.
-     */
     public function templateWithoutLockIsScaffoldedOnce(): void
     {
         RealComposer::requireCommand();

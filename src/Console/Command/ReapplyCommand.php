@@ -12,8 +12,7 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\{InputArgument, InputInterface, InputOption};
 
 /**
- * Reapplies provider stubs to tracked files; `--force` also overwrites ejected, adopted, user-modified, `preserve`,
- * `append` and `prepend` files, and `--merge` merges a provider update into a user-modified `replace` file.
+ * Reapplies provider stubs to tracked files, with `--force` over the files scaffold would skip.
  */
 #[AsCommand(
     name: 'reapply',
@@ -22,8 +21,7 @@ use Symfony\Component\Console\Input\{InputArgument, InputInterface, InputOption}
 final class ReapplyCommand extends AbstractScaffoldCommand
 {
     /**
-     * Declares the optional `file` argument and the `--force`, `--merge`, `--provider`, `--dry-run` and `--exit-code`
-     * options.
+     * Declares the optional `file` argument and the `--force`, `--merge`, `--provider`, `--dry-run` and `--exit-code`.
      */
     protected function configure(): void
     {
@@ -70,8 +68,7 @@ final class ReapplyCommand extends AbstractScaffoldCommand
     /**
      * Reapplies the matching tracked files.
      *
-     * @param InputInterface $input Input with the `file` argument and the `--force`, `--merge`, `--provider`,
-     * `--dry-run` and `--exit-code` options.
+     * @param InputInterface $input Input with the `file` argument and the reapply options.
      * @param SymfonyOutputWriter $out Output sink that receives the reapply report and the error messages.
      * @param string $projectRoot Absolute path of the project root.
      *

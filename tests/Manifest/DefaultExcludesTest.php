@@ -22,7 +22,7 @@ use Testo\Test;
 final class DefaultExcludesTest
 {
     /**
-     * Ensures tooling, metadata and artefact paths match at least one default-exclude pattern.
+     * @param string $path Relative path matching a default-exclude pattern.
      */
     #[DataProvider(DefaultExcludesProvider::class . '::excludedPaths')]
     public function excludedPathMatchesTheDefaultExcludes(string $path): void
@@ -34,7 +34,7 @@ final class DefaultExcludesTest
     }
 
     /**
-     * Ensures project content matches no default-exclude pattern.
+     * @param string $path Relative path matching no default-exclude pattern.
      */
     #[DataProvider(DefaultExcludesProvider::class . '::includedPaths')]
     public function includedPathDoesNotMatchTheDefaultExcludes(string $path): void
@@ -46,7 +46,7 @@ final class DefaultExcludesTest
     }
 
     /**
-     * Ensures a directory without a default `<dir>/**` pattern is not pruned.
+     * @param string $directory Relative directory path without a `<dir>/**` default pattern.
      */
     #[DataProvider(DefaultExcludesProvider::class . '::nonPrunableDirectories')]
     public function nonPrunableDirectoryIsNotPruned(string $directory): void
@@ -58,7 +58,7 @@ final class DefaultExcludesTest
     }
 
     /**
-     * Ensures a directory with a default `<dir>/**` pattern is pruned.
+     * @param string $directory Relative directory path with a `<dir>/**` default pattern.
      */
     #[DataProvider(DefaultExcludesProvider::class . '::prunableDirectories')]
     public function prunableDirectoryIsPruned(string $directory): void

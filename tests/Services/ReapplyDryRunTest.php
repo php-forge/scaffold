@@ -67,6 +67,12 @@ final class ReapplyDryRunTest
         );
     }
 
+    /**
+     * @param string $stub Content of the provider stub.
+     * @param bool $exitCode Whether the dry run asks for an exit code that reports pending changes.
+     * @param int $expectedExitCode Expected exit code of the dry run.
+     * @param string $expectedStdout Expected preview and summary.
+     */
     #[DataProvider(ReapplyServiceProvider::class . '::dryRunExitCodes')]
     public function dryRunExitCodeReportsPendingChangesOnlyWhenRequested(
         string $stub,
@@ -211,8 +217,8 @@ final class ReapplyDryRunTest
     }
 
     /**
-     * Ensures a forced dry run of a file two providers contribute to previews the content of both stubs, in the order
-     * of its mode.
+     * @param string $mode Merge mode of the stacked file, 'append' or 'prepend'.
+     * @param string $added Expected added lines of the diff.
      */
     #[DataSet(['append', "+base\n+\n+layer"], 'append')]
     #[DataSet(['prepend', "+layer\n+base"], 'prepend')]
@@ -392,6 +398,9 @@ final class ReapplyDryRunTest
         );
     }
 
+    /**
+     * @param bool $force Whether the dry run is forced.
+     */
     #[DataSet([false], 'without force')]
     #[DataSet([true], 'with force')]
     public function orphanedEntryIsSkippedWithThePruneHint(bool $force): void
@@ -540,6 +549,14 @@ final class ReapplyDryRunTest
 
     /**
      * Runs `reapply` over every tracked file of the project.
+     *
+     * @param InspectionProject $project Project to reapply.
+     * @param BufferedOutputWriter $out Writer that captures the output.
+     * @param bool $force Whether to force the run.
+     * @param bool $dryRun Whether to only preview the changes.
+     * @param bool $exitCode Whether pending changes yield a non-zero exit code.
+     *
+     * @return int Exit code of the run.
      */
     private function reapply(
         InspectionProject $project,

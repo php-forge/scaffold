@@ -59,7 +59,7 @@ final class BaseCleanupTest
     {
         self::skipWithoutPermissions();
 
-        // the stub changed since the lock was written, so the rewrite has a new hash to record.
+        // The stub changed since the lock was written, so the rewrite has a new hash to record.
         $project = $this->project()->stub('p/a', 'config.yml', "newer\n");
 
         chmod($this->tempDir, 0o555);
@@ -218,6 +218,10 @@ final class BaseCleanupTest
 
     /**
      * Returns whether stderr holds the report of the base of `config.yml` that could not be removed.
+     *
+     * @param BufferedOutputWriter $out Output sink of the run.
+     *
+     * @return bool Whether the report is present.
      */
     private function baseFailureReported(BufferedOutputWriter $out): bool
     {
@@ -232,6 +236,8 @@ final class BaseCleanupTest
 
     /**
      * Returns a project whose `config.yml` is user-modified and has a stored base, as after a merge.
+     *
+     * @return InspectionProject Project on disk.
      */
     private function project(): InspectionProject
     {
@@ -247,6 +253,9 @@ final class BaseCleanupTest
         return $project;
     }
 
+    /**
+     * Skips the test when the process can write to a read-only directory.
+     */
     private static function skipWithoutPermissions(): void
     {
         if (DIRECTORY_SEPARATOR === '\\' || (function_exists('posix_geteuid') && posix_geteuid() === 0)) {

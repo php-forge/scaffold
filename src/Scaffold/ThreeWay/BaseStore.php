@@ -18,10 +18,7 @@ use function is_file;
 use function is_link;
 
 /**
- * Keeps, inside the project, the provider stub a merged file was last merged with, so the next merge has its base.
- *
- * A merged file holds the edits of the project and the stub together, so the stub alone is in no commit of the
- * project. The copy lives in `.scaffold/base/<destination>` and belongs under version control.
+ * Keeps in `.scaffold/base` the provider stub a merged file was last merged with, the base of the next merge.
  */
 final class BaseStore
 {
@@ -49,17 +46,14 @@ final class BaseStore
             return null;
         }
 
-        // the bytes that are hashed are the bytes that are returned, whatever replaces the copy meanwhile.
+        // The bytes hashed are the bytes returned, whatever replaces the copy meanwhile.
         $content = Filesystem::read($path, Message::SERVICE_STUB_UNREADABLE->getMessage($path));
 
         return Hasher::content($content) === $hash ? $content : null;
     }
 
     /**
-     * Removes the stored copy of a destination, and the directories it leaves empty, up to `.scaffold` itself.
-     *
-     * Does nothing when the path of the copy passes through a symbolic link: scaffold stores nothing there, and
-     * removing through the link could delete a file of the project.
+     * Removes the stored copy of a destination and the directories it leaves empty, unless a link is in its path.
      *
      * @param string $projectRoot Absolute path to the project root.
      * @param string $destination Destination path relative to the project root.
@@ -97,8 +91,7 @@ final class BaseStore
      * @param string $destination Destination path relative to the project root.
      * @param string $content Content of the stub.
      *
-     * @throws RuntimeException when the directory cannot be created, the copy cannot be written, or its path leaves
-     * the project through a symbolic link.
+     * @throws RuntimeException when the directory cannot be created, the copy written or its path leaves the project.
      */
     public static function write(string $projectRoot, string $destination, string $content): void
     {
@@ -132,13 +125,12 @@ final class BaseStore
     }
 
     /**
-     * Returns whether `.scaffold`, `.scaffold/base` or a directory below it, down to the copy itself, is a symbolic
-     * link.
+     * Returns whether any directory of the path of the copy, down to the copy itself, is a symbolic link.
      *
      * @param string $projectRoot Absolute path to the project root.
      * @param string $relative Path of the copy relative to the project root.
      *
-     * @return bool `true` when a link is on the path, also one that stays inside the project.
+     * @return bool `true` when a link is on the path, even one that stays inside the project.
      */
     private static function throughLink(string $projectRoot, string $relative): bool
     {

@@ -35,9 +35,9 @@ final class ReapplyCommandTest
     private string $originalCwd = '';
 
     /**
-     * Ensures the input decides the exit code and whether the user-modified file is overwritten with its stub.
-     *
      * @param array<string, bool|string> $input Command input.
+     * @param int $exitCode Expected exit code.
+     * @param string $content Expected content of the file after the run.
      */
     #[DataProvider(ReapplyCommandProvider::class . '::inputs')]
     public function inputDecidesWhatIsReapplied(array $input, int $exitCode, string $content): void
@@ -56,9 +56,6 @@ final class ReapplyCommandTest
         );
     }
 
-    /**
-     * Ensures `--merge` reaches the service: the provider update is merged into the user-modified file.
-     */
     public function mergeOptionMergesTheProviderUpdateIntoTheUserModifiedFile(): void
     {
         BaseStore::write($this->tempDir, 'config/params.php', "original\n");

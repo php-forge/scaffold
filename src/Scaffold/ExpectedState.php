@@ -32,8 +32,7 @@ use function in_array;
 use function is_string;
 
 /**
- * Represents the file mappings that the allowed and installed providers ship now, merged with the rule of
- * {@see ScaffoldRunner}.
+ * Represents the file mappings the allowed and installed providers ship now, merged as {@see ScaffoldRunner} does.
  *
  * @phpstan-import-type LockEntry from LockFile
  * @phpstan-import-type LockProvider from LockFile
@@ -52,8 +51,7 @@ final readonly class ExpectedState
      * @param list<string> $failedProviders Allowed and installed providers whose manifest could not be loaded.
      * @param list<string> $warnings Messages about provider roots and manifests, prefixed with `[scaffold]`.
      * @param list<string> $ignore Destination paths or glob patterns the project takes from no provider.
-     * @param array<string, list<string>> $removed Destination paths or glob patterns that the providers listed after
-     * a failed provider take away with `remove`, keyed by the failed provider.
+     * @param array<string, list<string>> $removed Destinations that later providers `remove`, by failed provider.
      * @param array<string, string> $reasons Why each failed provider contributes nothing, keyed by provider name.
      */
     public function __construct(
@@ -68,8 +66,7 @@ final readonly class ExpectedState
     /**
      * Returns every expected mapping keyed by destination, in `allowed-packages` and manifest order.
      *
-     * @return array<array-key, FileMapping> Mappings keyed by destination; integer-like destinations (`"123"`) are
-     * integer keys.
+     * @return array<array-key, FileMapping> Mappings keyed by destination, integer-like ones as integer keys.
      */
     public function all(): array
     {
@@ -77,11 +74,10 @@ final readonly class ExpectedState
     }
 
     /**
-     * Loads the manifests of every allowed and installed provider, in `allowed-packages` order.
+     * Loads the manifests of every allowed and installed provider and merges their mappings.
      *
      * @param ProjectContext $context Project whose providers are loaded.
-     * @param array<string, LockProvider> $lockProviders `providers` map of `scaffold-lock.json`, used for recorded
-     * paths.
+     * @param array<string, LockProvider> $lockProviders `providers` map of `scaffold-lock.json`.
      * @param ManifestLoader $loader Loads the provider manifests into file mappings.
      *
      * @return self Merged mappings, the providers whose manifest failed to load, and their warnings.
@@ -140,8 +136,7 @@ final readonly class ExpectedState
         foreach ($order['order'] as $name) {
             $manifest = $manifests[$name] ?? new ProviderManifest([]);
 
-            // A provider that layers on one that failed fails too, as it would if the manifest of its base had not
-            // loaded; the order puts every base first, so the failure reaches each provider that extends it in turn.
+            // A provider that extends one that failed fails too; the order puts every base first.
             foreach ($manifest->extends as $base) {
                 if (isset($reasons[$base])) {
                     $reasons[$name] = Message::MANIFEST_EXTENDS_UNAVAILABLE->getMessage($base);
@@ -151,8 +146,7 @@ final readonly class ExpectedState
                 }
             }
 
-            // Merged on a copy: a provider whose layers cannot stack on the mode they inherit contributes nothing, like
-            // one whose manifest failed to load.
+            // Merged on a copy: a provider whose layers cannot stack on the inherited mode contributes nothing.
             $next = $merged;
 
             try {
@@ -229,12 +223,11 @@ final readonly class ExpectedState
     }
 
     /**
-     * Returns the stderr lines that announce the orphans of `$files`: a header with the count and the `prune` hint,
-     * at most ten destinations with their provider, and the number of the others.
+     * Returns the stderr lines that announce the orphans of `$files`, listing at most ten.
      *
      * @param array<array-key, LockEntry> $files `files` map of `scaffold-lock.json`.
      *
-     * @return list<string> Lines prefixed with `[scaffold]`; empty when there is no orphan.
+     * @return list<string> Lines prefixed with `[scaffold]`, empty when there is no orphan.
      */
     public function orphanReport(array $files): array
     {
@@ -265,14 +258,11 @@ final readonly class ExpectedState
     }
 
     /**
-     * Returns the lock entries that no allowed and installed provider ships anymore; ejected entries are never
-     * orphans, and neither are the entries of a provider whose manifest could not be loaded unless their destination
-     * is taken away from it.
+     * Returns the lock entries no allowed and installed provider ships anymore, leaving out ejected ones.
      *
      * @param array<array-key, LockEntry> $files `files` map of `scaffold-lock.json`.
      *
-     * @return array<array-key, LockEntry> Orphan entries keyed by destination, in lock order; integer-like destinations
-     * (`"123"`) are integer keys.
+     * @return array<array-key, LockEntry> Orphan entries keyed by destination, in lock order.
      */
     public function orphans(array $files): array
     {
@@ -300,8 +290,7 @@ final readonly class ExpectedState
      *
      * @param string $provider Provider package name.
      *
-     * @return string|null Reason, as {@see Message::SCAFFOLD_MANIFEST_LOAD_FAILED} reports it; `null` for a provider
-     * that did not fail.
+     * @return string|null Reason of the failure, or `null` for a provider that did not fail.
      */
     public function reason(string $provider): string|null
     {
@@ -309,14 +298,12 @@ final readonly class ExpectedState
     }
 
     /**
-     * Returns whether it is unknown that `$provider` still ships `$destination`: its manifest could not be loaded,
-     * and neither the project's `ignore` nor the `remove` of a provider listed after it takes the destination away.
+     * Returns whether a provider whose manifest failed to load may still ship `$destination`.
      *
-     * @param string $destination Project-relative destination path with forward slashes, without an expected mapping.
+     * @param string $destination Project-relative destination path without an expected mapping.
      * @param string $provider Provider recorded for the destination.
      *
-     * @return bool `true` when the provider failed to load and may still ship the destination, `false` when the
-     * provider loaded or the destination is taken away from it.
+     * @return bool `true` when the provider failed to load and nothing takes the destination away from it.
      */
     public function shipsUnknown(string $destination, string $provider): bool
     {

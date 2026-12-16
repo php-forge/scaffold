@@ -42,9 +42,7 @@ final class ManifestLoaderTest
     use TempDirectoryTrait;
 
     /**
-     * Ensures the contributions are read with their JSON types, from the inline block or from the external manifest:
-     * an empty object and an object with numeric keys stay objects, a list stays a list, and only the sections the
-     * manifest validated are returned.
+     * @param bool $external Whether the manifest is the external file instead of the inline block.
      */
     #[DataSet([false], 'inline manifest')]
     #[DataSet([true], 'external manifest')]
@@ -90,10 +88,6 @@ final class ManifestLoaderTest
         );
     }
 
-    /**
-     * Ensures a `null` is a value of its own: one a layer gives replaces the value of the provider, and one the
-     * provider gives at a key no layer gives stays with the provider, which keeps no section the layers fully replace.
-     */
     public function contributionsOfLayersKeepTheNullsTheyAndTheProviderGive(): void
     {
         $this->seed('a.txt');
@@ -142,13 +136,10 @@ final class ManifestLoaderTest
                 . '{"keep":null,"labels":{"0":"base"},"tool":{"b":null}}},"a":{"extra":{"flag":null,"labels":{"1":"a"},'
                 . '"other":true,"tool":{"a":null}}}}',
             ],
-            'A null of a layer must win, and a null of the provider at a key no layer gives must stay its own.',
+            "A 'null' of a layer must win, and a 'null' of the provider at a key no layer gives must stay its own.",
         );
     }
 
-    /**
-     * Ensures an external manifest named in `composer.json` next to consumer keys is read from the provider root.
-     */
     public function expandsTheExternalManifestOfComposerJson(): void
     {
         // Shape of 'php-forge/coding-standard': a provider that is also a consumer of 'php-forge/baseline'.
@@ -193,9 +184,6 @@ final class ManifestLoaderTest
         );
     }
 
-    /**
-     * Ensures an inline manifest is expanded even when the block also carries the consumer keys.
-     */
     public function expandsTheInlineManifestNextToConsumerKeys(): void
     {
         $this->seed('src/Foo.php');
@@ -222,9 +210,6 @@ final class ManifestLoaderTest
         );
     }
 
-    /**
-     * Ensures a manifest reference with a colon past the drive-letter position is a relative path.
-     */
     public function externalManifestPathMayHoldAColonPastTheDriveLetter(): void
     {
         $this->seed('src/Foo.php');
@@ -242,7 +227,7 @@ final class ManifestLoaderTest
     }
 
     /**
-     * Ensures a provider `composer.json` without a `scaffold` object declares no layers.
+     * @param string $composerJson Content of the provider `composer.json`.
      */
     #[DataSet(['{}'], 'no extra')]
     #[DataSet(['{"extra": "text"}'], 'extra not an object')]
@@ -271,7 +256,7 @@ final class ManifestLoaderTest
     }
 
     /**
-     * Ensures a provider `composer.json` without a `scaffold` object yields no mappings.
+     * @param string $composerJson Content of the provider `composer.json`.
      */
     #[DataSet(['{}'], 'no extra')]
     #[DataSet(['{"extra": "text"}'], 'extra not an object')]
@@ -287,9 +272,6 @@ final class ManifestLoaderTest
         );
     }
 
-    /**
-     * Ensures the loaded manifest carries the providers it extends next to its mappings.
-     */
     public function manifestCarriesTheExtendedProvidersNextToItsMappings(): void
     {
         $this->seed('src/Foo.php');
@@ -307,9 +289,6 @@ final class ManifestLoaderTest
         );
     }
 
-    /**
-     * Ensures a provider `composer.json` without a `scaffold` object yields a manifest that ships and extends nothing.
-     */
     public function manifestWithoutAScaffoldObjectShipsAndExtendsNothing(): void
     {
         $this->seed('composer.json', '{}');
@@ -324,7 +303,8 @@ final class ManifestLoaderTest
     }
 
     /**
-     * Ensures an empty, non-string, absolute or traversing manifest reference is rejected.
+     * @param mixed $reference Invalid manifest reference.
+     * @param Message $message Expected exception message case.
      */
     #[DataProvider(ManifestLoaderProvider::class . '::invalidReferences')]
     public function throwRuntimeExceptionForInvalidReference(mixed $reference, Message $message): void
@@ -339,10 +319,6 @@ final class ManifestLoaderTest
             ->loadFromExtra(['scaffold' => ['manifest' => $reference]], 'pkg/bad', $this->tempDir);
     }
 
-    /**
-     * Ensures a provider file with a number that cannot be read exactly is rejected instead of contributing another
-     * number.
-     */
     public function throwRuntimeExceptionWhenAContributionHoldsANumberBeyondTheNativeRange(): void
     {
         $this->seed('src/Foo.php');
@@ -370,9 +346,6 @@ final class ManifestLoaderTest
         $loader->contributions($manifest, $this->tempDir);
     }
 
-    /**
-     * Ensures an external manifest body may not carry the consumer keys of the inline block.
-     */
     public function throwRuntimeExceptionWhenExternalManifestDeclaresConsumerKey(): void
     {
         $this->seed('scaffold.json', '{"copy": ["src"], "allowed-packages": ["a/b"]}');
@@ -386,7 +359,7 @@ final class ManifestLoaderTest
     }
 
     /**
-     * Ensures an unreadable provider file is reported with the PHP warning.
+     * @param string $label `composer.json`, or `manifest file` for the external manifest.
      */
     #[DataSet(['composer.json'], 'composer.json')]
     #[DataSet(['manifest file'], 'manifest file')]
@@ -410,8 +383,7 @@ final class ManifestLoaderTest
     }
 
     /**
-     * Ensures a missing, non-object or invalid JSON provider file is rejected.
-     *
+     * @param string $label `composer.json`, or `manifest file` for the external manifest.
      * @param string|null $content Content of the file, or `null` when it is missing.
      * @param class-string<Exception> $exception Expected exception class.
      * @param Message|string $message Message case rendered with the package, label and path, or the literal message.
@@ -435,6 +407,8 @@ final class ManifestLoaderTest
 
     /**
      * Returns a manifest loader with the default schema and expander.
+     *
+     * @return ManifestLoader Loader under test.
      */
     private function loader(): ManifestLoader
     {
@@ -443,6 +417,13 @@ final class ManifestLoaderTest
 
     /**
      * Returns the mapping of a file of the provider rooted at the temp directory.
+     *
+     * @param string $destination Destination path.
+     * @param string $source Source path.
+     * @param FileMode $mode Mode of the file.
+     * @param string $provider Name of the provider.
+     *
+     * @return FileMapping Expected mapping.
      */
     private function mapping(string $destination, string $source, FileMode $mode, string $provider): FileMapping
     {
@@ -452,6 +433,9 @@ final class ManifestLoaderTest
 
     /**
      * Writes `$content` at `$relative` under the temp directory, creating intermediate directories as needed.
+     *
+     * @param string $relative Path relative to the temp directory.
+     * @param string $content Content of the file.
      */
     private function seed(string $relative, string $content = ''): void
     {

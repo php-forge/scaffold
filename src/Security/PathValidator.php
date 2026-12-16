@@ -12,8 +12,7 @@ use PHPForge\Scaffold\Scaffold\Stub;
 use RuntimeException;
 
 /**
- * Rejects source and destination paths that are absolute, contain `..` segments, escape their root through a symlink,
- * or address a reserved file: `scaffold-lock.json` or the root manifest of the project.
+ * Normalizes relative paths and rejects those that are absolute, escape their root through a symlink or are reserved.
  */
 final class PathValidator
 {
@@ -22,16 +21,12 @@ final class PathValidator
      */
     private const string LOCK_DESTINATION = 'scaffold-lock.json';
     /**
-     * Maximum number of symlink hops followed when resolving a dangling symlink leaf, as the `ELOOP` limit of Linux.
+     * Maximum number of hops followed along a dangling symlink, the `ELOOP` limit of Linux.
      */
     private const int MAX_SYMLINK_HOPS = 40;
 
     /**
-     * Returns the forward-slash `$path` without empty or `.` segments, so every spelling of one relative path
-     * (`./a.txt`, `a//b.txt`, `a/./b.txt`) is the same string; a path that only names the root becomes `.`.
-     *
-     * A backslash is kept: on POSIX it is a valid character of a file name, so a recorded destination that holds one
-     * is not rewritten. An absolute path is returned unchanged, to be rejected by the checks that follow.
+     * Returns the forward-slash `$path` without empty or `.` segments; a backslash is kept, an absolute path unchanged.
      *
      * @param string $path Path or glob pattern with forward slashes.
      *
@@ -80,8 +75,7 @@ final class PathValidator
     }
 
     /**
-     * Returns the canonical form of a path or pattern as written in a manifest or in `composer.json`, where a
-     * backslash is a separator: {@see self::canonical()} after converting backslashes to forward slashes.
+     * Returns {@see self::canonical()} of `$path` after converting its backslashes to forward slashes.
      *
      * @param string $path Path or glob pattern with either separator.
      *
@@ -95,11 +89,10 @@ final class PathValidator
     /**
      * Validates that a destination path does not escape the project root.
      *
-     * @param string $destination Destination path without `..` segments, as the manifest and the lock declare it.
+     * @param string $destination Relative destination path without `..` segments.
      * @param string $projectRoot Absolute path to the project root directory.
      *
-     * @throws RuntimeException when the project root does not exist, or the destination is absolute, escapes the root
-     * through a symlink or is reserved.
+     * @throws RuntimeException when the root does not exist, or the destination is absolute, reserved or escapes it.
      *
      * @return string Canonical absolute path of the project root.
      */
@@ -131,7 +124,7 @@ final class PathValidator
     }
 
     /**
-     * Validates that no destination of a provider is a reserved file, so a manifest that maps one fails to load.
+     * Validates that no destination of a provider is a reserved file.
      *
      * @param list<FileMapping> $mappings File mappings of the provider.
      * @param string $projectRoot Absolute path to the project root directory.
@@ -148,11 +141,10 @@ final class PathValidator
     /**
      * Validates that a source path does not escape the provider root.
      *
-     * @param string $source Source path without `..` segments, as the manifest and the lock declare it.
+     * @param string $source Relative source path without `..` segments.
      * @param string $providerRoot Absolute path to the provider root inside vendor.
      *
-     * @throws RuntimeException when the provider root does not exist, or the source is absolute or escapes the root
-     * through a symlink.
+     * @throws RuntimeException when the root does not exist, or the source is absolute or escapes it.
      *
      * @return string Canonical absolute path of the provider root.
      */
@@ -181,13 +173,11 @@ final class PathValidator
     }
 
     /**
-     * Validates the source of every stub a mapping reads: its own and the one of each provider it stacks on, each
-     * against the root of its provider.
+     * Validates the source of every stub a mapping reads against the root of its provider.
      *
      * @param FileMapping $mapping Mapping whose stubs are validated.
      *
-     * @throws RuntimeException when a provider root does not exist, or a source is absolute or escapes its root
-     * through a symlink.
+     * @throws RuntimeException when a root does not exist, or a source is absolute or escapes its root.
      */
     public function validateStubs(FileMapping $mapping): void
     {
@@ -197,13 +187,12 @@ final class PathValidator
     }
 
     /**
-     * Rejects `$normalized` when it starts a symlink chain that exceeds `MAX_SYMLINK_HOPS` hops, or in which a target
-     * parent directory cannot be resolved or lies outside `$realRoot`.
+     * Rejects a dangling symlink chain that is too long, cannot be resolved or leaves `$realRoot`.
      *
      * @param string $normalized Absolute, traversal-free path whose `realpath()` failed.
-     * @param string $realRoot Resolved root boundary (output of `realpath()`).
-     * @param string $context Human-readable label for error messages (`'source'` or `'destination'`).
-     * @param string $originalPath Original user-supplied path, used only in the exception message.
+     * @param string $realRoot Resolved root the path must stay in.
+     * @param string $context Label for error messages, `'source'` or `'destination'`.
+     * @param string $originalPath Path as declared, used only in the exception message.
      *
      * @throws RuntimeException when the symlink target escapes `$realRoot` or cannot be resolved.
      */
@@ -251,13 +240,12 @@ final class PathValidator
     }
 
     /**
-     * Rejects `$normalized` when the path itself, the target of a dangling symlink leaf, or any existing ancestor
-     * resolves outside `$realRoot`.
+     * Rejects a path, a dangling symlink leaf or an existing ancestor that resolves outside `$realRoot`.
      *
      * @param string $normalized Absolute, traversal-free path to validate.
-     * @param string $realRoot Resolved root boundary (output of `realpath()`).
-     * @param string $context Human-readable label for error messages (`'source'` or `'destination'`).
-     * @param string $originalPath Original user-supplied path, used only in the exception message.
+     * @param string $realRoot Resolved root the path must stay in.
+     * @param string $context Label for error messages, `'source'` or `'destination'`.
+     * @param string $originalPath Path as declared, used only in the exception message.
      *
      * @throws RuntimeException when the path escapes `$realRoot` through a symlink or a symlink cannot be resolved.
      */
@@ -300,11 +288,7 @@ final class PathValidator
     }
 
     /**
-     * Asserts that `$destination` addresses no reserved file, nor a path below one, ignoring case so that
-     * case-insensitive filesystems cannot bypass the check.
-     *
-     * The reserved files are `scaffold-lock.json` and the root manifest of the project, `composer.json` or the file
-     * `COMPOSER` names, when that file is inside the project root.
+     * Rejects a destination that is, or lies below, `scaffold-lock.json` or the root manifest, ignoring case.
      *
      * @param string $destination Relative destination path declared in the manifest.
      * @param string $projectRoot Absolute path to the project root directory.
@@ -333,7 +317,7 @@ final class PathValidator
     }
 
     /**
-     * Joins an absolute base and a relative path already checked for `..` segments, without touching the filesystem.
+     * Joins an absolute base and a relative path without touching the filesystem.
      *
      * @param string $base Absolute base path.
      * @param string $relative Relative path to combine with the base.
@@ -351,7 +335,7 @@ final class PathValidator
      * @param string $path Relative or absolute path, as the `COMPOSER` environment variable gives it.
      * @param string $projectRoot Absolute path to the project root directory.
      *
-     * @return string|null Canonical relative path; `null` when the path is outside the root or holds a `..` segment.
+     * @return string|null Canonical relative path, or `null` when it is outside the root or holds a `..` segment.
      */
     private static function relative(string $path, string $projectRoot): string|null
     {

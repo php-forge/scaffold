@@ -40,8 +40,8 @@ use function unlink;
 use const JSON_THROW_ON_ERROR;
 
 /**
- * Functional tests for the routes that lead a project to one selection of layers: the files, `composer.json` and
- * `scaffold-lock.json` must be the same whatever the route.
+ * Unit tests for the routes through {@see AddService} and {@see RemoveService} that lead a project to one
+ * selection of layers, whose files, `composer.json` and `scaffold-lock.json` must be the same whatever the route.
  *
  * {@see LayerSelectionRoutesProvider} for test case data providers.
  */
@@ -73,9 +73,6 @@ final class LayerSelectionRoutesTest
     JSON;
 
     /**
-     * Ensures one call, separate calls in any order, a replacement inside a group and a round trip through `remove`
-     * all leave the project as one `add` of the selection does, once `prune` has deleted the orphans of dropped layers.
-     *
      * @param list<array{string, list<string>}> $steps Command and layers of each step of the route.
      */
     #[DataProvider(LayerSelectionRoutesProvider::class . '::routes')]
@@ -136,10 +133,6 @@ final class LayerSelectionRoutesTest
         );
     }
 
-    /**
-     * Ensures dropping a layer takes its lines out of the files it adds to, shows that in the plan, leaves the file
-     * synced, and that dropping the provider afterwards leaves the project as it was before anything was added.
-     */
     public function removeOfALayerTakesItsLinesOutOfTheFilesItAddsTo(): void
     {
         $project = $this->project('lines');
@@ -253,10 +246,6 @@ final class LayerSelectionRoutesTest
         );
     }
 
-    /**
-     * Ensures `remove` of a provider leaves its lines in an ejected file, which scaffold no longer writes, and in a
-     * file the lock does not track, whose lines scaffold did not write.
-     */
     public function removeOfAProviderLeavesEjectedAndUntrackedFilesAlone(): void
     {
         $project = $this
@@ -323,10 +312,7 @@ final class LayerSelectionRoutesTest
     }
 
     /**
-     * Ensures `remove` of a provider, then `prune --force`, leaves the project as one that never added it: a provider
-     * without layers, with one layer and with several, also when another provider ships the same `append` and
-     * `prepend` files, whose lines and the project's stay.
-     *
+     * @param string $package Provider the project takes.
      * @param list<string> $layers Layers of the provider the project takes.
      * @param string $line Line the provider adds to `.gitignore`.
      * @param bool $shared Whether `p/other`, which ships the same files, is added first.
@@ -409,10 +395,6 @@ final class LayerSelectionRoutesTest
         );
     }
 
-    /**
-     * Ensures `remove` of a provider writes back the files it took its lines out of, and `composer.json`, when the lock
-     * cannot record the change.
-     */
     public function removeOfAProviderWritesBackTheFilesItChangedWhenTheLockCannotBeWritten(): void
     {
         $project = $this
@@ -491,10 +473,6 @@ final class LayerSelectionRoutesTest
     }
 
     /**
-     * Ensures a change of the selection, and a removal, waits while another allowed provider is not installed or
-     * cannot be read, and ends as one `add` of the new selection once it can be; a first `add` takes back nothing, so
-     * it is applied and the next run converges.
-     *
      * @param list<string> $taken Layers the project takes before the change; none when it has not added `p/rt` yet.
      * @param string $command Command of the change, `add` or `remove`.
      * @param list<string> $layers Layers given to the command; none removes the provider.
@@ -627,6 +605,10 @@ final class LayerSelectionRoutesTest
      * the layers `nginx` and `frankenphp` of the group `runtime`, `xdebug` of `debug` that requires a runtime and
      * declares a script of its own, `vscode` of `ide`, and `tailwind` of `css`; and with `p/plain` and `p/other`
      * installed, two providers without layers that add to `.gitignore` and prepend to `header.txt`.
+     *
+     * @param string $name Directory of the project, below the temporary directory.
+     *
+     * @return InspectionProject Builder of the project.
      */
     private function project(string $name): InspectionProject
     {
@@ -748,6 +730,8 @@ final class LayerSelectionRoutesTest
 
     /**
      * Returns every file of a project outside `vendor`, keyed by its relative path with `/` as separator.
+     *
+     * @param InspectionProject $project Project to read.
      *
      * @return array<string, false|string>
      */

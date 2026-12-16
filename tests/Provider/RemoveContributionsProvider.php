@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Provider;
 
-use PHPForge\Scaffold\Tests\Services\RemoveContributionsTest;
-
 /**
- * Data provider for {@see RemoveContributionsTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Services\AddService} and
+ * {@see \PHPForge\Scaffold\Services\RemoveService} test cases.
  */
 final class RemoveContributionsProvider
 {

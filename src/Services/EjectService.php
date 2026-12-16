@@ -23,7 +23,7 @@ final class EjectService
      *
      * @throws \RuntimeException when the lock file cannot be read or written.
      *
-     * @return int `0` on success, including previews and entries already ejected; `1` when the entry is not tracked.
+     * @return int `0` on success, `1` when the entry is not tracked.
      */
     public function run(string $projectRoot, OutputWriter $out, string $file, bool $confirmed = false): int
     {
@@ -40,7 +40,7 @@ final class EjectService
         }
 
         if (($data['files'][$file]['ejected'] ?? false) === true) {
-            // A confirmed eject that could not remove the stored base the first time removes it now.
+            // A confirmed eject removes a stored base the first attempt may have left.
             if ($confirmed) {
                 BaseStore::remove($projectRoot, $file);
             }

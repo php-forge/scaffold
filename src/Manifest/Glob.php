@@ -20,21 +20,19 @@ use function str_starts_with;
 use function substr;
 
 /**
- * Matches forward-slash paths against manifest glob patterns: `*` and `?` within one path segment, `**` across
- * segments, single-level `{a,b}` alternatives, and byte-exact literals for everything else.
+ * Matches forward-slash paths against manifest glob patterns: `*`, `?`, `**` and single-level `{a,b}`.
  */
 final class Glob
 {
     /**
-     * Returns the value of the first key of `$map` that matches `$path`; an exact key wins over globs, which match in
-     * declaration order.
+     * Returns the value of the first key of `$map` that matches `$path`, an exact key winning over globs.
      *
      * @template TValue
      *
-     * @param array<array-key, TValue> $map Values keyed by glob pattern; integer-like patterns are integer keys.
+     * @param array<array-key, TValue> $map Values keyed by glob pattern.
      * @param string $path Relative path with forward slashes.
      *
-     * @return TValue|null Value of the matching pattern, or `null` when no pattern matches.
+     * @return TValue|null Value of the matching pattern, `null` when none matches.
      */
     public static function lookup(array $map, string $path): mixed
     {
@@ -56,7 +54,7 @@ final class Glob
      * Returns whether `$pattern` matches the whole of `$path`.
      *
      * @param string $pattern Glob pattern to match against.
-     * @param string $path Relative path with forward slashes; this method does not convert backslashes.
+     * @param string $path Relative path with forward slashes, whose backslashes are not converted.
      *
      * @return bool `true` when the pattern matches the full path, `false` otherwise.
      */
@@ -85,13 +83,12 @@ final class Glob
     }
 
     /**
-     * Returns whether a `<dir>/**` pattern of `$patterns` excludes every descendant of `$directory`, so a walk can skip
-     * it.
+     * Returns whether `$patterns` holds `<directory>/**`, so a walk can skip `$directory`.
      *
      * @param list<string> $patterns Glob patterns.
      * @param string $directory Relative directory path with forward slashes.
      *
-     * @return bool `true` when `$patterns` holds `<directory>/**`, `false` otherwise.
+     * @return bool `true` when the pattern is held, `false` otherwise.
      */
     public static function prunes(array $patterns, string $directory): bool
     {
@@ -99,11 +96,11 @@ final class Glob
     }
 
     /**
-     * Converts a glob pattern into an anchored PCRE regex, for example `#^config/[^/]*\.php$#` for `config/*.php`.
+     * Converts a glob pattern into an anchored PCRE regex.
      *
      * @param string $pattern Glob pattern to convert.
      *
-     * @return string PCRE regex with the `#` delimiter, anchored to match the full string.
+     * @return string PCRE regex with the `#` delimiter.
      */
     public static function toRegex(string $pattern): string
     {
@@ -111,15 +108,15 @@ final class Glob
     }
 
     /**
-     * Converts a glob pattern, or one brace alternative, into an unanchored PCRE fragment for the `#` delimiter.
+     * Converts a glob pattern, or one brace alternative, into an unanchored PCRE fragment.
      *
      * @param string $pattern Glob pattern or single brace alternative to convert.
      *
-     * @return string Unanchored PCRE fragment with literals quoted for the `#` delimiter.
+     * @return string PCRE fragment with literals quoted for the `#` delimiter.
      */
     private static function convert(string $pattern): string
     {
-        // '**/' expands to "any number of directories including zero" so '**/foo' matches both 'foo' and 'a/b/foo'.
+        // '**/' matches any number of directories, zero included, so '**/foo' matches 'foo' and 'a/b/foo'.
         return preg_replace_callback(
             '#\*\*/|\*\*|\*|\?|\{[^{}]*,[^{}]*\}|\{|[^*?{]+#',
             static fn(array $match): string => match (true) {

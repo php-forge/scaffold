@@ -34,11 +34,9 @@ final readonly class ProjectConfig
      * @param bool $auto Whether the Composer hooks scaffold automatically.
      * @param bool $declared Whether `extra.scaffold` is present.
      * @param string|null $vendorDir Non-empty `config.vendor-dir` as written in `composer.json`, or `null` when unset.
-     * @param list<string> $ignore Destination paths or glob patterns the project takes from no provider, with forward
-     * slashes.
-     * @param array<string, non-empty-list<string>> $layers Layers the project selects of each provider that ships
-     * layers, keyed by package name, each name once.
-     * @param int $ignoredEntries Always `0`; the hook of 0.6, still in memory while Composer updates scaffold, reads it.
+     * @param list<string> $ignore Destination paths or glob patterns the project takes from no provider.
+     * @param array<string, non-empty-list<string>> $layers Layers the project selects, keyed by provider name.
+     * @param int $ignoredEntries Always `0`; the 0.6 hook, still in memory while Composer updates scaffold, reads it.
      */
     public function __construct(
         public array $allowedPackages = [],
@@ -55,10 +53,9 @@ final readonly class ProjectConfig
      *
      * @param string $path Absolute path to the project `composer.json`.
      *
-     * @throws RuntimeException when the file is missing, unreadable, or not a JSON object, or `extra.scaffold` is
-     * malformed.
+     * @throws RuntimeException when the file cannot be read, is not a JSON object or has a malformed `extra.scaffold`.
      *
-     * @return self Configuration from `extra.scaffold` and `config.vendor-dir`, or the defaults when they are absent.
+     * @return self Configuration from `extra.scaffold` and `config.vendor-dir`, or the defaults when absent.
      */
     public static function fromComposerJson(string $path): self
     {
@@ -103,13 +100,11 @@ final readonly class ProjectConfig
     }
 
     /**
-     * Reads the configuration from the `extra` section of the root package; only an explicit `false` in `auto`
-     * disables the Composer hooks.
+     * Reads the configuration from the `extra` section of the root package.
      *
      * @param array<mixed> $extra `extra` section of the root package.
      *
-     * @throws RuntimeException when `extra.scaffold`, `allowed-packages`, `ignore`, `layer` or a selection in it is
-     * not of the kind it holds.
+     * @throws RuntimeException when `extra.scaffold` or one of its keys does not hold what it must.
      *
      * @return self Configuration from `extra.scaffold`, or the defaults when it is absent.
      */
@@ -186,8 +181,7 @@ final readonly class ProjectConfig
      *
      * @param string $packageName Package name of the provider.
      *
-     * @return list<string> Names of the layers in the order the project lists them, each once; empty when the project
-     * selects none of that provider.
+     * @return list<string> Layer names in the order the project lists them, empty when it selects none.
      */
     public function layers(string $packageName): array
     {

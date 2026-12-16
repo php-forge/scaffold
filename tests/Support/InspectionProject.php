@@ -30,6 +30,8 @@ use function var_export;
 final readonly class InspectionProject
 {
     /**
+     * Creates the project over an existing root directory.
+     *
      * @param string $root Absolute path to the project root; it must exist.
      */
     public function __construct(public string $root) {}
@@ -38,6 +40,7 @@ final readonly class InspectionProject
      * Runs `add` of `$layers`, or `remove` of the one layer in `$layers` or of the provider when it is empty, with
      * `--yes`.
      *
+     * @param OutputWriter $out Output sink of the command.
      * @param string $command Command to run, `add` or `remove`.
      * @param string $package Composer package name of the provider.
      * @param list<string> $layers Layers given to `add`, or the one layer given to `remove`.
@@ -56,6 +59,8 @@ final readonly class InspectionProject
      *
      * @param list<string> $allowed Package names allowed to write scaffold files.
      * @param list<string> $ignore Destination patterns the project ignores.
+     *
+     * @return self Same project.
      */
     public function composer(array $allowed, array $ignore = []): self
     {
@@ -75,6 +80,8 @@ final readonly class InspectionProject
 
     /**
      * Returns the context of the project, whose `composer.json` keeps the default vendor directory `<root>/vendor`.
+     *
+     * @return ProjectContext Context of the project.
      */
     public function context(): ProjectContext
     {
@@ -83,6 +90,10 @@ final readonly class InspectionProject
 
     /**
      * Removes a project file.
+     *
+     * @param string $destination Path relative to the project root.
+     *
+     * @return self Same project.
      */
     public function delete(string $destination): self
     {
@@ -93,6 +104,11 @@ final readonly class InspectionProject
 
     /**
      * Writes a project file.
+     *
+     * @param string $destination Path relative to the project root.
+     * @param string $content File content to write.
+     *
+     * @return self Same project.
      */
     public function file(string $destination, string $content): self
     {
@@ -105,6 +121,8 @@ final readonly class InspectionProject
      * Writes `vendor/composer/installed.php` listing the given packages with their versions.
      *
      * @param array<string, string> $versions Pretty versions keyed by package name.
+     *
+     * @return self Same project.
      */
     public function installed(array $versions): self
     {
@@ -124,6 +142,8 @@ final readonly class InspectionProject
 
     /**
      * Returns the lock file of the project.
+     *
+     * @return LockFile Lock file of the project.
      */
     public function lock(): LockFile
     {
@@ -140,6 +160,8 @@ final readonly class InspectionProject
      * @param list<string> $extends Manifest `extends` list.
      * @param list<string> $remove Manifest `remove` list.
      * @param array<string, array<array-key, mixed>> $composer Manifest `composer` contributions.
+     *
+     * @return self Same project.
      */
     public function provider(
         string $name,
@@ -190,6 +212,12 @@ final readonly class InspectionProject
 
     /**
      * Overwrites the stub of a destination in a provider package.
+     *
+     * @param string $provider Provider package name.
+     * @param string $destination Destination path of the stub.
+     * @param string $content Stub content to write.
+     *
+     * @return self Same project.
      */
     public function stub(string $provider, string $destination, string $content): self
     {
@@ -201,8 +229,13 @@ final readonly class InspectionProject
     /**
      * Records a lock entry with the current disk hash and the current stub hash, merged with `$extra`.
      *
-     * @param array<string, bool|string|null> $extra Entry keys that replace or extend the computed ones; `null` removes
-     * the key.
+     * @param string $destination Destination path relative to the project root.
+     * @param string $provider Provider package name.
+     * @param string $mode Mode recorded in the entry.
+     * @param array<string, bool|string|null> $extra Entry keys that replace or extend the computed ones.
+     * @param string $version Version recorded for the provider.
+     *
+     * @return self Same project.
      */
     public function track(
         string $destination,
@@ -242,6 +275,9 @@ final readonly class InspectionProject
 
     /**
      * Writes `$content` to a path relative to the project root, creating parent directories.
+     *
+     * @param string $relative Path relative to the project root.
+     * @param string $content Content to write.
      */
     private function write(string $relative, string $content): void
     {

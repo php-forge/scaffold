@@ -23,7 +23,7 @@ use const JSON_THROW_ON_ERROR;
 use const PHP_EOL;
 
 /**
- * Functional tests for the layer a project selects of a provider, through {@see SyncService}, {@see StatusService},
+ * Unit tests for the layer a project selects of a provider, through {@see SyncService}, {@see StatusService},
  * {@see AddService} and {@see RemoveService}.
  */
 #[Test]
@@ -489,6 +489,10 @@ final class LayerSyncTest
 
     /**
      * Writes a project that allows `p/frontend`, a provider with a file of its own and two layers, and selects one.
+     *
+     * @param string $layer Layer the project selects.
+     *
+     * @return InspectionProject Builder of the project.
      */
     private function project(string $layer): InspectionProject
     {
@@ -557,6 +561,8 @@ final class LayerSyncTest
 
     /**
      * Writes the root `composer.json` with the layer the project selects of `p/frontend`.
+     *
+     * @param string $layer Layer the project selects.
      */
     private function root(string $layer): void
     {
@@ -579,6 +585,8 @@ final class LayerSyncTest
 
     /**
      * Returns `extra.scaffold` of the root `composer.json`.
+     *
+     * @param string $root Project root.
      *
      * @return array<array-key, mixed>
      */

@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Manifest;
 
 /**
- * Lists the provider meta-files that {@see ManifestExpander} skips when it walks a `copy[]` directory; explicit file
- * entries in `copy[]` bypass these patterns.
+ * Lists the provider meta-files that {@see ManifestExpander} skips when it walks a `copy[]` directory.
  */
 final class DefaultExcludes
 {

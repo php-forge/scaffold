@@ -22,8 +22,8 @@ use Testo\Test;
 final class MessageTest
 {
     /**
-     * Ensures each value is written as one shell argument: as it is when the shell would not split or expand it, single
-     * quoted otherwise.
+     * @param string $value Argument value to quote.
+     * @param string $expected Expected shell form of the value.
      */
     #[DataProvider(ConsoleMessageProvider::class . '::shellArguments')]
     public function argumentsAreEachOneShellArgument(string $value, string $expected): void
@@ -36,9 +36,9 @@ final class MessageTest
     }
 
     /**
-     * Ensures each case renders its pinned literal; the provider yields one row per declared case.
-     *
-     * @param list<int|string> $arguments
+     * @param Message $case Message case under test.
+     * @param list<int|string> $arguments Template arguments of the case.
+     * @param string $expected Expected rendered text.
      */
     #[DataProvider(ConsoleMessageProvider::class . '::cases')]
     public function rendersThePinnedLiteral(Message $case, array $arguments, string $expected): void
@@ -50,9 +50,6 @@ final class MessageTest
         );
     }
 
-    /**
-     * Ensures the hint for a selection that lacks groups names one placeholder per group and quotes each layer it offers.
-     */
     public function repairNamesTheGroupsTheSelectionLacks(): void
     {
         Assert::same(
@@ -66,10 +63,6 @@ final class MessageTest
         );
     }
 
-    /**
-     * Ensures the hint for the only layer of a provider that ships its files only through layers names each layer
-     * that can take its place as one shell argument.
-     */
     public function repairNamesTheLayersThatCanTakeThePlaceOfTheOnlyOne(): void
     {
         Assert::same(
@@ -80,9 +73,6 @@ final class MessageTest
         );
     }
 
-    /**
-     * Ensures the repair hint names the layer as it is in its text and as one shell argument in its command.
-     */
     public function repairQuotesTheLayerOfTheCommand(): void
     {
         Assert::same(

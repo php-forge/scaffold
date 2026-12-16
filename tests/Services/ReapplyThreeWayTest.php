@@ -464,7 +464,9 @@ final class ReapplyThreeWayTest
     /**
      * Returns the lock entry recorded after `config.yml` was merged with a stub with `$stub`.
      *
-     * @return array<string, string>
+     * @param string $stub Content of the stub.
+     *
+     * @return array<string, string> Expected `replace` lock entry.
      */
     private static function entry(string $stub): array
     {
@@ -481,6 +483,12 @@ final class ReapplyThreeWayTest
 
     /**
      * Returns a project whose `config.yml` was scaffolded and committed, then edited, while its stub was updated.
+     *
+     * @param string $edited Content of the edited `config.yml`.
+     * @param string $updated Content of the updated stub.
+     * @param bool $repository Whether the project is a Git repository with the scaffolded file committed.
+     *
+     * @return InspectionProject Project with the edited file and the updated stub.
      */
     private function project(
         string $edited = self::EDITED,

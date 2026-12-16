@@ -7,19 +7,16 @@ namespace PHPForge\Scaffold\Manifest;
 use function in_array;
 
 /**
- * Represents the layers a provider declares: the group of each one, the groups each one requires, and whether the
- * provider ships files only through them.
+ * Represents the layers a provider declares, their groups, the groups they require and whether the provider needs one.
  */
 final readonly class ProviderLayers
 {
     /**
      * Creates the layers of a provider.
      *
-     * @param array<array-key, string> $groups Group of each layer keyed by layer name, in declaration order; an empty
-     * string for a layer that declares no group.
-     * @param array<array-key, list<non-empty-string>> $requires Groups of which each layer needs a selected layer,
-     * keyed by layer name; a layer that requires none is left out.
-     * @param bool $required Whether the provider has no `copy` of its own, so a project that lists it selects a layer.
+     * @param array<array-key, string> $groups Group by layer name in declaration order, empty for no group.
+     * @param array<array-key, list<non-empty-string>> $requires Groups each layer needs a selected layer of, by name.
+     * @param bool $required Whether the provider has no `copy` of its own, so a project must select a layer.
      */
     public function __construct(
         public array $groups = [],
@@ -32,7 +29,7 @@ final readonly class ProviderLayers
      *
      * @param string $layer Layer name.
      *
-     * @return string Group name; an empty string for a layer without a group or one the provider does not declare.
+     * @return string Group name, empty for a layer without a group or one the provider does not declare.
      */
     public function group(string $layer): string
     {
@@ -42,7 +39,7 @@ final readonly class ProviderLayers
     /**
      * Returns the layers of a group in declaration order.
      *
-     * @param string $group Group name; an empty string for the layers without a group.
+     * @param string $group Group name, empty for the layers without a group.
      *
      * @return list<string> Layer names.
      */
@@ -60,8 +57,7 @@ final readonly class ProviderLayers
     }
 
     /**
-     * Returns layer names in the order the provider declares them, followed by the ones it does not declare in the
-     * order given, each once.
+     * Returns layer names in declaration order, followed by the undeclared ones in the order given.
      *
      * @param array<string> $layers Layer names in any order.
      *

@@ -6,17 +6,18 @@ namespace PHPForge\Scaffold\Tests\Provider;
 
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
-use PHPForge\Scaffold\Tests\Services\LayerGroupSyncTest;
 
 /**
- * Data provider for {@see LayerGroupSyncTest} test cases.
- *
- * Provides selections of layers in groups, the requirements of layers, and the commands that change a selection.
+ * Data provider for {@see \PHPForge\Scaffold\Services\AddService} and {@see \PHPForge\Scaffold\Services\RemoveService}
+ * test cases.
  */
 final class LayerGroupSyncProvider
 {
     /**
-     * @return iterable<string, array{array<string, array<string, mixed>>, bool, list<string>, string, string, list<string>, string}>
+     * @return iterable<
+     *   string,
+     *   array{array<string, array<string, mixed>>, bool, list<string>, string, string, list<string>, string}
+     * >
      */
     public static function incompleteSelections(): iterable
     {
@@ -324,6 +325,8 @@ final class LayerGroupSyncProvider
     /**
      * Returns a layer of `$group` that ships `<name>.txt` and requires `$requires`.
      *
+     * @param string $name Layer name, also the base name of its file.
+     * @param string $group Group the layer belongs to.
      * @param list<string> $requires Groups the layer requires.
      *
      * @return array<string, mixed> Layer body.

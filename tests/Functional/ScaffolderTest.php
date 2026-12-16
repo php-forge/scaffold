@@ -47,9 +47,6 @@ final class ScaffolderTest
 {
     use TempDirectoryTrait;
 
-    /**
-     * Ensures an adopted preserve file stays the user's when the provider switches it to replace mode.
-     */
     public function adoptedPreserveFileIsSkippedWhenProviderFlipsItToReplace(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -101,9 +98,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures a skipped append file is attributed to the provider that now claims it.
-     */
     public function appendModeRefreshesLockOwnershipWhenNewProviderClaimsExistingFile(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -154,9 +148,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures a new provider line lands under its comment header on a partial run and both hashes follow.
-     */
     public function appendNewProviderLinePropagatesOnPartialRun(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -214,9 +205,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures a destination that the applier rejects is reported per file without aborting the run.
-     */
     public function applierExceptionIsReportedWithoutAbortingTheRun(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -249,9 +237,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures a destination that is a symlink escaping the root is rejected without creating the target.
-     */
     public function danglingSymlinkDestinationIsNotWrittenOutsideRoot(): void
     {
         if (DIRECTORY_SEPARATOR === '\\') {
@@ -294,9 +279,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures a deleted append file is written again on the next run.
-     */
     public function deletedAppendFileIsRecreatedOnPartialRun(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -336,9 +318,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures ejected entries of every mode keep the user content and are never rehashed.
-     */
     public function ejectedEntriesAreNeverTouched(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -427,13 +406,10 @@ final class ScaffolderTest
         FileAssert::contentSame(
             $lock->getPath(),
             (string) $lockBytes,
-            'Ejected entries must never be rehashed.',
+            'Lock bytes must stay identical.',
         );
     }
 
-    /**
-     * Ensures the first run records the provider version and its absolute path outside the project root.
-     */
     public function firstScaffoldPersistsProviderPathInLock(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -467,9 +443,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures an install path inside the project root is recorded relative to it.
-     */
     public function firstScaffoldRecordsRelativePathWhenProviderLivesInsideProject(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -497,8 +470,6 @@ final class ScaffolderTest
     }
 
     /**
-     * Ensures the provider listed last in `allowed-packages` wins a shared destination, whatever the install order.
-     *
      * @param list<string> $allowed Root `allowed-packages`.
      * @param string $winner Provider expected to write the destination.
      * @param string $loser Provider expected to be overridden.
@@ -547,9 +518,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures a `merge` override of the manifest applies and is recorded in the lock entry.
-     */
     public function manifestMergeOverrideIsRecordedInLock(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -591,9 +559,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures a metapackage provider, which has no install path, is skipped with a notice.
-     */
     public function metapackageProviderIsSkippedWithANotice(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -621,7 +586,7 @@ final class ScaffolderTest
         Assert::same(
             $io->getOutput(),
             ConsoleMessage::SCAFFOLD_PROVIDER_INSTALL_PATH_MISSING->getMessage('php-forge/meta') . PHP_EOL,
-            'The skipped metapackage must be reported.',
+            'Output must hold the missing install path notice.',
         );
         FileAssert::fileDoesNotExist(
             "{$builder->getProjectRoot()}/app.php",
@@ -629,9 +594,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures an allowed but uninstalled provider is reported and the later providers still run.
-     */
     public function missingProviderPackageDoesNotHaltLaterProviders(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -666,7 +628,10 @@ final class ScaffolderTest
     }
 
     /**
-     * Pins the path prefix comparison, including the case-insensitive branch that only Windows paths reach.
+     * @param string $haystack Path to inspect.
+     * @param string $needle Prefix to look for.
+     * @param bool $caseInsensitive Whether the comparison ignores case.
+     * @param bool $expected Whether the path is expected to start with the prefix.
      */
     #[DataProvider(ScaffolderProvider::class . '::prefixMatches')]
     public function prefixMatchesHonorsCaseInsensitiveFlag(
@@ -683,9 +648,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures a preserve run keeps the recorded hash of an already tracked file that the user changed.
-     */
     public function preserveDoesNotOverwriteAlreadyTrackedLockEntry(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -732,9 +694,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures preserve mode keeps an untracked existing file and records its hash in a new lock.
-     */
     public function preserveRecordsExistingUntrackedFileInLock(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -778,8 +737,6 @@ final class ScaffolderTest
     }
 
     /**
-     * Ensures a provider that yields no file mappings is reported and no lock is written.
-     *
      * @param array<string, mixed> $extra Provider `extra` block.
      * @param array<string, string> $stubs Provider files keyed by path.
      */
@@ -818,9 +775,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures replace mode writes a missing file and records its hash, provider, source, mode and stub hash.
-     */
     public function replaceFileIsWrittenAndRecordedWithItsHash(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -857,9 +811,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures replace mode overwrites a differing untracked file and reports it.
-     */
     public function replaceOverDifferingUntrackedFileWarns(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -896,9 +847,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures replace mode rewrites a tracked destination and its lock hash when the stub changes.
-     */
     public function replaceOverwritesLockEntryForPreviouslyTrackedDestination(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -937,8 +885,6 @@ final class ScaffolderTest
     }
 
     /**
-     * Ensures a root package without allowed providers writes only its notice and touches nothing.
-     *
      * @param array<string, mixed> $extra Root package `extra` block.
      * @param string $notice Expected notice.
      */
@@ -986,9 +932,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures a provider path change alone rewrites the lock with the fresh version and path.
-     */
     public function scaffoldPersistsUpdatedProviderPathWhenOnlyProviderChanged(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -1041,8 +984,6 @@ final class ScaffolderTest
     }
 
     /**
-     * Ensures a second run leaves a file that already holds the provider block unchanged.
-     *
      * @param string $mode Merge mode of the file.
      * @param string $stub Provider content.
      * @param string $existing Project content before the first run.
@@ -1098,9 +1039,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures the stub hash is recorded for every mode, adoption is flagged, and a user-modified skip keeps it.
-     */
     public function stubHashIsRecordedPerMode(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -1185,9 +1123,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures a file after a skipped append entry is still applied on a partial run.
-     */
     public function subsequentFileIsAppliedAfterASkippedEntry(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -1235,13 +1170,10 @@ final class ScaffolderTest
         FileAssert::contentSame(
             "{$builder->getProjectRoot()}/fresh.txt",
             'fresh content',
-            'The loop must continue after the skipped entry.',
+            'Deleted file must be written again.',
         );
     }
 
-    /**
-     * Ensures a manifest failure is written and counted as an error before the exception.
-     */
     public function throwScaffoldExceptionAfterReportingManifestFailure(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -1277,7 +1209,8 @@ final class ScaffolderTest
     }
 
     /**
-     * Ensures a provider that maps a reserved file fails to load, so nothing it ships is written.
+     * @param string $destination Reserved destination the provider maps.
+     * @param Message $reason Message that reports the reserved destination.
      */
     #[DataProvider(ScaffolderProvider::class . '::reservedDestinations')]
     public function throwScaffoldExceptionForAReservedDestination(string $destination, Message $reason): void
@@ -1329,9 +1262,6 @@ final class ScaffolderTest
         );
     }
 
-    /**
-     * Ensures a manifest failure of any allowed provider aborts the run before any file or lock change.
-     */
     public function throwScaffoldExceptionWhenManifestFailsBeforeAnyFileIsApplied(): void
     {
         $builder = new FakeProjectBuilder($this->tempDir);
@@ -1394,6 +1324,8 @@ final class ScaffolderTest
      * Runs `$run` and returns the {@see ScaffoldException} it throws, or `null`.
      *
      * @param Closure(): void $run Code expected to throw.
+     *
+     * @return ScaffoldException|null Exception thrown by `$run`, or `null`.
      */
     private static function catchScaffoldException(Closure $run): ScaffoldException|null
     {
@@ -1410,6 +1342,8 @@ final class ScaffolderTest
      * Returns the configuration of a root package whose `allowed-packages` is `$allowed`.
      *
      * @param list<string> $allowed Allowed provider names.
+     *
+     * @return ProjectConfig Configuration of the root package.
      */
     private static function config(array $allowed): ProjectConfig
     {
@@ -1419,7 +1353,10 @@ final class ScaffolderTest
     /**
      * Returns the lock entry of `$destination` in the project of `$builder`, or an empty array.
      *
-     * @return array<array-key, mixed>
+     * @param FakeProjectBuilder $builder Builder of the fake project.
+     * @param string $destination Destination path of the tracked file.
+     *
+     * @return array<array-key, mixed> Lock entry, or an empty array.
      */
     private static function lockEntry(FakeProjectBuilder $builder, string $destination): array
     {
@@ -1429,7 +1366,10 @@ final class ScaffolderTest
     /**
      * Returns the provider package `$name` at version `2.0.0` with `$manifest` as its `extra.scaffold`.
      *
+     * @param string $name Package name.
      * @param array<string, mixed> $manifest Raw `extra.scaffold` of the provider.
+     *
+     * @return CompletePackage Provider package.
      */
     private static function provider(string $name, array $manifest): CompletePackage
     {
@@ -1443,6 +1383,7 @@ final class ScaffolderTest
     /**
      * Scaffolds `$packages` into the project of `$builder` for a root package that allows `$allowed`.
      *
+     * @param FakeProjectBuilder $builder Builder of the fake project.
      * @param list<string> $allowed Allowed provider names.
      * @param list<PackageInterface> $packages Installed packages.
      * @param BufferIO $io IO of the run.
@@ -1468,6 +1409,13 @@ final class ScaffolderTest
 
     /**
      * Returns a scaffolder for the project of `$builder` whose applier authorizes the providers of `$config`.
+     *
+     * @param FakeProjectBuilder $builder Builder of the fake project.
+     * @param ProjectConfig $config Configuration of the root package.
+     * @param BufferIO $io IO of the run.
+     * @param ScaffoldSummary $summary Summary collector of the run.
+     *
+     * @return Scaffolder Scaffolder bound to the project.
      */
     private static function scaffolder(
         FakeProjectBuilder $builder,
@@ -1486,6 +1434,11 @@ final class ScaffolderTest
 
     /**
      * Returns the `sha256:` hash of a stub file of `php-forge/test`.
+     *
+     * @param FakeProjectBuilder $builder Builder of the fake project.
+     * @param string $relative Path of the stub relative to the provider.
+     *
+     * @return string Hash of the stub.
      */
     private static function stubHash(FakeProjectBuilder $builder, string $relative): string
     {

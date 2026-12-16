@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Manifest;
 
 /**
- * Represents the write modes that a provider manifest assigns to destinations.
+ * Represents the write modes a provider manifest assigns to destinations.
  */
 enum FileMode: string
 {

@@ -100,6 +100,9 @@ final class PathResolverTest
 
     /**
      * @param 'destination'|'source' $method Join method.
+     * @param string $base Base path.
+     * @param string $relative Path relative to the base.
+     * @param string $expected Expected joined path.
      */
     #[DataProvider(PathResolverProvider::class . '::joins')]
     public function joinsPathsWithOneSeparator(string $method, string $base, string $relative, string $expected): void
@@ -126,7 +129,11 @@ final class PathResolverTest
 
     /**
      * @param list<string> $directories Directories to create, relative to the temporary directory.
+     * @param string $vendorDir Vendor directory, with placeholders.
      * @param array{version: string, path: string}|null $lock Lock entry of the provider.
+     * @param string $projectRoot Project root, with placeholders.
+     * @param string $root Expected provider root, with placeholders.
+     * @param string|null $warning Expected warning, or `null` when there is none.
      */
     #[DataProvider(PathResolverProvider::class . '::providerRoots')]
     public function resolveProviderRootHonorsOnlyLockPathsInsideVendor(
@@ -157,6 +164,12 @@ final class PathResolverTest
         );
     }
 
+    /**
+     * @param int $sourceMode Permission bits of the source file.
+     * @param int $destinationMode Permission bits of the destination file.
+     * @param int $umask Umask in effect.
+     * @param int $expected Expected permission bits of the destination file.
+     */
     #[DataProvider(PathResolverProvider::class . '::permissions')]
     public function syncPermissionsCopiesSourceBitsMaskedByUmask(
         int $sourceMode,

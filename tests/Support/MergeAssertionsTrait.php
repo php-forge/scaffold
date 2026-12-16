@@ -18,10 +18,7 @@ use function trim;
 trait MergeAssertionsTrait
 {
     /**
-     * Asserts the full merge contract for one golden fixture.
-     *
-     * Checks the merged bytes, the `changed` flag, that every consumer line is kept in its original relative order, and
-     * that a second merge is a byte-identical no-op.
+     * Asserts the merged bytes, the `changed` flag, the order of the consumer lines and that a second merge is a no-op.
      *
      * @param MergeStrategy $strategy Strategy under test.
      * @param string $provider Provider content.
@@ -79,8 +76,6 @@ trait MergeAssertionsTrait
 
     /**
      * Returns the lines of `$consumer` that appear in `$merged` in the same relative order, scanning `$merged` once.
-     *
-     * The result equals `$consumer` exactly when every consumer line is kept in order.
      *
      * @param list<string> $consumer Consumer lines.
      * @param list<string> $merged Merged lines.

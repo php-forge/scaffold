@@ -17,10 +17,6 @@ use Testo\Test;
 #[Covers(ProviderLayers::class)]
 final class ProviderLayersTest
 {
-    /**
-     * Ensures the group of each layer, the groups each one requires, and whether the provider ships files only through
-     * its layers are read from the manifest, in declaration order.
-     */
     public function layersAreReadWithTheirGroupsAndRequirements(): void
     {
         $schema = new ManifestSchema();
@@ -73,10 +69,6 @@ final class ProviderLayersTest
         );
     }
 
-    /**
-     * Ensures the members of a group and the order of a selection follow the declaration order of the layers, with
-     * layer names made of digits kept as strings.
-     */
     public function membersAndOrderFollowTheDeclarationOrder(): void
     {
         $layers = new ProviderLayers(
@@ -132,10 +124,6 @@ final class ProviderLayersTest
         );
     }
 
-    /**
-     * Ensures a selection lays its layers in declaration order and keeps the `copy` list of each selected layer that
-     * ships files of its own.
-     */
     public function selectionKeepsTheCopyListOfEachLayerThatShipsFiles(): void
     {
         $selection = (new ManifestSchema())->select(

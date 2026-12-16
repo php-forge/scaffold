@@ -33,7 +33,7 @@ use const JSON_THROW_ON_ERROR;
 use const PHP_EOL;
 
 /**
- * Functional tests for the layers a project takes of several groups of one provider, through {@see SyncService},
+ * Unit tests for the layers a project takes of several groups of one provider, through {@see SyncService},
  * {@see AddService} and {@see RemoveService}.
  *
  * {@see LayerGroupSyncProvider} for test case data providers.
@@ -1206,9 +1206,6 @@ final class LayerGroupSyncTest
     }
 
     /**
-     * Ensures a selection that lacks groups its layers require names the command that repairs it, one `add` that takes
-     * a layer of each group when every group offers one, and that command repairs it.
-     *
      * @param array<string, array<string, mixed>> $layers Layers the provider declares.
      * @param bool $own Whether the provider ships a file of its own.
      * @param list<string> $selected Layers the project selects.
@@ -1673,6 +1670,8 @@ final class LayerGroupSyncTest
     /**
      * Returns the root `composer.json` decoded as arrays.
      *
+     * @param string $root Project root.
+     *
      * @return array<array-key, mixed>
      */
     private static function document(string $root): array
@@ -1691,6 +1690,8 @@ final class LayerGroupSyncTest
     /**
      * Writes a project with `p/runtime` installed: a provider that ships files only through layers in the groups
      * `ide`, `runtime` and `debug`, declared in that order, which is not the alphabetical one.
+     *
+     * @return InspectionProject Builder of the project.
      */
     private function project(): InspectionProject
     {
@@ -1816,6 +1817,8 @@ final class LayerGroupSyncTest
      *
      * @param list<string> $layers Layers the project selects.
      * @param list<string> $allowed Providers the project allows.
+     *
+     * @return string Root `composer.json` content.
      */
     private static function root(array $layers, array $allowed = ['p/runtime']): string
     {
@@ -1834,6 +1837,8 @@ final class LayerGroupSyncTest
 
     /**
      * Returns `extra.scaffold` of the root `composer.json`.
+     *
+     * @param string $root Project root.
      *
      * @return array<array-key, mixed>
      */

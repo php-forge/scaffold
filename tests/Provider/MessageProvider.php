@@ -7,7 +7,7 @@ namespace PHPForge\Scaffold\Tests\Provider;
 use PHPForge\Scaffold\Exception\Message;
 
 /**
- * Data provider for {@see \PHPForge\Scaffold\Tests\Exception\MessageTest} test cases.
+ * Data provider for {@see Message} test cases.
  */
 final class MessageProvider
 {

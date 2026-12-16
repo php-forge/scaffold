@@ -38,10 +38,6 @@ final class ManifestExpanderTest
 {
     use TempDirectoryTrait;
 
-    /**
-     * Ensures each mapping carries the provider name and path, no merge strategy, and its mode with whether the
-     * manifest names it: the default `replace` is not declared, a `replace` listed in `modes` is.
-     */
     public function expandsIntoMappingsOfTheProvider(): void
     {
         $this->seed(['src/Bar.php', 'src/Foo.php']);
@@ -59,8 +55,6 @@ final class ManifestExpanderTest
     }
 
     /**
-     * Ensures each file is mapped once, in entry order, after the default and manifest excludes.
-     *
      * @param list<string> $seeds Files seeded under the provider root.
      * @param list<array{from: string, to: string}|string> $copy Manifest `copy` entries.
      * @param list<string> $exclude Manifest `exclude` patterns.
@@ -79,8 +73,7 @@ final class ManifestExpanderTest
     }
 
     /**
-     * Ensures a `<dir>/**` exclude prunes the directory before the walk descends into it.
-     *
+     * @param string $directory Directory seeded with a file and made unreadable.
      * @param list<string> $exclude Manifest `exclude` patterns.
      */
     #[DataSet(['vendor', []], 'default exclude')]
@@ -118,14 +111,11 @@ final class ManifestExpanderTest
     }
 
     /**
-     * Ensures the mode and the merge strategy prefer an exact path, then the first matching glob, then the default.
-     *
      * @param list<string> $seeds Files seeded under the provider root.
      * @param list<array{from: string, to: string}|string> $copy Manifest `copy` entries.
      * @param array<string, FileMode> $modes Manifest `modes` map.
      * @param array<string, MergeStrategyKind> $merge Manifest `merge` map.
-     * @param array{mode: array<string, FileMode>, merge: array<string, MergeStrategyKind|null>} $expected Mode and
-     * merge strategy keyed by destination.
+     * @param array{mode: array<string, FileMode>, merge: array<string, MergeStrategyKind|null>} $expected Result.
      */
     #[DataProvider(ManifestExpanderProvider::class . '::attributes')]
     public function resolvesTheModeAndMergeStrategyOfEachDestination(
@@ -149,9 +139,6 @@ final class ManifestExpanderTest
         );
     }
 
-    /**
-     * Ensures a `copy` entry missing on disk is rejected.
-     */
     public function throwRuntimeExceptionWhenCopyEntryDoesNotExist(): void
     {
         Expect::exception(RuntimeException::class)
@@ -167,6 +154,7 @@ final class ManifestExpanderTest
      * @param list<string> $exclude Manifest `exclude` patterns.
      * @param array<string, FileMode> $modes Manifest `modes` map.
      * @param array<string, MergeStrategyKind> $merge Manifest `merge` map.
+     * @param string $providerName Name of the provider.
      *
      * @return list<FileMapping> Expanded mappings.
      */

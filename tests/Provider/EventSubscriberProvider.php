@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Provider;
 
-use PHPForge\Scaffold\Tests\EventSubscriberTest;
-
 /**
- * Data provider for {@see EventSubscriberTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\EventSubscriber} test cases.
  */
 final class EventSubscriberProvider
 {

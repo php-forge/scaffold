@@ -51,10 +51,6 @@ final class RemoveServiceTest
      */
     private const string ROOT = 'remove-service/root.json';
 
-    /**
-     * Ensures a confirmed removal takes every occurrence of the provider out of the list, keeps the rest of the
-     * manifest and its formatting, and syncs: the shared file goes back to the base and the layer file is an orphan.
-     */
     public function confirmedRemovalWritesTheManifestAndSyncs(): void
     {
         $project = $this->project();
@@ -84,10 +80,6 @@ final class RemoveServiceTest
         );
     }
 
-    /**
-     * Ensures a removal names the packages the provider required that the project still requires with the same
-     * constraint, and leaves them in `composer.json`.
-     */
     public function contributedRequirementsAreNamedAndLeftInTheManifest(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -146,10 +138,6 @@ final class RemoveServiceTest
         );
     }
 
-    /**
-     * Ensures a line the project added to an `append` file stays when the removal leaves the file to a provider that
-     * replaces it, because the file still reads as changed by the project.
-     */
     public function lineTheProjectAddedStaysWhenTheFileIsLeftToReplace(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -180,9 +168,8 @@ final class RemoveServiceTest
     }
 
     /**
-     * Ensures a provider is removed although its manifest cannot be loaded, without a report of contributions, and
-     * although it extends itself, which holds back no removal; the empty list that is left has nothing to sync, and a
-     * project without a lock is left without one.
+     * @param string $package Provider to remove.
+     * @param bool $reported Whether the removal reports the contributions the project still holds.
      */
     #[DataSet(['p/broken', false], 'manifest that cannot be loaded')]
     #[DataSet(['p/self', true], 'provider that extends itself')]
@@ -238,7 +225,7 @@ final class RemoveServiceTest
     }
 
     /**
-     * Ensures the diff of the plan is colored only when the output is decorated.
+     * @param bool $decorated Whether the output is decorated.
      */
     #[DataSet([true], 'decorated')]
     #[DataSet([false], 'not decorated')]
@@ -255,10 +242,6 @@ final class RemoveServiceTest
         );
     }
 
-    /**
-     * Ensures the plan names the values the provider contributes that the project still holds with the same value,
-     * shows the diff of `composer.json`, and writes nothing without confirmation.
-     */
     public function planShowsTheChangeAndWritesNothing(): void
     {
         $project = $this->project();
@@ -287,9 +270,6 @@ final class RemoveServiceTest
         );
     }
 
-    /**
-     * Ensures the provider that extends the one to remove is found wherever the project lists it.
-     */
     public function providerExtendedByALaterProviderIsNotRemoved(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -314,10 +294,6 @@ final class RemoveServiceTest
         );
     }
 
-    /**
-     * Ensures the provider that extends the one to remove is found through the path the lock records for it when the
-     * installed packages are unknown.
-     */
     public function providerExtendedByAProviderKnownOnlyToTheLockIsNotRemoved(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -357,10 +333,6 @@ final class RemoveServiceTest
         );
     }
 
-    /**
-     * Ensures a layer of a provider known only to the lock is dropped from the path the lock records for it when the
-     * installed packages are unknown, as the provider itself is.
-     */
     public function providerKnownOnlyToTheLockDropsALayer(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -433,7 +405,8 @@ final class RemoveServiceTest
     }
 
     /**
-     * Ensures a provider that is not allowed, or that another allowed provider extends, is not removed.
+     * @param string $package Provider to remove.
+     * @param string $case Reason the removal is rejected, 'not allowed' or 'extended'.
      */
     #[DataSet(['p/other', 'not allowed'], 'not allowed')]
     #[DataSet(['p/base', 'extended'], 'extended by another provider')]
@@ -464,10 +437,6 @@ final class RemoveServiceTest
         );
     }
 
-    /**
-     * Ensures a provider whose files cannot be read exactly is removed without a report of contributions, and holds
-     * back the removal of another provider, since what it needs is unknown.
-     */
     public function providerWhoseContributionsCannotBeReadExactlyHoldsBackTheOthers(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -544,7 +513,7 @@ final class RemoveServiceTest
     }
 
     /**
-     * Ensures a root `composer.json` with a number that cannot be read exactly is never rewritten.
+     * @param string $number JSON number the root `composer.json` holds.
      */
     #[DataSet(['12345678901234567890'], 'integer beyond the native range')]
     #[DataSet(['1e400'], 'float beyond the native range')]
@@ -576,6 +545,8 @@ final class RemoveServiceTest
 
     /**
      * Returns a project that allows `p/base` and the layer `p/layer`, already synced.
+     *
+     * @return InspectionProject Project with the synced providers.
      */
     private function project(): InspectionProject
     {

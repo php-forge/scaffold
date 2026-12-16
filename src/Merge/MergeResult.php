@@ -10,9 +10,9 @@ namespace PHPForge\Scaffold\Merge;
 final readonly class MergeResult
 {
     /**
-     * Creates the result of a merge operation.
+     * Creates the result of a merge.
      *
-     * @param string $content Merged content; byte-identical to the consumer when `$changed` is `false`.
+     * @param string $content Merged content, identical to the consumer when `$changed` is `false`.
      * @param bool $changed Whether `$content` differs from the consumer content.
      */
     public function __construct(

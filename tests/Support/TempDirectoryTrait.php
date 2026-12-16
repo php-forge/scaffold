@@ -28,15 +28,8 @@ use function uniqid;
 use function unlink;
 
 /**
- * Provides a temporary directory that is created before each test and removed after.
- *
- * Testo runs {@see self::setUpTempDirectory()} and {@see self::tearDownTempDirectory()} through their lifecycle
- * attributes.
- *
- * Pure-PHP recursive cleanup: walks the tree leaf-first, unlinks files and symlinks, then `rmdir`s directories.
- *
- * On Windows `rmdir` handles directory symlinks cleanly when their target has already been removed; plain file symlinks
- * are `unlink`ed like regular files.
+ * Provides a temporary directory that {@see self::setUpTempDirectory()} creates before each test and
+ * {@see self::tearDownTempDirectory()} removes after it.
  */
 trait TempDirectoryTrait
 {
@@ -47,9 +40,7 @@ trait TempDirectoryTrait
 
     /**
      * Creates a symbolic link at `$link` whose target is in a directory that does not exist, so writes through the
-     * link fail, skipping the current test on Windows, where creating symbolic links needs extra privileges.
-     *
-     * Call it from the test body: a skip thrown from a Testo hook aborts the test instead.
+     * link fail, skipping the test on Windows, where links need extra privileges, so call it from a test body.
      *
      * @param string $link Absolute path of the link to create.
      */
@@ -65,11 +56,7 @@ trait TempDirectoryTrait
     }
 
     /**
-     * Recursively creates `$path` if it does not exist, failing the current test with a descriptive exception when the
-     * directory cannot be created.
-     *
-     * Intended for test seed helpers that materialize nested fixture paths and would otherwise swallow a silent `mkdir`
-     * failure behind a less informative downstream I/O warning.
+     * Recursively creates `$path` if it does not exist, failing the current test when the directory cannot be created.
      *
      * @param string $path Absolute path of the directory to ensure.
      *
@@ -88,9 +75,7 @@ trait TempDirectoryTrait
 
     /**
      * Sets the permission bits of the file at `$path`, skipping the current test on Windows and as root, where
-     * permission bits do not deny access.
-     *
-     * Call it from the test body: a skip thrown from a Testo hook aborts the test instead.
+     * permission bits do not deny access, so call it from a test body.
      *
      * @param string $path Absolute path of the file whose permissions are restricted.
      * @param int $mode Permission bits to set, such as `0o000` (no access) or `0o444` (read-only).
@@ -105,13 +90,7 @@ trait TempDirectoryTrait
     }
 
     /**
-     * Creates a unique temporary directory for the current test.
-     *
-     * The directory is created in the system's temp directory and is automatically removed after the test completes.
-     *
-     * The canonical path is kept, so it matches paths that the code under test resolves with `realpath()`: Windows
-     * expands 8.3 short names (such as `RUNNER~1`) and uses its native separator, and macOS resolves `/var` to
-     * `/private/var`.
+     * Creates a unique temporary directory for the current test, kept as its canonical path as `realpath()` returns it.
      *
      * @throws RuntimeException if the temporary directory cannot be created or resolved.
      */
@@ -134,9 +113,7 @@ trait TempDirectoryTrait
     }
 
     /**
-     * Recursively removes the temporary directory and all its contents.
-     *
-     * Uses a pure-PHP implementation to ensure consistent behavior across platforms, especially regarding symlinks.
+     * Recursively removes the temporary directory and all its contents, leaf first.
      */
     #[AfterTest]
     protected function tearDownTempDirectory(): void

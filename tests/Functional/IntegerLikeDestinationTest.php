@@ -36,9 +36,6 @@ final class IntegerLikeDestinationTest
      */
     private const array MANIFEST = ['copy' => ['123', '0'], 'modes' => ['0' => 'preserve']];
 
-    /**
-     * Ensures `diff` renders an edited integer-like destination under its own label.
-     */
     public function diffRendersIntegerLikeDestination(): void
     {
         $builder = $this->scaffold();
@@ -71,9 +68,6 @@ final class IntegerLikeDestinationTest
         );
     }
 
-    /**
-     * Ensures `eject` marks only the integer-like destination as ejected and keeps the file.
-     */
     public function ejectMarksIntegerLikeDestinationEjected(): void
     {
         $builder = $this->scaffold();
@@ -97,9 +91,6 @@ final class IntegerLikeDestinationTest
         );
     }
 
-    /**
-     * Ensures `reapply` of the integer-like destination `0` restores only that file.
-     */
     public function reapplyRestoresIntegerLikeDestination(): void
     {
         $builder = $this->scaffold();
@@ -136,9 +127,6 @@ final class IntegerLikeDestinationTest
         );
     }
 
-    /**
-     * Ensures the scaffolder writes integer-like destinations and applies the mode pattern keyed by one.
-     */
     public function scaffoldWritesIntegerLikeDestinations(): void
     {
         $builder = $this->scaffold($io = new BufferIO());
@@ -168,9 +156,6 @@ final class IntegerLikeDestinationTest
         );
     }
 
-    /**
-     * Ensures `status` reports integer-like destinations in the JSON report and the table.
-     */
     public function statusReportsIntegerLikeDestinations(): void
     {
         $builder = $this->scaffold();
@@ -212,6 +197,10 @@ final class IntegerLikeDestinationTest
 
     /**
      * Returns the services context of the project of `$builder`, whose vendor directory is a sibling of its root.
+     *
+     * @param FakeProjectBuilder $builder Builder of the fake project.
+     *
+     * @return ProjectContext Context of the project.
      */
     private function context(FakeProjectBuilder $builder): ProjectContext
     {
@@ -230,6 +219,8 @@ final class IntegerLikeDestinationTest
      * returns its builder.
      *
      * @param BufferIO $io IO of the run.
+     *
+     * @return FakeProjectBuilder Builder of the scaffolded project.
      */
     private function scaffold(BufferIO $io = new BufferIO()): FakeProjectBuilder
     {

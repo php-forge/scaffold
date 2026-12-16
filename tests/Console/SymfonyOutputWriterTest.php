@@ -23,11 +23,10 @@ use Testo\Test;
 final class SymfonyOutputWriterTest
 {
     /**
-     * Ensures the message lands verbatim with one trailing newline on the stream of the write method.
-     *
      * @param string $method Write method under test, `writeStdout` or `writeStderr`.
      * @param bool $console Whether the writer wraps a console output whose error output is the buffer.
      * @param bool $decorated Whether the buffer is decorated.
+     * @param string $message Message to write.
      */
     #[DataProvider(SymfonyOutputWriterProvider::class . '::writes')]
     public function writesTheMessageVerbatim(string $method, bool $console, bool $decorated, string $message): void

@@ -70,11 +70,6 @@ final class AddServiceTest
      */
     private const string ROOT_WITH_LAYER = 'add-service/root-with-layer.json';
 
-    /**
-     * Ensures a project without `extra.scaffold` gets it, that a contributed list is merged into the list the project
-     * has, and that a contribution is not announced as a plugin when the project decides plugins with a single value
-     * or the provider turns the plugin off.
-     */
     public function addCreatesTheScaffoldSectionAndAnnouncesOnlyPluginsThatWouldBeAllowed(): void
     {
         $project = $this->project()
@@ -168,9 +163,6 @@ final class AddServiceTest
         );
     }
 
-    /**
-     * Ensures an add that writes no contribution and no file leaves no lock behind.
-     */
     public function addThatRecordsAndSyncsNothingWritesNoLock(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -202,10 +194,6 @@ final class AddServiceTest
         );
     }
 
-    /**
-     * Ensures an add whose record cannot be written puts `composer.json` back as it was, claims no update, syncs
-     * nothing, and records the contributions when it runs again once the lock can be written.
-     */
     public function addWhoseRecordCannotBeWrittenChangesNothingAndCanRunAgain(): void
     {
         $project = $this->project();
@@ -273,10 +261,6 @@ final class AddServiceTest
         );
     }
 
-    /**
-     * Ensures a confirmed add records in the lock what it wrote into `composer.json`, and nothing the project already
-     * held, keeps the entries the lock has for the files, and that a plan records nothing.
-     */
     public function confirmedAddRecordsWhatItWroteIntoTheManifest(): void
     {
         $project = $this->project();
@@ -341,10 +325,6 @@ final class AddServiceTest
         );
     }
 
-    /**
-     * Ensures a confirmed add writes `composer.json` with the provider listed and its contributions merged, and
-     * scaffolds the project as if both providers had been listed from the start.
-     */
     public function confirmedAddWritesTheManifestAndSyncsLikeAProjectThatListedBothProviders(): void
     {
         $project = $this->project();
@@ -402,10 +382,6 @@ final class AddServiceTest
         );
     }
 
-    /**
-     * Ensures contributed values reach `composer.json` with their JSON types, and that a contributed `vendor-dir` does
-     * not hide the provider from the sync that follows: Composer has not moved the packages yet.
-     */
     public function contributionsKeepTheirTypesAndTheSyncUsesTheCurrentInstallation(): void
     {
         $project = $this->project()
@@ -485,7 +461,8 @@ final class AddServiceTest
     }
 
     /**
-     * Ensures a package that cannot be added is reported and nothing is written.
+     * @param string $package Package name passed to the add.
+     * @param string $expected Expected error message.
      */
     #[DataProvider(AddServiceProvider::class . '::rejectedPackages')]
     public function packageThatCannotBeAddedIsRejected(string $package, string $expected): void
@@ -564,7 +541,7 @@ final class AddServiceTest
     }
 
     /**
-     * Ensures the diff of the plan is colored only when the output is decorated.
+     * @param bool $decorated Whether the output is decorated.
      */
     #[DataSet([true], 'decorated')]
     #[DataSet([false], 'not decorated')]
@@ -586,10 +563,6 @@ final class AddServiceTest
         );
     }
 
-    /**
-     * Ensures the plan names every plugin the provider asks for and every value the project keeps, including a value
-     * of another type than the one contributed.
-     */
     public function planNamesEveryPluginAndEveryKeptValue(): void
     {
         $project = $this->project()
@@ -657,9 +630,6 @@ final class AddServiceTest
         );
     }
 
-    /**
-     * Ensures a plan names no package to install, because nothing was written.
-     */
     public function planOfAProviderWithRequirementsAsksForNoComposerRun(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -703,10 +673,6 @@ final class AddServiceTest
         );
     }
 
-    /**
-     * Ensures the plan names the plugin the provider asks for and the value the project keeps, shows the diff of
-     * `composer.json`, and writes nothing without confirmation.
-     */
     public function planShowsTheChangeAndWritesNothing(): void
     {
         $project = $this->project();
@@ -739,9 +705,6 @@ final class AddServiceTest
         );
     }
 
-    /**
-     * Ensures a provider that is already listed and contributes nothing new changes nothing, also when confirmed.
-     */
     public function providerAlreadyAddedChangesNothing(): void
     {
         $project = $this
@@ -773,12 +736,12 @@ final class AddServiceTest
     }
 
     /**
-     * Ensures a confirmed add writes the packages the provider requires, keeps the constraint and the section the
-     * project chose for a package it already requires, and names the new packages once the project is synced.
-     *
+     * @param string $root Root `composer.json` content.
      * @param array<string, array<string, string>> $composer Manifest `composer` contributions.
+     * @param string $notices Expected requirement notices on stdout.
      * @param array<string, string>|null $require Expected `require` section.
      * @param array<string, string>|null $requireDev Expected `require-dev` section.
+     * @param string|false $added Expected stderr notice naming the new packages, or `false` when none is new.
      */
     #[DataProvider(AddServiceProvider::class . '::requirements')]
     public function requirementsAreWrittenOnceAndNamedForComposer(
@@ -845,11 +808,6 @@ final class AddServiceTest
         );
     }
 
-    /**
-     * Ensures the `require` section of the layer a project takes merges with the one of the provider key by key, the
-     * layer deciding the constraint of a package both require, and a section only the provider declares is still
-     * contributed.
-     */
     public function requirementsOfTheSelectedLayerMergeWithTheOnesOfTheProviderKeyByKey(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -915,9 +873,6 @@ final class AddServiceTest
         );
     }
 
-    /**
-     * Ensures a lock that cannot be read stops the add before `composer.json` is written.
-     */
     public function throwRuntimeExceptionWhenTheLockCannotBeRead(): void
     {
         $project = $this->project()->file('scaffold-lock.json', '{broken');
@@ -953,6 +908,10 @@ final class AddServiceTest
 
     /**
      * Returns a project in `$root` that allows `p/base` and has `p/base` and the layer `p/layer` installed.
+     *
+     * @param string|null $root Project root, or `null` for the temporary directory.
+     *
+     * @return InspectionProject Project with both providers installed.
      */
     private function project(string|null $root = null): InspectionProject
     {

@@ -253,7 +253,7 @@ final class FilesystemTest
 
         FileAssert::directoryDoesNotExist(
             "{$this->tempDir}/empty",
-            'The empty directory must be removed.',
+            'Path must no longer exist.',
         );
     }
 
@@ -462,8 +462,8 @@ final class FilesystemTest
     }
 
     /**
-     * Returns the pattern of a failure message whose reason starts with `$reasonPrefix` and ends with an error text that
-     * depends on the platform.
+     * Returns the pattern of a failure message whose reason starts with `$reasonPrefix` and ends with an error text
+     * that depends on the platform.
      *
      * @param string $reasonPrefix Start of the PHP warning, up to the error text.
      *

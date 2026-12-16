@@ -5,21 +5,21 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Console;
 
 /**
- * Writes service messages to standard output or standard error, appending one newline per message.
+ * Writes service messages to standard output or standard error, one line per message.
  */
 interface OutputWriter
 {
     /**
-     * Writes `$message` to the standard error stream followed by a trailing newline.
+     * Writes `$message` and a newline to the standard error stream.
      *
-     * @param string $message Message without a trailing newline; the writer appends one.
+     * @param string $message Message without a trailing newline.
      */
     public function writeStderr(string $message): void;
 
     /**
-     * Writes `$message` to the standard output stream followed by a trailing newline.
+     * Writes `$message` and a newline to the standard output stream.
      *
-     * @param string $message Message without a trailing newline; the writer appends one.
+     * @param string $message Message without a trailing newline.
      */
     public function writeStdout(string $message): void;
 }

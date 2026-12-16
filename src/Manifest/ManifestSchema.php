@@ -31,8 +31,7 @@ use function is_string;
 use function sort;
 
 /**
- * Validates a provider manifest and normalises it into typed `copy`, `exclude`, `modes`, `merge`, `extends` and
- * `remove` entries.
+ * Validates a provider manifest, resolves its layers and normalises it into typed entries.
  *
  * @phpstan-type CopyEntry array{from: string, to: string}
  * @phpstan-type ValidatedManifest array{
@@ -47,7 +46,7 @@ use function sort;
 final class ManifestSchema
 {
     /**
-     * Sections of the root `composer.json` that the manifest `composer` key may contribute to.
+     * Sections of the root `composer.json` the manifest `composer` key may contribute to.
      */
     private const array COMPOSER_SECTIONS = [
         'autoload',
@@ -59,7 +58,7 @@ final class ManifestSchema
         'scripts',
     ];
     /**
-     * Consumer-side keys that may share the inline `extra.scaffold` block with the manifest body.
+     * Consumer-side keys that may share the inline `extra.scaffold` block.
      */
     private const array CONSUMER_KEYS = [
         'allowed-packages',
@@ -70,7 +69,7 @@ final class ManifestSchema
     ];
 
     /**
-     * Keys of a layer that describe it to whoever offers the choice, and take no part in what it ships.
+     * Keys of a layer that only describe it.
      */
     private const array LAYER_KEYS = [
         'group',
@@ -81,7 +80,7 @@ final class ManifestSchema
     ];
 
     /**
-     * Keys whose values a layer adds to the ones of its provider, in that order.
+     * Keys whose values a layer adds to those of its provider.
      */
     private const array LIST_KEYS = [
         'copy',
@@ -106,13 +105,11 @@ final class ManifestSchema
      * Returns the layers a provider declares, after validating every one of them.
      *
      * @param array<mixed> $raw Raw manifest array.
-     * @param bool $inline Whether the consumer-side keys may share the block, as in {@see self::validate()}.
+     * @param bool $inline Whether the consumer-side keys may share the block.
      *
-     * @throws RuntimeException when `layers` or a layer is malformed, a layer does not validate, a group recommends
-     * more than one layer, or a layer requires a group that no layer declares.
+     * @throws RuntimeException when `layers` or a layer is malformed, or a layer requires a group no layer declares.
      *
-     * @return ProviderLayers Group of each layer, the groups each one requires, and whether the provider ships files
-     * only through its layers.
+     * @return ProviderLayers Groups of the layers, the groups they require and whether the provider needs one.
      */
     public function layers(array $raw, bool $inline = false): ProviderLayers
     {
@@ -120,23 +117,13 @@ final class ManifestSchema
     }
 
     /**
-     * Returns the manifest a project gets from a provider: the body of the provider with its selected layers laid
-     * over it in declaration order, and without the `layers` key.
-     *
-     * The lists of a layer (`copy`, `exclude`, `extends`, `remove`) follow the ones laid before it; an entry of its
-     * maps (`modes`, `merge`, a `composer` section) replaces the entry with the same name, a `modes` or `merge` entry
-     * whatever the spelling of its pattern, where the first spelling a body declares counts. Two selected layers that
-     * declare one pattern of `modes` or `merge` must give it the same value. The shape of every layer is validated,
-     * selected or not; whether the paths of a layer exist is checked only when the selection is expanded.
+     * Returns the manifest a project gets from a provider: its body with the selected layers laid over it in order.
      *
      * @param array<mixed> $raw Raw manifest array.
-     * @param list<string> $layers Layers the project selects, in any order; empty for none.
-     * @param bool $inline Whether the consumer-side keys may share the block, as in {@see self::validate()}.
+     * @param list<string> $layers Layers the project selects, in any order, empty for none.
+     * @param bool $inline Whether the consumer-side keys may share the block.
      *
-     * @throws RuntimeException when the layers do not validate as in {@see self::layers()}, a selected layer does not
-     * exist, two selected layers share a group or give one pattern of `modes` or `merge` different values, a selected
-     * layer requires a group of which none is selected, or no layer is selected and the provider ships files only
-     * through its layers.
+     * @throws RuntimeException when the layers are invalid, or the selection is unknown, conflicting or incomplete.
      *
      * @return array<mixed> Raw manifest to pass to {@see self::validate()}.
      */
@@ -146,18 +133,15 @@ final class ManifestSchema
     }
 
     /**
-     * Returns the manifest a project gets from a provider, as {@see self::resolve()} does, with the `copy` list of each
-     * selected layer that ships files of its own.
+     * Returns the manifest of {@see self::resolve()} with the `copy` list of each selected layer that ships files.
      *
      * @param array<mixed> $raw Raw manifest array.
-     * @param list<string> $layers Layers the project selects, in any order; empty for none.
-     * @param bool $inline Whether the consumer-side keys may share the block, as in {@see self::validate()}.
+     * @param list<string> $layers Layers the project selects, in any order, empty for none.
+     * @param bool $inline Whether the consumer-side keys may share the block.
      *
      * @throws RuntimeException in the cases {@see self::resolve()} lists.
      *
-     * @return array{manifest: array<mixed>, copies: array<array-key, mixed>} Raw manifest to pass to
-     * {@see self::validate()}, and the raw `copy` list of each selected layer with a non-empty one, keyed by layer name
-     * in declaration order.
+     * @return array{manifest: array<mixed>, copies: array<array-key, mixed>} Raw manifest and `copy` by layer.
      */
     public function select(array $raw, array $layers, bool $inline = false): array
     {
@@ -251,9 +235,8 @@ final class ManifestSchema
     /**
      * Validates a raw decoded manifest array and returns the typed structure.
      *
-     * @param array<mixed> $raw Decoded JSON content of the manifest (or the inline `extra.scaffold` array).
-     * @param bool $inline `true` when `$raw` is the inline `extra.scaffold` block, which may also carry the
-     * consumer-side keys `manifest`, `allowed-packages` and `auto`.
+     * @param array<mixed> $raw Decoded JSON content of the manifest, or the inline `extra.scaffold` array.
+     * @param bool $inline `true` when `$raw` is the inline `extra.scaffold` block, which may carry consumer-side keys.
      *
      * @throws RuntimeException when the manifest structure is invalid or contains an unknown key.
      *
@@ -266,10 +249,7 @@ final class ManifestSchema
      *   remove: list<string>,
      *   composer: array<string, array<array-key, mixed>>,
      * }
-     * Typed manifest with `copy[]` entries normalised to `{from, to}` form, `modes` values resolved to
-     * {@see FileMode} cases, `merge` values resolved to {@see MergeStrategyKind} cases and `extends` as the provider
-     * names this provider layers on, without duplicates, and `remove` as the destination patterns it takes away from
-     * the providers applied before it.
+     * Typed manifest.
      */
     public function validate(array $raw, bool $inline = false): array
     {
@@ -287,20 +267,15 @@ final class ManifestSchema
     }
 
     /**
-     * Records the `modes` and `merge` entries of a selected layer, after checking that every layer selected before it
-     * declares each of them with the same value.
+     * Records the `modes` and `merge` entries of a selected layer, checking them against the earlier selected layers.
      *
-     * Only the layers are compared: a layer still replaces an entry of the body of its provider. Two spellings of one
-     * pattern in a layer are one entry, whose value is the first one declared, as in {@see self::validateEnumMap()}.
-     *
-     * @param array<string, array<array-key, array{array-key, string}>> $declared Layer that first declares each entry
-     * and its value, keyed by map and normalised pattern.
+     * @param array<string, array<array-key, array{array-key, string}>> $declared First layer and value of each entry.
      * @param array-key $layer Name of the selected layer.
      * @param array<mixed> $body Raw body of the layer, validated with the body of its provider.
      *
      * @throws RuntimeException when a layer selected before this one declares an entry with another value.
      *
-     * @return array<string, array<array-key, array{array-key, string}>> `$declared` with the entries of the layer.
+     * @return array<string, array<array-key, array{array-key, string}>> `$declared` with the layer entries.
      */
     private static function agree(array $declared, int|string $layer, array $body): array
     {
@@ -330,12 +305,12 @@ final class ManifestSchema
     }
 
     /**
-     * Rejects a key outside `$accepted`, with an error that names the keys valid at that position.
+     * Rejects a key outside `$accepted`, naming the keys valid at that position.
      *
      * @param array<mixed> $raw Raw manifest or layer body.
      * @param list<string> $accepted Keys `$raw` may hold.
      * @param list<string> $valid Keys valid at that position, named in the error.
-     * @param string|null $layer Name of the layer `$raw` is the body of; `null` for the manifest itself.
+     * @param string|null $layer Name of the layer `$raw` is the body of, `null` for the manifest.
      *
      * @throws RuntimeException when a key is not accepted.
      */
@@ -357,12 +332,12 @@ final class ManifestSchema
     }
 
     /**
-     * Asserts that `$path` is a non-empty relative string without traversal segments or absolute prefixes.
+     * Asserts that `$path` is a non-empty relative string without `..` segments.
      *
-     * @param mixed $path Candidate path (validated to be string).
-     * @param string $key Name of the manifest key being validated (for error messages).
+     * @param mixed $path Candidate path.
+     * @param string $key Name of the manifest key being validated.
      *
-     * @throws RuntimeException when the path fails any of the safety checks.
+     * @throws RuntimeException when the path is empty, absolute or holds a `..` segment.
      *
      * @phpstan-assert non-empty-string $path
      */
@@ -391,12 +366,11 @@ final class ManifestSchema
      * Validates the `layers` key and every layer in it.
      *
      * @param array<mixed> $raw Raw manifest array, with or without `layers`.
-     * @param bool $inline Whether the consumer-side keys may share the block, as in {@see self::validate()}.
+     * @param bool $inline Whether the consumer-side keys may share the block.
      *
      * @throws RuntimeException in the cases {@see self::layers()} lists.
      *
-     * @return array{bodies: array<array-key, array<mixed>>, layers: ProviderLayers} Raw body of each layer without the
-     * keys that only describe it, keyed by layer name in declaration order, and what describes the layers.
+     * @return array{bodies: array<array-key, array<mixed>>, layers: ProviderLayers} Layer bodies by name, and layers.
      */
     private function check(array $raw, bool $inline): array
     {
@@ -428,7 +402,7 @@ final class ManifestSchema
                 );
             }
 
-            // an explicit `null` is a value of the wrong type, not an absent key.
+            // An explicit `null` is a value of the wrong type, not an absent key.
             $recommends = array_key_exists('recommended', $body) ? $body['recommended'] : false;
 
             if (!is_bool($recommends)) {
@@ -443,7 +417,7 @@ final class ManifestSchema
                 );
             }
 
-            // A layer without `group` is in the group without a name; a group named by an empty string is a mistake.
+            // A layer without `group` is in the unnamed group; an empty group name is a mistake.
             $group = array_key_exists('group', $body) ? $body['group'] : '';
 
             if (!is_string($group) || ($group === '' && array_key_exists('group', $body))) {
@@ -483,7 +457,7 @@ final class ManifestSchema
             $this->validate(self::overlay($raw, $bodies[$name]), $inline);
         }
 
-        // The recommended layer is what a chooser offers already selected, so a group names at most one.
+        // A chooser preselects the recommended layer, so a group names at most one.
         foreach ($recommended as $group => $names) {
             if (count($names) > 1) {
                 throw new RuntimeException(
@@ -511,13 +485,12 @@ final class ManifestSchema
     }
 
     /**
-     * Lays a map of a layer over the one of its provider key by key: two objects are merged at each level, and any
-     * other value of the layer, a list included, replaces the one of the provider.
+     * Lays a map of a layer over the one of its provider key by key, a list or scalar replacing the provider value.
      *
      * @param array<mixed> $base Map of the provider.
      * @param array<mixed> $layer Map of the layer.
      *
-     * @return array<mixed> Merged map; a name PHP stores as an integer key keeps it.
+     * @return array<mixed> Merged map.
      */
     private static function combine(array $base, array $layer): array
     {
@@ -533,14 +506,12 @@ final class ManifestSchema
     }
 
     /**
-     * Returns the groups a selection lacks and its layers require, or holds two layers of, each with the layers that
-     * complete it: those whose own required groups the selection holds or gains.
+     * Returns the groups a selection lacks or holds two layers of, each with the layers that complete it.
      *
      * @param ProviderLayers $catalog Layers the provider declares.
      * @param list<string> $layers Layers the project selects.
      *
-     * @return array<string, list<string>> Layers of each missing group, in declaration order; empty when a missing group
-     * offers no such layer, so no one command completes the selection.
+     * @return array<string, list<string>> Layers of each missing group, empty when a group has none.
      */
     private static function completions(ProviderLayers $catalog, array $layers): array
     {
@@ -585,11 +556,11 @@ final class ManifestSchema
     }
 
     /**
-     * Returns whether `$value` is a list with items, which a layer replaces whole.
+     * Returns whether `$value` is a non-empty list, which a layer replaces whole.
      *
      * @param array<mixed> $value Decoded value.
      *
-     * @return bool `true` for a non-empty list; `false` for an object or an empty value.
+     * @return bool `true` for a non-empty list, `false` for an object or an empty value.
      */
     private static function isList(array $value): bool
     {
@@ -597,12 +568,11 @@ final class ManifestSchema
     }
 
     /**
-     * Returns whether `$value` is a list of non-empty strings, such as the names in `requires-tools` and
-     * `requires-groups`.
+     * Returns whether `$value` is a list of non-empty strings.
      *
      * @param mixed $value Raw value.
      *
-     * @return bool `true` for a list, possibly empty, whose entries are non-empty strings; `false` otherwise.
+     * @return bool `true` for a possibly empty list of non-empty strings, `false` otherwise.
      *
      * @phpstan-assert-if-true list<non-empty-string> $value
      */
@@ -614,12 +584,10 @@ final class ManifestSchema
     }
 
     /**
-     * Lays the body of a layer over the body of its provider.
-     *
-     * A value that is not of the kind its key holds is kept as it is, for {@see self::validate()} to reject.
+     * Lays the body of a layer over the body of its provider, leaving a value of the wrong kind for validation.
      *
      * @param array<mixed> $base Raw body of the provider, without `layers`.
-     * @param array<mixed> $layer Raw body of the layer, without the keys that only describe it.
+     * @param array<mixed> $layer Raw body of the layer, without its descriptive keys.
      *
      * @return array<mixed> Raw body of the provider with the layer laid over it.
      */
@@ -632,7 +600,7 @@ final class ManifestSchema
                 !is_array($own) || !is_array($value) => $value,
                 in_array($key, self::LIST_KEYS, true) => [...$own, ...$value],
                 $key === 'modes' || $key === 'merge' => self::replace($own, $value),
-                // The `composer` sections are merged key by key, the layer winning on a key both give.
+                // The `composer` sections merge key by key, the layer winning.
                 default => self::combine($own, $value),
             };
         }
@@ -641,12 +609,7 @@ final class ManifestSchema
     }
 
     /**
-     * Lays the `modes` or `merge` map of a layer over the one built so far, by pattern whatever its spelling, as
-     * {@see self::validateEnumMap()} reads them.
-     *
-     * The first spelling the layer declares replaces every entry with the same pattern, where the first of them stands,
-     * so a glob keeps its place among the others; a later spelling in the layer follows it, so it does not count. Every
-     * key is kept as written, for {@see self::validate()} to check.
+     * Lays the `modes` or `merge` map of a layer over the one built so far, matching patterns whatever their spelling.
      *
      * @param array<mixed> $base Map built so far.
      * @param array<mixed> $layer Map of the layer.
@@ -685,15 +648,13 @@ final class ManifestSchema
     }
 
     /**
-     * Returns the layers of `$candidates` that can each replace the only selected layer of a provider that ships its
-     * files only through layers.
+     * Returns the layers of `$candidates` that can replace the only selected layer of a layers-only provider.
      *
      * @param ProviderLayers $catalog Layers the provider declares.
      * @param list<string> $layers Layers the project selects.
-     * @param list<string> $candidates Layers that could take the place of the selected one, in declaration order.
+     * @param list<string> $candidates Layers that could replace the selected one, in declaration order.
      *
-     * @return list<string> Those layers, in declaration order; empty when the selection keeps another layer, or the
-     * provider ships files of its own.
+     * @return list<string> Those layers, empty when the selection holds several layers or the provider ships files.
      */
     private static function replacements(ProviderLayers $catalog, array $layers, array $candidates): array
     {
@@ -710,13 +671,11 @@ final class ManifestSchema
     }
 
     /**
-     * Validates the optional `composer` key: the sections of the root `composer.json` this provider contributes to
-     * when the project adds it with `scaffold add`.
+     * Validates the optional `composer` key, the sections of the root `composer.json` the provider contributes to.
      *
      * @param array<mixed> $raw Raw manifest array.
      *
-     * @throws RuntimeException when `composer` is not an object, names a section a provider cannot contribute, holds a
-     * section that is not an object, contributes `extra.scaffold`, or requires a package without a version constraint.
+     * @throws RuntimeException when `composer` or a section is malformed, forbidden or lacks a version constraint.
      *
      * @return array<string, array<array-key, mixed>> Contributions keyed by section, without the empty sections.
      */
@@ -752,7 +711,7 @@ final class ManifestSchema
                 );
             }
 
-            // Which providers may write is the one thing a provider can never grant, to itself or to another.
+            // A provider can never grant which providers may write.
             if ($section === 'extra' && array_key_exists('scaffold', $values)) {
                 throw new RuntimeException(
                     Message::MANIFEST_COMPOSER_SCAFFOLD_FORBIDDEN->getMessage(),
@@ -778,15 +737,13 @@ final class ManifestSchema
     }
 
     /**
-     * Validates the required `copy` list, normalising string entries to `{from, to}` pairs with the same path, and
-     * every path to forward slashes without empty or `.` segments.
+     * Validates the required `copy` list, normalising every entry to a `{from, to}` pair.
      *
      * @param array<mixed> $raw Raw manifest array.
      *
      * @throws RuntimeException when `copy` is missing, empty, not a list, or holds an invalid entry.
      *
-     * @return list<array{from: string, to: string}> List of normalised entries; both fields are non-empty, relative,
-     * non-traversal canonical paths with forward slashes.
+     * @return list<array{from: string, to: string}> Entries with canonical relative paths.
      */
     private function validateCopy(array $raw): array
     {
@@ -842,19 +799,19 @@ final class ManifestSchema
     }
 
     /**
-     * Validates the optional `modes` or `merge` key: an object that maps safe patterns to values of `$enum`.
+     * Validates the optional `modes` or `merge` key, an object that maps safe patterns to values of `$enum`.
      *
      * @template TEnum of BackedEnum
      *
      * @param array<mixed> $raw Raw manifest array.
-     * @param string $key Manifest key to validate (`modes` or `merge`).
+     * @param string $key Manifest key to validate, `modes` or `merge`.
      * @param class-string<TEnum> $enum Enum whose backing values the map may use.
-     * @param string $label Name of one value in the error messages (`mode` or `strategy`).
+     * @param string $label Name of one value in the error messages.
      * @param bool $rejectList Whether a non-empty list is rejected as not an object.
      *
      * @throws RuntimeException when the key is not an object or holds an unsafe pattern or unknown value.
      *
-     * @return array<array-key, TEnum> Values keyed by pattern; integer-like patterns become integer keys.
+     * @return array<array-key, TEnum> Values keyed by pattern.
      */
     private function validateEnumMap(array $raw, string $key, string $enum, string $label, bool $rejectList): array
     {
@@ -884,7 +841,7 @@ final class ManifestSchema
                 );
             }
 
-            // Two spellings of one pattern (`*.txt`, `./*.txt`) are one rule: the first one declared wins.
+            // Two spellings of one pattern are one rule: the first declared wins.
             $resolved[PathValidator::normalize($pattern)] ??= $enum::tryFrom($value) ?? throw new RuntimeException(
                 Message::MANIFEST_MAP_VALUE_INVALID->getMessage(
                     $key,
@@ -900,7 +857,7 @@ final class ManifestSchema
     }
 
     /**
-     * Validates the optional `extends` key: the provider package names this provider layers on.
+     * Validates the optional `extends` key, the names of the providers this one extends.
      *
      * @param array<mixed> $raw Raw manifest array.
      *
@@ -955,16 +912,16 @@ final class ManifestSchema
     }
 
     /**
-     * Validates the optional `exclude` or `remove` key: safe patterns, `remove` also as a list.
+     * Validates the optional `exclude` or `remove` key, a list of safe patterns.
      *
      * @param array<mixed> $raw Raw manifest array.
-     * @param string $key Manifest key to validate (`exclude` or `remove`).
-     * @param Message $invalid Error when the key is not an array, or with `$list` not a list.
+     * @param string $key Manifest key to validate, `exclude` or `remove`.
+     * @param Message $invalid Error when the key is not an array, or is not a list with `$list`.
      * @param bool $list Whether the key must be a list.
      *
      * @throws RuntimeException when the key is not an array or list, or holds an unsafe pattern.
      *
-     * @return list<string> Non-empty, relative, non-traversal paths or patterns with forward slashes.
+     * @return list<string> Canonical relative paths or patterns.
      */
     private function validatePatterns(array $raw, string $key, Message $invalid, bool $list): array
     {

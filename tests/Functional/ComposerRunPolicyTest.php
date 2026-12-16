@@ -304,9 +304,6 @@ final class ComposerRunPolicyTest
         );
     }
 
-    /**
-     * Ensures a corrupt lock aborts the run with the chained cause after the summary, applying nothing.
-     */
     public function throwScaffoldExceptionWhenTheLockIsCorrupt(): void
     {
         $builder = $this->project();
@@ -360,7 +357,11 @@ final class ComposerRunPolicyTest
      * Dispatches `post-install-cmd` with `demo/scaffold` shipping `$manifest` and returns the exception it throws, or
      * `null`; the output stays in `$io`.
      *
+     * @param FakeProjectBuilder $builder Builder of the fake project.
      * @param array<string, mixed> $manifest Raw `extra.scaffold` of `demo/scaffold`.
+     * @param BufferIO $io IO of the run.
+     *
+     * @return ScaffoldException|null Exception thrown by the run, or `null`.
      */
     private function failingDispatch(
         FakeProjectBuilder $builder,

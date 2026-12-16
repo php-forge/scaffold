@@ -50,6 +50,10 @@ final class ModeContractTest
 {
     use TempDirectoryTrait;
 
+    /**
+     * @param ModeInterface $mode Mode under test.
+     * @param FileMode $fileMode Mode recorded in the mapping.
+     */
     #[DataProvider(ModeProvider::class . '::copyModes')]
     public function copiesSourcePermissionBitsOntoDestination(ModeInterface $mode, FileMode $fileMode): void
     {
@@ -77,6 +81,11 @@ final class ModeContractTest
         );
     }
 
+    /**
+     * @param ModeInterface $mode Mode under test.
+     * @param FileMode $fileMode Mode recorded in the mapping.
+     * @param string $message Expected exception message, with placeholders.
+     */
     #[DataProvider(ModeProvider::class . '::unreadableDestinations')]
     public function throwRuntimeExceptionWhenDestinationIsADirectory(
         ModeInterface $mode,
@@ -96,6 +105,11 @@ final class ModeContractTest
         $mode->apply($this->mapping($fileMode), $this->tempDir, null);
     }
 
+    /**
+     * @param ModeInterface $mode Mode under test.
+     * @param FileMode $fileMode Mode recorded in the mapping.
+     * @param string $message Expected exception message, with placeholders.
+     */
     #[DataProvider(ModeProvider::class . '::unwritableDestinations')]
     public function throwRuntimeExceptionWhenDestinationIsNotWritable(
         ModeInterface $mode,
@@ -115,6 +129,11 @@ final class ModeContractTest
         $mode->apply($this->mapping($fileMode), $this->tempDir, null);
     }
 
+    /**
+     * @param ModeInterface $mode Mode under test.
+     * @param FileMode $fileMode Mode recorded in the mapping.
+     * @param string $message Expected exception message, with placeholders.
+     */
     #[DataProvider(ModeProvider::class . '::missingSources')]
     public function throwRuntimeExceptionWhenSourceIsMissing(
         ModeInterface $mode,
@@ -129,6 +148,11 @@ final class ModeContractTest
         $mode->apply($this->mapping($fileMode), $this->tempDir, null);
     }
 
+    /**
+     * @param ModeInterface $mode Mode under test.
+     * @param FileMode $fileMode Mode recorded in the mapping.
+     * @param string|null $lockHash Hash recorded in the lock, or `null` when none is.
+     */
     #[DataProvider(ModeProvider::class . '::missingDestinations')]
     public function writesMissingDestinationWithParentDirectories(
         ModeInterface $mode,

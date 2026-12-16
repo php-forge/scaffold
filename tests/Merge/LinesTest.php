@@ -21,8 +21,7 @@ use Testo\Test;
 final class LinesTest
 {
     /**
-     * Ensures raw content splits into segments that keep each original terminator.
-     *
+     * @param string $content Raw content to split.
      * @param list<array{string, string}> $expected Expected `[text, terminator]` segments.
      */
     #[DataProvider(LinesProvider::class . '::segments')]
@@ -36,8 +35,7 @@ final class LinesTest
     }
 
     /**
-     * Ensures content normalised to `"\n"` splits into its lines, ignoring the last terminator.
-     *
+     * @param string $content Content normalised to `"\n"`.
      * @param list<string> $expected Expected lines.
      */
     #[DataProvider(LinesProvider::class . '::lines')]

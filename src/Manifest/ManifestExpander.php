@@ -37,15 +37,15 @@ use function substr;
 final class ManifestExpander
 {
     /**
-     * Expands a validated manifest into the list of file mappings that the scaffolder must apply.
+     * Expands a validated manifest into file mappings.
      *
      * @param ValidatedManifest $manifest Validated manifest as returned by {@see ManifestSchema::validate()}.
      * @param string $providerPath Absolute path to the provider root on disk.
-     * @param string $providerName Composer package name (used to attribute the mapping for provenance).
+     * @param string $providerName Composer package name of the provider.
      *
      * @throws RuntimeException when a path listed in `copy[]` does not exist on disk.
      *
-     * @return list<FileMapping> Concrete list of mappings, ready for the scaffolder.
+     * @return list<FileMapping> File mappings in manifest order.
      */
     public function expand(array $manifest, string $providerPath, string $providerName): array
     {
@@ -66,7 +66,7 @@ final class ManifestExpander
             foreach ($pairs as $source => $destination) {
                 $mode = Glob::lookup($manifest['modes'], $destination);
 
-                // Assigning an existing key keeps its position, so a later entry overrides an earlier one in place.
+                // Assigning an existing key keeps its position, so a later entry overrides in place.
                 $mappings[$destination] = new FileMapping(
                     $destination,
                     (string) $source,
@@ -83,15 +83,14 @@ final class ManifestExpander
     }
 
     /**
-     * Returns whether the directory walk accepts `$current`: files always, directories only when no `<dir>/**`
-     * exclude prunes them.
+     * Returns whether the directory walk accepts `$current`, a file or a directory no `<dir>/**` exclude prunes.
      *
      * @param SplFileInfo $current Entry the directory iterator is visiting.
      * @param string $absolutePrefix Walked directory on disk, without trailing slash.
-     * @param string $relativePrefix Provider-relative path of the walked directory, or an empty string for the root.
+     * @param string $relativePrefix Provider-relative path of the walked directory, empty for the root.
      * @param list<string> $userExcludes Manifest `exclude` patterns.
      *
-     * @return bool `true` when the entry is a file or a directory the walk may descend into, `false` otherwise.
+     * @return bool `true` when the entry is a file or a directory the walk may enter, `false` otherwise.
      */
     private function acceptIteratorEntry(
         SplFileInfo $current,
@@ -110,16 +109,14 @@ final class ManifestExpander
     }
 
     /**
-     * Returns the files under a `copy[]` directory with their destinations, by replacing the source directory prefix
-     * with the destination prefix of the entry.
+     * Returns the files under a `copy[]` directory with their destinations.
      *
      * @param string $absoluteDir Absolute path of the directory.
      * @param string $from Provider-relative `from` path of the entry.
      * @param string $to Project-relative `to` path of the entry.
      * @param list<string> $userExcludes Manifest `exclude` patterns.
      *
-     * @return array<array-key, string> Project-relative destinations keyed by sorted provider-relative source;
-     * integer-like sources (`"123"`) are integer keys.
+     * @return array<array-key, string> Project-relative destinations keyed by sorted provider-relative source.
      */
     private function expandDirectory(string $absoluteDir, string $from, string $to, array $userExcludes): array
     {
@@ -146,7 +143,7 @@ final class ManifestExpander
      *
      * @param SplFileInfo $entry Entry under the walked directory, joined with forward slashes.
      * @param string $absolutePrefix Walked directory on disk, without trailing slash.
-     * @param string $relativePrefix Provider-relative path of the walked directory, or an empty string for the root.
+     * @param string $relativePrefix Provider-relative path of the walked directory, empty for the root.
      *
      * @return string Provider-relative path of the entry.
      */
@@ -158,12 +155,11 @@ final class ManifestExpander
     }
 
     /**
-     * Maps a walked source path to its destination by replacing the source directory prefix with the destination
-     * prefix of the `copy[]` entry.
+     * Maps a walked source path to its destination, replacing the source prefix with the destination one.
      *
      * @param string $source Provider-relative source path.
-     * @param string $sourcePrefix Source directory without trailing slash, or an empty string for the provider root.
-     * @param string $destPrefix Destination directory without trailing slash, or an empty string for the project root.
+     * @param string $sourcePrefix Source directory without trailing slash, empty for the provider root.
+     * @param string $destPrefix Destination directory without trailing slash, empty for the project root.
      *
      * @return string Project-relative destination path.
      */
@@ -178,7 +174,7 @@ final class ManifestExpander
      * Returns the files under a `copy[]` directory that match neither a default nor a manifest exclude.
      *
      * @param string $absoluteDir Absolute path of the directory.
-     * @param string $relativePrefix Provider-relative path of the directory, or an empty string for the root.
+     * @param string $relativePrefix Provider-relative path of the directory, empty for the root.
      * @param list<string> $userExcludes Manifest `exclude` patterns.
      *
      * @return list<string> Sorted provider-relative file paths.

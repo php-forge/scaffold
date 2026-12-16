@@ -30,9 +30,6 @@ final class ProvidersCommandTest
      */
     private string $originalCwd = '';
 
-    /**
-     * Ensures the command prints the provider summary of the project root and exits with `0`.
-     */
     public function printsTheProviderSummaryOfTheProjectRoot(): void
     {
         $expected = new BufferedOutputWriter();

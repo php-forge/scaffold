@@ -96,11 +96,6 @@ final class RemoveContributionsTest
 
     JSON;
 
-    /**
-     * Ensures the starter shapes leave no entry behind: a runtime that adds a script to both Composer events and ships
-     * the file the script runs, and a frontend that adds a build to `post-update-cmd`. After `remove` and `prune` no
-     * script names a file that is gone, and removing both gives the project back the manifest it had.
-     */
     public function consumerShapesLeaveNoScriptBehindAfterRemoveAndPrune(): void
     {
         $root = <<<JSON
@@ -299,10 +294,6 @@ final class RemoveContributionsTest
         );
     }
 
-    /**
-     * Ensures an object the project added inside an object a provider created stays when another provider that wrote
-     * into it is removed, and when the provider that created the outer object is removed too.
-     */
     public function containerTheProjectAddedInsideACreatedOneStays(): void
     {
         $project = $this->project()
@@ -386,10 +377,9 @@ final class RemoveContributionsTest
     }
 
     /**
-     * Ensures that, after the add, a value the project changed in any section stays and is named, a list item it
-     * changed stays without a notice, and everything else the provider contributed is taken back.
-     *
      * @param list<string> $path Keys of the value the project changes.
+     * @param mixed $value Value the project writes at `$path`.
+     * @param bool $named Whether the removal names the changed value in a notice.
      */
     #[DataProvider(RemoveContributionsProvider::class . '::edited')]
     public function editedValueIsLeftAndNamed(array $path, mixed $value, bool $named): void
@@ -430,11 +420,6 @@ final class RemoveContributionsTest
         );
     }
 
-    /**
-     * Ensures a remove shows what it takes back from every section and writes nothing without confirmation, and with
-     * confirmation gives the project back the manifest it had, leaves nothing recorded, and asks Composer to uninstall
-     * the packages no longer required instead of refreshing the lock.
-     */
     public function everySectionIsTakenBackAndTheManifestReturnsToWhatItWas(): void
     {
         $project = $this->project();
@@ -502,9 +487,6 @@ final class RemoveContributionsTest
         );
     }
 
-    /**
-     * Ensures an entry two providers contribute stays once while one of them is allowed, and goes with the last one.
-     */
     public function itemSharedByTwoProvidersStaysWhileOneOfThemRemains(): void
     {
         $shared = [
@@ -594,10 +576,6 @@ final class RemoveContributionsTest
         );
     }
 
-    /**
-     * Ensures a project whose lock was written before `add` recorded anything keeps every contribution and has it
-     * named, as before.
-     */
     public function lockWithoutARecordKeepsTheContributionsAndNamesThem(): void
     {
         $project = $this->project();
@@ -659,10 +637,6 @@ final class RemoveContributionsTest
         );
     }
 
-    /**
-     * Ensures a removal is refused, and changes nothing, while another allowed provider cannot be read, and ends as
-     * though that never happened once the provider is repaired.
-     */
     public function nothingIsTakenBackWhileAnotherAllowedProviderCannotBeRead(): void
     {
         $project = $this->project();
@@ -803,9 +777,6 @@ final class RemoveContributionsTest
         );
     }
 
-    /**
-     * Ensures a second remove of the same provider is refused and changes neither the manifest nor the lock.
-     */
     public function secondRemoveChangesNothing(): void
     {
         $project = $this->project();
@@ -851,10 +822,6 @@ final class RemoveContributionsTest
         );
     }
 
-    /**
-     * Ensures switching the layer of a provider, which takes a `remove` first, leaves no entry of the old layer and
-     * one of each entry of the new one, as a project that took the new layer from the start.
-     */
     public function switchingTheLayerLeavesOnlyTheEntriesOfTheNewLayer(): void
     {
         $frontend = <<<JSON
@@ -981,6 +948,8 @@ final class RemoveContributionsTest
 
     /**
      * Returns a project that allows `p/base` and has `p/all` installed, which contributes to every section.
+     *
+     * @return InspectionProject Project with the root `composer.json` and the installed providers.
      */
     private function project(): InspectionProject
     {
@@ -1006,6 +975,9 @@ final class RemoveContributionsTest
     /**
      * Returns the `post-install-cmd` and `post-update-cmd` scripts of the root `composer.json`.
      *
+     * @param string $root Project root.
+     * @param string|null $content Manifest content to read instead of the file, or `null` to read the file.
+     *
      * @return array<array-key, mixed>|null Scripts keyed by event, or `null` when the manifest holds none.
      */
     private static function scripts(string $root, string|null $content = null): array|null
@@ -1022,6 +994,8 @@ final class RemoveContributionsTest
     /**
      * Returns the sections of the root `composer.json` named in `$keys`.
      *
+     * @param string ...$keys Names of the sections.
+     *
      * @return list<mixed> Each section, or `null` for a section the manifest lacks.
      */
     private function sections(string ...$keys): array
@@ -1037,7 +1011,11 @@ final class RemoveContributionsTest
     /**
      * Returns `$document` with `$value` at `$path`, creating the objects the path goes through.
      *
+     * @param mixed $document Document to set the value in, or anything else to start from an empty object.
      * @param list<string> $path Keys of the value.
+     * @param mixed $value Value to set.
+     *
+     * @return stdClass Document with the value set.
      */
     private static function with(mixed $document, array $path, mixed $value): stdClass
     {

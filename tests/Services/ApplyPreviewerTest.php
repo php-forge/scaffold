@@ -35,6 +35,13 @@ final class ApplyPreviewerTest
 {
     use TempDirectoryTrait;
 
+    /**
+     * @param bool $exists Whether the destination exists.
+     * @param string $current Destination content.
+     * @param string $proposed Proposed content.
+     * @param bool $changes Expected value of `changes()`.
+     * @param bool $lineEndingsOnly Expected value of `differsOnlyInLineEndings()`.
+     */
     #[DataProvider(ApplyPreviewerProvider::class . '::lineEndings')]
     public function detectsDifferencesInLineEndingsOnly(
         bool $exists,
@@ -53,6 +60,10 @@ final class ApplyPreviewerTest
     }
 
     /**
+     * @param string $destination Destination path, relative to the project root.
+     * @param FileMode $mode Mapping mode.
+     * @param MergeStrategyKind|null $strategy Recorded merge strategy, or `null` when none is recorded.
+     * @param string $stub Provider stub content.
      * @param string|null $current Destination content, or `null` when the destination is missing.
      * @param array<string, bool|string> $expected Expected preview values keyed by property.
      */
@@ -88,6 +99,7 @@ final class ApplyPreviewerTest
 
     /**
      * @param LockEntry|null $entry Lock entry of the destination, or `null` when untracked.
+     * @param bool $expected Expected value of `userModified`.
      */
     #[DataProvider(ApplyPreviewerProvider::class . '::userModified')]
     public function reportsUserModifiedReplaceDestinations(array|null $entry, bool $expected): void
@@ -103,9 +115,6 @@ final class ApplyPreviewerTest
         );
     }
 
-    /**
-     * Ensures a missing stub of a provider the mapping stacks on is reported with its own path.
-     */
     public function throwRuntimeExceptionWhenAStackedStubIsMissing(): void
     {
         (new InspectionProject($this->tempDir))->stub('p/a', 'a.txt', "a\n");
@@ -184,6 +193,12 @@ final class ApplyPreviewerTest
 
     /**
      * Returns a mapping of `$destination` from the `p/a` provider stub.
+     *
+     * @param string $destination Destination path, relative to the project root.
+     * @param FileMode $mode Mapping mode.
+     * @param MergeStrategyKind|null $strategy Merge strategy, or `null` for the default.
+     *
+     * @return FileMapping Mapping of the destination.
      */
     private function mapping(
         string $destination,

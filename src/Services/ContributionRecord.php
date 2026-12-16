@@ -25,14 +25,8 @@ use function strcspn;
 use function substr;
 
 /**
- * Represents what `add` wrote into the root `composer.json`, as the key `composer` of `scaffold-lock.json` records it,
- * so `remove` takes back what the project has not changed.
- *
- * An entry is a list item the merge appended, or a value it wrote at a key the project lacked, with the providers that
- * contribute it: a package name, or for a layer of a project that takes several layers of one provider, the package and
- * the layer joined by `#`. A list or an object written whole is recorded as its items and the values inside it. The
- * containers the merge created are recorded too, each by its own path: one that taking back leaves empty goes, and one
- * the project had, or added inside a created one, stays.
+ * Represents what `add` wrote into the root `composer.json`, as the lock records it, so `remove` takes back what the
+ * project has not changed.
  *
  * @phpstan-type Entry array{
  *   path: non-empty-list<string>,
@@ -45,7 +39,7 @@ use function substr;
 final class ContributionRecord
 {
     /**
-     * Sections of the root `composer.json` that require packages, each with the other one.
+     * Sections of the root `composer.json` that require packages, each with the other.
      */
     private const array REQUIREMENTS = [
         'require' => 'require-dev',
@@ -53,7 +47,7 @@ final class ContributionRecord
     ];
 
     /**
-     * Creates a record; {@see self::fromLock()} reads the one a lock holds.
+     * Creates a record.
      *
      * @param list<non-empty-list<string>> $created Paths of the containers the merge created.
      * @param list<Entry> $entries Values and list items the merge wrote.
@@ -61,14 +55,12 @@ final class ContributionRecord
     private function __construct(private array $created = [], private array $entries = []) {}
 
     /**
-     * Takes out of the contributions every package the project already requires in the other section, and a section
-     * left empty by that.
+     * Takes out of the contributions every package the project already requires in the other section.
      *
      * @param mixed $ours Decoded `composer.json` of the project.
      * @param stdClass $theirs Decoded contributions of the provider; changed in place.
      *
-     * @return list<array{string, string, string}> Package name, section of the project that holds it and section the
-     * provider asks for, in the order the provider declares them.
+     * @return list<array{string, string, string}> Package name, section that holds it and section asked for.
      */
     public static function elsewhere(mixed $ours, stdClass $theirs): array
     {
@@ -103,7 +95,7 @@ final class ContributionRecord
     /**
      * Returns the record the lock holds.
      *
-     * @param LockRecord|null $record Value of the `composer` key of the lock, as {@see LockFile::composer()} returns it.
+     * @param LockRecord|null $record Value of the lock `composer` key, as {@see LockFile::composer()} returns it.
      *
      * @return self Record of the lock; empty when it has none.
      */
@@ -132,14 +124,13 @@ final class ContributionRecord
     }
 
     /**
-     * Returns the dotted paths of the values `$theirs` contributes that the project still holds and that no entry
-     * records: an equal value, or a list with any such item.
+     * Returns the dotted paths of the contributed values the project holds and no entry records.
      *
      * @param mixed $ours Decoded value of the project.
      * @param mixed $theirs Decoded value the provider contributes.
-     * @param list<string> $path Keys of both values; empty for the document.
+     * @param list<string> $path Keys of both values, empty for the document.
      *
-     * @return list<string> Dotted paths, in the order the provider declares them.
+     * @return list<string> Dotted paths in the order the provider declares them.
      */
     public function held(mixed $ours, mixed $theirs, array $path = []): array
     {
@@ -186,23 +177,17 @@ final class ContributionRecord
     }
 
     /**
-     * Merges what a provider contributes into the root `composer.json` as `add` writes it, and records what the merge
-     * writes for the part of the provider that contributes it.
-     *
-     * A package the project already requires in the other section is left out, so a package is required once; a value
-     * the project already holds stays.
+     * Merges what a provider contributes into the root `composer.json` and records what the merge writes.
      *
      * @param string $provider Composer package name of the provider.
      * @param mixed $ours Decoded `composer.json` the merge starts from.
      * @param string $content Content of that `composer.json`.
      * @param stdClass $theirs Decoded contributions of the provider; changed in place.
-     * @param array<array-key, stdClass> $parts Contributions of each part of the provider, keyed by the name of a
-     * selected layer, or by an empty string for what is recorded for the provider itself; changed in place.
+     * @param array<array-key, stdClass> $parts Contributions by layer name, `''` for the provider; changed in place.
      *
      * @throws \RuntimeException when `$content` cannot be merged.
      *
-     * @return array{string, list<array{string, string, string}>} Merged content, and the packages left out as
-     * {@see self::elsewhere()} returns them.
+     * @return array{string, list<array{string, string, string}>} Merged content and the packages left out.
      */
     public function merge(string $provider, mixed $ours, string $content, stdClass $theirs, array $parts): array
     {
@@ -220,8 +205,7 @@ final class ContributionRecord
     }
 
     /**
-     * Returns the name under which an entry that a layer contributes is recorded, when the project takes several layers
-     * of its provider.
+     * Returns the name under which an entry a layer contributes is recorded.
      *
      * @param string $provider Composer package name of the provider.
      * @param int|string $layer Layer name.
@@ -234,23 +218,18 @@ final class ContributionRecord
     }
 
     /**
-     * Takes back what the record holds for a provider, as {@see self::takeBack()} does, then merges and records what it
-     * contributes now, as {@see self::merge()} does, so the project ends as a fresh `add` of the provider would leave
-     * it: an entry it gives another value now, or no longer contributes, goes, and one it contributes now is written.
+     * Takes back what the record holds for a provider, then merges and records what it contributes now.
      *
      * @param string $provider Composer package name of the provider.
      * @param stdClass $document Decoded `composer.json` of the project; changed in place.
      * @param string $content Content of that `composer.json`.
      * @param stdClass $theirs Decoded contributions of the provider; changed in place.
-     * @param array<array-key, stdClass> $parts Contributions of each part of the provider, as {@see self::merge()}
-     * takes them; changed in place.
-     * @param array<string, stdClass> $remaining Contributions of every other provider the project allows, keyed by
-     * name.
+     * @param array<array-key, stdClass> $parts Contributions by part; changed in place.
+     * @param array<string, stdClass> $remaining Contributions of every other allowed provider, by name.
      *
      * @throws \RuntimeException when the content cannot be merged.
      *
-     * @return array{string, list<string>, list<array{string, string, string}>} Merged content, dotted paths of the
-     * values the project changed that stay, and the packages left out as {@see self::elsewhere()} returns them.
+     * @return array{string, list<string>, list<array{string, string, string}>} Merged content, kept paths and packages.
      */
     public function reapply(
         string $provider,
@@ -274,8 +253,7 @@ final class ContributionRecord
     }
 
     /**
-     * Records for `$provider` what merging `$theirs` into `$ours` writes, as {@see JsonMergeStrategy} merges: the keys
-     * the project lacks, and the list items it lacks.
+     * Records for `$provider` what merging `$theirs` into `$ours` writes: the keys and list items the project lacks.
      *
      * @param string $provider Composer package name of the provider.
      * @param mixed $ours Decoded `composer.json` of the project before the merge.
@@ -287,17 +265,11 @@ final class ContributionRecord
     }
 
     /**
-     * Takes out of `$document` what the record holds for `$provider` and its layers and the project has not changed,
-     * and forgets the provider.
-     *
-     * An entry that providers in `$remaining`, or their layers, record stays, recorded for them; one that a provider in
-     * `$remaining` contributes stays, recorded for the first such provider. A value the project changed stays and is
-     * named. A container that taking back leaves empty goes when the merge created it.
+     * Takes out of `$document` what the record holds for `$provider` and the project has not changed, and forgets it.
      *
      * @param string $provider Composer package name of the provider to take back.
      * @param stdClass $document Decoded `composer.json` of the project; changed in place.
-     * @param array<string, stdClass> $remaining Contributions of every provider the project still allows, keyed by
-     * name.
+     * @param array<string, stdClass> $remaining Contributions of every provider still allowed, by name.
      *
      * @return list<string> Dotted paths of the values the project still holds, in the order of the record.
      */
@@ -342,7 +314,7 @@ final class ContributionRecord
     /**
      * Returns the record as the lock holds it.
      *
-     * @return LockRecord|null Object with `created` and `entries`; `null` when nothing is recorded.
+     * @return LockRecord|null Object with `created` and `entries`, `null` when nothing is recorded.
      */
     public function toLock(): stdClass|null
     {
@@ -392,9 +364,7 @@ final class ContributionRecord
     }
 
     /**
-     * Removes the container at `$path` when it is empty and the merge created it, and so on up to the document. A
-     * container is taken for created only when its own path is recorded, so one the project added inside a created
-     * container stays.
+     * Removes the container at `$path`, and then its parents, while each is empty and was created by the merge.
      *
      * @param stdClass $document Decoded `composer.json` of the project; changed in place.
      * @param list<string> $path Keys of the container.
@@ -422,7 +392,7 @@ final class ContributionRecord
      * @param mixed $document Decoded document.
      * @param non-empty-list<string> $path Keys to follow.
      *
-     * @return bool `true` when the last key exists in the object the others lead to, `false` otherwise.
+     * @return bool `true` when the last key exists in the object the others lead to.
      */
     private static function exists(mixed $document, array $path): bool
     {
@@ -496,14 +466,12 @@ final class ContributionRecord
     }
 
     /**
-     * Returns the providers of `$remaining` that keep an entry: the names it records of them, or else the first one
-     * that contributes it, as the same item in the same list or as any value at the same key.
+     * Returns the providers of `$remaining` that keep an entry.
      *
      * @param Entry $entry Entry of the provider that is taken back.
-     * @param array<string, stdClass> $remaining Contributions of the providers the project still allows, keyed by
-     * name.
+     * @param array<string, stdClass> $remaining Contributions of the providers still allowed, by name.
      *
-     * @return list<string> Names that keep the entry, as recorded; empty when none does.
+     * @return list<string> Names that keep the entry, empty when none does.
      */
     private static function others(array $entry, array $remaining): array
     {
@@ -637,9 +605,7 @@ final class ContributionRecord
     }
 
     /**
-     * Records a value the merge wrote whole at `$path`: the items of a list, the values inside an object, or the value
-     * itself when it is neither or is empty. Every list and object with something in it, at any depth, is recorded as
-     * a container the merge created.
+     * Records a value the merge wrote whole at `$path`, as its items, its inner values or itself.
      *
      * @param string $provider Composer package name of the provider.
      * @param mixed $value Decoded value.

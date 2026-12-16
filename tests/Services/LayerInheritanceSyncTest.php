@@ -30,8 +30,9 @@ use const JSON_THROW_ON_ERROR;
 use const PHP_EOL;
 
 /**
- * Functional tests for the selected layers of a provider that ship one destination without naming its mode, which
- * stack only on the `append` or `prepend` mode they inherit from the provider applied before them.
+ * Unit tests for the selected layers of a provider that ship one destination without naming its mode and stack
+ * only on the `append` or `prepend` mode they inherit, through {@see AddService}, {@see RemoveService} and
+ * {@see SyncService}.
  *
  * {@see LayerInheritanceSyncProvider} for test case data providers.
  */
@@ -49,13 +50,15 @@ final class LayerInheritanceSyncTest
     use TempDirectoryTrait;
 
     /**
-     * Ensures `add` refuses a layer that cannot stack on the mode it would inherit, and `remove` refuses to take away
-     * the provider or the layer whose mode the remaining layers stack on, each before anything is written.
-     *
      * @param list<string> $allowed Providers the project allows.
      * @param array<string, list<string>|string> $layers Selection of each provider.
      * @param string $command Command to run, `add` or `remove`.
+     * @param string $package Package the command acts on.
      * @param list<string> $arguments Layers given to `add`, or the one layer given to `remove`.
+     * @param string $provider Provider named by the expected error.
+     * @param string $first First layer named by the expected error.
+     * @param string $second Second layer named by the expected error.
+     * @param string $destination Destination named by the expected error.
      */
     #[DataProvider(LayerInheritanceSyncProvider::class . '::refusedChanges')]
     public function changeThatLeavesLayersOnAnotherModeIsRefusedBeforeAnythingIsWritten(
@@ -97,10 +100,6 @@ final class LayerInheritanceSyncTest
         );
     }
 
-    /**
-     * Ensures a provider that extends one whose layers failed fails too, so its removals take no file of another
-     * provider, while a provider that extends neither still applies.
-     */
     public function layersOfAFailedProviderFailTheProvidersThatExtendIt(): void
     {
         $project = $this->project()
@@ -213,9 +212,6 @@ final class LayerInheritanceSyncTest
         );
     }
 
-    /**
-     * Ensures a provider that extends one the project does not allow fails as before, whatever its layers inherit.
-     */
     public function layersOfAProviderWhoseBaseIsNotAllowedFailWithTheExtendsError(): void
     {
         $project = $this->project();
@@ -248,12 +244,11 @@ final class LayerInheritanceSyncTest
     }
 
     /**
-     * Ensures layers that cannot stack on the mode they inherit fail their provider in every command that builds the
-     * expected state, with the error and the exit code of a manifest that fails to load, and the providers after it
-     * still apply.
-     *
      * @param list<string> $allowed Providers the project allows.
      * @param list<string> $layers Layers of `p/child` the project selects.
+     * @param string $first First layer named by the expected error.
+     * @param string $second Second layer named by the expected error.
+     * @param string $destination Destination named by the expected error.
      */
     #[DataProvider(LayerInheritanceSyncProvider::class . '::inheritedModes')]
     public function layersOnAnInheritedModeThatDoesNotAddToTheFileFailEveryCommand(
@@ -324,11 +319,9 @@ final class LayerInheritanceSyncTest
     }
 
     /**
-     * Ensures layers that ship one destination without naming its mode stack on the `append` or `prepend` mode they
-     * inherit, in the order the provider declares them, also next to a layer that names the mode, and a second run
-     * changes nothing.
-     *
      * @param list<string> $layers Layers of `p/child` the project selects.
+     * @param string $ignored Expected content of `.gitignore`.
+     * @param string $readme Expected content of `README.md`.
      */
     #[DataProvider(LayerInheritanceSyncProvider::class . '::stackedSelections')]
     public function layersStackOnTheModeTheyInheritFromTheExtendedProvider(
@@ -375,10 +368,6 @@ final class LayerInheritanceSyncTest
         );
     }
 
-    /**
-     * Ensures layers that name a mode that does not add to the file fail when their provider loads, before any mode is
-     * inherited.
-     */
     public function layersThatNameAModeThatDoesNotAddToTheFileFailWhenTheProviderLoads(): void
     {
         $project = $this->project();
@@ -408,6 +397,13 @@ final class LayerInheritanceSyncTest
 
     /**
      * Returns the error a run reports for a provider whose two layers cannot stack.
+     *
+     * @param string $provider Provider that declares the layers.
+     * @param string $first First layer.
+     * @param string $second Second layer.
+     * @param string $destination Destination both layers ship.
+     *
+     * @return string Error with its line break.
      */
     private static function collision(string $provider, string $first, string $second, string $destination): string
     {
@@ -421,6 +417,8 @@ final class LayerInheritanceSyncTest
      * Writes the providers: `p/base` adds to `.gitignore` and `README.md`, ships `LICENSE` and preserves `keep.txt`;
      * `p/child` extends it with a file of its own and layers that ship those destinations, or one it does not ship,
      * without naming a mode, except `d`; `p/solo` extends nothing, and its layer `m` names the mode of `.gitignore`.
+     *
+     * @return InspectionProject Builder of the project.
      */
     private function project(): InspectionProject
     {
@@ -566,6 +564,8 @@ final class LayerInheritanceSyncTest
      *
      * @param list<string> $allowed Providers the project allows.
      * @param array<string, list<string>|string> $layers Selection of each provider.
+     *
+     * @return string Root `composer.json` content.
      */
     private static function root(array $allowed, array $layers): string
     {

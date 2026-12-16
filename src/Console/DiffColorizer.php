@@ -9,8 +9,7 @@ use function implode;
 use function str_starts_with;
 
 /**
- * Colors unified diff lines with raw ANSI escape codes: the first two lines (file headers) in bold, hunk headers in
- * cyan, added lines in green and removed lines in red.
+ * Colors the lines of a unified diff with raw ANSI escape codes.
  */
 final class DiffColorizer
 {
@@ -54,7 +53,7 @@ final class DiffColorizer
     }
 
     /**
-     * Styles a single diff line according to its position and prefix.
+     * Styles one diff line by its position and prefix.
      *
      * @param string $line Diff line without a trailing newline.
      * @param int $index Zero-based position of the line within the diff.

@@ -18,16 +18,14 @@ use function is_string;
 final readonly class InstalledPackages
 {
     /**
-     * Creates an installed-package view from normalized Composer metadata, or an unknown view from `null`.
+     * Creates an installed-package view, unknown when `$packages` is `null`.
      *
-     * @param array<string, array{version: string|null, path: string|null}>|null $packages Installed packages keyed by
-     * name, with their pretty version and absolute install path, or `null` when the installed packages are unknown.
+     * @param array<string, array{version: string|null, path: string|null}>|null $packages Version and path by name.
      */
     public function __construct(private array|null $packages) {}
 
     /**
-     * Reads the installed packages of the project from `<vendorDir>/composer/installed.php`, then from the
-     * `Composer\InstalledVersions` runtime data when its root package is `$projectRoot`.
+     * Reads the installed packages from `installed.php` in the vendor directory, else from `InstalledVersions`.
      *
      * @param string $vendorDir Absolute path to the Composer vendor directory of the project.
      * @param string $projectRoot Absolute path to the project root.
@@ -63,9 +61,9 @@ final readonly class InstalledPackages
     /**
      * Builds the list from the array returned by a `vendor/composer/installed.php` file.
      *
-     * @param mixed $data Decoded installed data with a `versions` map; any other value yields an unknown list.
+     * @param mixed $data Decoded installed data with a `versions` map.
      *
-     * @return self Installed packages that declare an install path, or an unknown list when `$data` is malformed.
+     * @return self Packages that declare an install path, or an unknown list when `$data` is malformed.
      */
     public static function fromRawData(mixed $data): self
     {
@@ -92,7 +90,7 @@ final readonly class InstalledPackages
     }
 
     /**
-     * Returns whether `$name` is installed; `false` when the installed packages are unknown.
+     * Returns whether `$name` is installed.
      *
      * @param string $name Package name to look up.
      *
@@ -108,7 +106,7 @@ final readonly class InstalledPackages
      *
      * @param string $name Package name to look up.
      *
-     * @return string|null Absolute install path, or `null` when the package is not installed or the list is unknown.
+     * @return string|null Absolute install path, or `null` when the package is not installed or unknown.
      */
     public function installPath(string $name): string|null
     {
@@ -130,7 +128,7 @@ final readonly class InstalledPackages
      *
      * @param string $name Package name to look up.
      *
-     * @return string|null Pretty version, or `null` when it is missing, not installed, or the list is unknown.
+     * @return string|null Pretty version, or `null` when the package is not installed or unknown.
      */
     public function version(string $name): string|null
     {

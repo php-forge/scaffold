@@ -21,10 +21,6 @@ use function get_object_vars;
 #[Covers(FileMapping::class)]
 final class FileMappingTest
 {
-    /**
-     * Ensures the constructor assigns every property, with no merge strategy, a declared mode, no stack and no layers by
-     * default.
-     */
     public function constructorAssignsEveryProperty(): void
     {
         Assert::same(
@@ -52,9 +48,6 @@ final class FileMappingTest
         );
     }
 
-    /**
-     * Ensures a property cannot be modified after construction.
-     */
     public function throwErrorWhenAPropertyIsModified(): void
     {
         $mapping = new FileMapping('config/params.php', 'stubs/params.php', FileMode::Preserve, 'vendor/pkg', '/path');

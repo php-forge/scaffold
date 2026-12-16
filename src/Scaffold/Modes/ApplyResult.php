@@ -13,8 +13,7 @@ final readonly class ApplyResult
      * Creates the result of applying a file mapping.
      *
      * @param ApplyOutcome $outcome Whether the destination was written or left unchanged.
-     * @param string $newHash Hash of the destination after the operation, or an empty string when a user-modified
-     * destination was skipped.
+     * @param string $newHash Hash of the destination afterwards, empty when a user-modified one was skipped.
      * @param string|null $warning Message for the user, or `null` when there is nothing to report.
      */
     public function __construct(

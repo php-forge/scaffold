@@ -27,7 +27,9 @@ final class TextMergeStrategyTest
     use MergeAssertionsTrait;
 
     /**
-     * Ensures the merge yields the expected bytes, keeps every consumer line in order and is idempotent.
+     * @param string $provider Content of the provider file.
+     * @param string $consumer Content of the consumer file.
+     * @param string $expected Expected merged content.
      */
     #[DataProvider(MergeStrategyProvider::class . '::textCases')]
     public function mergeYieldsExpectedContent(string $provider, string $consumer, string $expected): void
@@ -41,10 +43,10 @@ final class TextMergeStrategyTest
     }
 
     /**
-     * Ensures removing takes out the lines only the provider ships, with the blank line that separated them, and keeps
-     * every line of the consumer and of the contents that stay.
-     *
+     * @param string $provider Content of the provider file.
+     * @param string $consumer Content of the consumer file.
      * @param list<string> $kept Contents whose lines stay.
+     * @param string $expected Expected remaining content.
      */
     #[DataProvider(MergeStrategyProvider::class . '::textRemoveCases')]
     public function removeTakesOutTheLinesOnlyTheProviderShips(

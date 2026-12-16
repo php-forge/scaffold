@@ -19,7 +19,7 @@ use function uniqid;
 final readonly class ThreeWayMerger
 {
     /**
-     * Highest exit code with which `git merge-file` reports a number of conflicts; above it, it reports an error.
+     * Highest exit code with which `git merge-file` counts conflicts; above it, the code is an error.
      */
     private const int MAX_CONFLICTS = 127;
 
@@ -38,11 +38,9 @@ final readonly class ThreeWayMerger
      * @param string $base Content scaffold last wrote for the destination.
      * @param string $stubPath Absolute path to the provider stub.
      *
-     * @throws RuntimeException when the base cannot be written to a temporary file or that file cannot be removed.
+     * @throws RuntimeException when the temporary base file cannot be written or removed.
      *
-     * @return array{content: string, conflicts: int}|null Merged content, with conflict markers where both sides
-     * changed the same lines, and the number of conflicts; `null` when git could not be started or refused the files,
-     * for example because one is binary.
+     * @return array{content: string, conflicts: int}|null Merged content and its conflict count, `null` when git fails.
      */
     public function merge(string $destination, string $currentPath, string $base, string $stubPath): array|null
     {

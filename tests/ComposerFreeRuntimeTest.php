@@ -24,9 +24,8 @@ use function strlen;
 use function substr;
 
 /**
- * Verifies that only the Composer adapters of `src/` reference Composer classes other than
- * `Composer\InstalledVersions`, and that the console commands never load them, so `vendor/bin/scaffold` runs in
- * consumers without `composer/composer`.
+ * Unit tests for the Composer-free runtime of `vendor/bin/scaffold`: only the Composer adapters of `src/` reference
+ * Composer classes other than `Composer\InstalledVersions`, and the console commands never load them.
  *
  * {@see ComposerFreeRuntimeProvider} for test case data providers.
  */
@@ -45,9 +44,6 @@ final class ComposerFreeRuntimeTest
         'Scaffold/Scaffolder.php',
     ];
 
-    /**
-     * Ensures every console command runs without loading a Composer IO or package class.
-     */
     public function consoleCommandsNeverLoadComposerIoOrPackageClasses(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -82,7 +78,7 @@ final class ComposerFreeRuntimeTest
     }
 
     /**
-     * Ensures no file outside the Composer adapters references Composer runtime or adapter classes.
+     * @param string $pattern Regular expression that no file outside the Composer adapters may match.
      */
     #[DataProvider(ComposerFreeRuntimeProvider::class . '::adapterOnlyReferences')]
     public function onlyTheComposerAdaptersMatch(string $pattern): void

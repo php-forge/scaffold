@@ -25,10 +25,6 @@ final class StubTest
 {
     use TempDirectoryTrait;
 
-    /**
-     * Ensures `append` merges every stub into the destination content, the stacked ones first, with the strategy of
-     * the mapping or the default of the destination name, and that content lacking nothing is returned as it is.
-     */
     public function appendMergesEveryStubInOrder(): void
     {
         (new InspectionProject($this->tempDir))
@@ -57,10 +53,6 @@ final class StubTest
         );
     }
 
-    /**
-     * Ensures a mapping without a stack is hashed as its stub, byte for byte, and a stacked one as the content its
-     * stubs leave in an empty destination, in the order of its mode.
-     */
     public function hashOfAStackedMappingIsTheHashOfWhatItsStubsLeave(): void
     {
         (new InspectionProject($this->tempDir))
@@ -95,7 +87,12 @@ final class StubTest
     /**
      * Returns the mapping of `list.txt` for `$provider`, stacked on the mappings of `$stack`.
      *
+     * @param string $provider Provider that ships the mapping.
+     * @param FileMode $mode Mode of the mapping and of the mappings it stacks on.
      * @param list<string> $stack Providers the mapping stacks on, in the order they are applied.
+     * @param MergeStrategyKind|null $strategy Merge strategy of the mapping, or `null` for the default.
+     *
+     * @return FileMapping Mapping of `list.txt`.
      */
     private function mapping(
         string $provider,

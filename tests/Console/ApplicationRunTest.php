@@ -43,6 +43,7 @@ final class ApplicationRunTest
 
     /**
      * @param array<string, bool|string> $input Command input.
+     * @param int $exitCode Expected exit code.
      */
     #[DataProvider(ApplicationRunProvider::class . '::commandsSkippingADeniedProvider')]
     public function commandSkipsAProviderMissingFromTheAllowlist(array $input, int $exitCode): void
@@ -344,6 +345,8 @@ final class ApplicationRunTest
 
     /**
      * Returns the builder of the temporary project.
+     *
+     * @return InspectionProject Builder rooted at the temporary directory.
      */
     private function project(): InspectionProject
     {
@@ -354,6 +357,8 @@ final class ApplicationRunTest
      * Runs the application with the error output captured separately.
      *
      * @param array<string, bool|int|string> $input Command input.
+     *
+     * @return ApplicationTester Tester that holds the captured output and exit code.
      */
     private function runApplication(array $input): ApplicationTester
     {

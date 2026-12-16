@@ -179,8 +179,7 @@ enum Message: string
     case MANIFEST_EXTENDS_NOT_LIST = 'Manifest "extends" must be a list of provider names when present.';
 
     /**
-     * Error when the manifest `extends` names a provider without a usable manifest: it is not allowed, not installed,
-     * failed to load, or was rejected itself.
+     * Error when the manifest `extends` names a provider without a usable manifest.
      */
     case MANIFEST_EXTENDS_UNAVAILABLE = 'Manifest "extends" names "%s", which has no usable manifest: it must be '
         . 'allowed, installed and load without errors.';
@@ -267,8 +266,7 @@ enum Message: string
     case MANIFEST_LAYER_REQUIRED = 'The provider ships its files through layers; select one of: %s.';
 
     /**
-     * Error when one selected layer requires a package in `require` of the root `composer.json` and another one in
-     * `require-dev`.
+     * Error when selected layers require one package in `require` and in `require-dev`.
      */
     case MANIFEST_LAYER_REQUIREMENT_CONFLICT = 'The layers "%s" and "%s" require "%s" in "require" and in "require-dev" '
         . 'of composer.json; a package is required in one section.';
@@ -452,22 +450,19 @@ enum Message: string
     case REGEX_FAILED = 'Regular expression failed: %s.';
 
     /**
-     * Error when what must go with a change of the root `composer.json` fails, the file is written back as it was, and
-     * another file the change rewrote cannot be written back.
+     * Error when a `composer.json` change fails and another file it rewrote cannot be restored.
      */
     case ROOT_FILES_NOT_RESTORED = '%s %s Project manifest "%s" was written back as it was; restore the other files '
         . 'the change rewrote from version control before running the command again.';
 
     /**
-     * Error when what must go with a change of the root `composer.json` fails, and writing the file back as it was
-     * fails too.
+     * Error when a `composer.json` change fails and the file cannot be restored.
      */
     case ROOT_MANIFEST_NOT_RESTORED = '%s %s The project manifest keeps the change, which the lock does not match; '
         . 'restore it from version control before running the command again.';
 
     /**
-     * Error when what must go with a change of the root `composer.json` fails, after the file was written back as it
-     * was.
+     * Error when a `composer.json` change fails and the file is restored.
      */
     case ROOT_MANIFEST_RESTORED = '%s Project manifest "%s" was written back as it was, so nothing changed; run the '
         . 'command again once that is fixed.';

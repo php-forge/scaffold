@@ -20,6 +20,8 @@ final readonly class ProcessResult
 
     /**
      * Returns both streams, standard output first, for failure messages.
+     *
+     * @return string Both streams, labelled.
      */
     public function output(): string
     {
@@ -31,6 +33,8 @@ final readonly class ProcessResult
      * comparison with `$expected` shows the output of the process.
      *
      * @param int $expected Expected exit code.
+     *
+     * @return string Exit code, followed by both streams when it differs from `$expected`.
      */
     public function status(int $expected = 0): string
     {

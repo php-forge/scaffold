@@ -19,17 +19,10 @@ final readonly class FileMapping
      * @param FileMode $mode Write mode applied to the destination.
      * @param string $providerName Composer package name of the provider.
      * @param string $providerPath Absolute path to the provider root on disk.
-     * @param MergeStrategyKind|null $mergeStrategy Merge strategy declared by the manifest `merge` map for the
-     * `append` mode, or `null` to resolve it from the destination basename.
-     * @param bool $modeDeclared Whether the manifest `modes` map names a mode for the destination; when it does not,
-     * `$mode` is the default and the mapping takes the mode of the mapping of another provider that it overrides.
-     * @param list<self> $stack Mappings of the providers applied before this one, and of the selected layers of this
-     * provider declared before the one that ships this mapping, that ship the same destination in the same `append` or
-     * `prepend` mode; their stubs are merged before the stub of this mapping.
-     * @param list<string> $layers Selected layers of this provider that ship the destination, in declaration order,
-     * when more than one does and the manifest names no mode for it: they stack only when the mode the mapping takes
-     * from the provider applied before it is `append` or `prepend`, which
-     * {@see \PHPForge\Scaffold\Scaffold\MappingMerger::merge()} checks.
+     * @param MergeStrategyKind|null $mergeStrategy Strategy of the manifest `merge` map, `null` to resolve it by name.
+     * @param bool $modeDeclared Whether the manifest names a mode, else the mapping takes the mode it overrides.
+     * @param list<self> $stack Earlier mappings of the same destination and mode, whose stubs merge before this one.
+     * @param list<string> $layers Selected layers that ship the destination without naming a mode.
      */
     public function __construct(
         public string $destination,

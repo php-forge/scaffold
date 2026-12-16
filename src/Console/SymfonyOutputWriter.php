@@ -7,16 +7,14 @@ namespace PHPForge\Scaffold\Console;
 use Symfony\Component\Console\Output\{ConsoleOutputInterface, OutputInterface};
 
 /**
- * Writes service messages to a Symfony Console output in raw mode, so stub content such as `<?php ?>` is never parsed
- * as style tags.
+ * Writes service messages to a Symfony Console output in raw mode, so stub content is never parsed as style tags.
  */
 final readonly class SymfonyOutputWriter implements OutputWriter
 {
     /**
      * Creates a writer for a Symfony Console output.
      *
-     * @param OutputInterface $output Console output that receives the messages and, through its error output when it
-     * is a {@see \Symfony\Component\Console\Output\ConsoleOutputInterface}, the standard error messages.
+     * @param OutputInterface $output Console output that receives the messages, and its error output when it has one.
      */
     public function __construct(private OutputInterface $output) {}
 
@@ -31,9 +29,9 @@ final readonly class SymfonyOutputWriter implements OutputWriter
     }
 
     /**
-     * Writes `$message` and a newline to the error output, or to the main output when no error output is available.
+     * Writes `$message` and a newline to the error output, or to the main output when it has none.
      *
-     * @param string $message Message without a trailing newline; the writer appends one.
+     * @param string $message Message without a trailing newline.
      */
     public function writeStderr(string $message): void
     {
@@ -48,7 +46,7 @@ final readonly class SymfonyOutputWriter implements OutputWriter
     /**
      * Writes `$message` and a newline to the main output.
      *
-     * @param string $message Message without a trailing newline; the writer appends one.
+     * @param string $message Message without a trailing newline.
      */
     public function writeStdout(string $message): void
     {

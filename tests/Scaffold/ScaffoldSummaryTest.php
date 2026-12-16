@@ -34,6 +34,11 @@ final class ScaffoldSummaryTest
         );
     }
 
+    /**
+     * @param ReapplySummary $summary Summary of the reapply run.
+     * @param bool $dryRun Whether the run is a dry run.
+     * @param string $expected Expected summary line.
+     */
     #[DataProvider(ScaffoldSummaryProvider::class . '::reapplyLines')]
     public function reapplyLineListsSkipReasons(ReapplySummary $summary, bool $dryRun, string $expected): void
     {
@@ -44,6 +49,10 @@ final class ScaffoldSummaryTest
         );
     }
 
+    /**
+     * @param ScaffoldSummary $summary Summary of the scaffold run.
+     * @param string|null $expected Expected summary line, or `null` when the run leaves none.
+     */
     #[DataProvider(ScaffoldSummaryProvider::class . '::scaffoldLines')]
     public function scaffoldLineListsAttentionCountsOnlyWhenNotZero(
         ScaffoldSummary $summary,

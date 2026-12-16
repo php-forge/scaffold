@@ -18,9 +18,6 @@ use function set_error_handler;
 /**
  * Fails a passed test that raised a PHP warning, notice or deprecation, and turns a risky test (no assertion) into a
  * failure.
- *
- * Runs the test with `error_reporting(E_ALL)`; errors silenced with `@` are left to PHP. Sits between the assertion
- * collector and the expectation checks, so it sees the risky status and wraps the lifecycle hooks too.
  */
 #[InterceptorOptions(order: InterceptorOptions::ORDER_ASSERTIONS + 10)]
 final class StrictTestInterceptor implements TestRunInterceptor

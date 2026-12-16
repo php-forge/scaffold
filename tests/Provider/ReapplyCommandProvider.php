@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Provider;
 
-use PHPForge\Scaffold\Tests\Console\Command\ReapplyCommandTest;
-
 /**
- * Data provider for {@see ReapplyCommandTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Console\Command\ReapplyCommand} test cases.
  */
 final class ReapplyCommandProvider
 {

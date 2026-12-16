@@ -17,17 +17,15 @@ use RuntimeException;
 final class PreserveMode implements ModeInterface
 {
     /**
-     * Copies the source when the destination is missing; otherwise returns `Skipped` with the current hash.
+     * Copies the source when the destination is missing.
      *
      * @param FileMapping $mapping File mapping to apply.
      * @param string $projectRoot Absolute path to the project root.
-     * @param string|null $hashAtScaffold Hash recorded in the lock file, or `null` when the destination is untracked;
-     * this mode ignores it.
+     * @param string|null $hashAtScaffold Hash recorded in the lock file, which this mode ignores.
      *
      * @throws RuntimeException when a file cannot be read, written or hashed, or a directory cannot be created.
      *
-     * @return ApplyResult `Written` with the new hash and any permission warning when the destination is missing,
-     * `Skipped` with the current hash otherwise.
+     * @return ApplyResult `Written` with the new hash when the destination is missing, else `Skipped`.
      */
     public function apply(
         FileMapping $mapping,

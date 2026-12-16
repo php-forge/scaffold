@@ -26,8 +26,7 @@ use function in_array;
 use function json_encode;
 
 /**
- * Reports the state of each file tracked in `scaffold-lock.json` against the disk and the current provider stubs, and
- * the provider files not tracked yet as `pending`.
+ * Reports the state of each tracked file against the disk and the provider stubs, and untracked files as `pending`.
  *
  * @phpstan-import-type LockEntry from LockFile
  * @phpstan-import-type LockProvider from LockFile
@@ -37,8 +36,7 @@ use function json_encode;
 final class StatusService
 {
     /**
-     * Returns the files `--exit-code` counts: every file that is neither `synced` nor `ejected`, `pending` included,
-     * except a `modified` file the provider ships in the `preserve` mode.
+     * Returns the files `--exit-code` counts: neither `synced` nor `ejected`, but not a `modified` `preserve` file.
      *
      * @param ProjectContext $context Project to evaluate.
      * @param array{providers: array<string, LockProvider>, files: array<array-key, LockEntry>} $data Lock data.
@@ -52,19 +50,16 @@ final class StatusService
     }
 
     /**
-     * Renders the status of all files tracked in `scaffold-lock.json` of the project, as a table followed by a
-     * summary line or as a JSON document, with notices and provider version drift on stderr.
+     * Renders the status of the tracked files as a table or a JSON document, with notices on stderr.
      *
      * @param ProjectContext $context Project to inspect.
      * @param OutputWriter $out Output sink.
      * @param bool $json Whether to print only the JSON document on stdout.
-     * @param bool $exitCode Whether to return `1` when any file is neither `synced` nor `ejected`, `pending` included;
-     * a `modified` file in the `preserve` mode does not count.
+     * @param bool $exitCode Whether to return `1` when {@see self::drifted()} finds a file.
      *
      * @throws RuntimeException when the lock file cannot be read or the JSON document cannot be encoded.
      *
-     * @return int `1` when any file is in the `error` state, or with `$exitCode` when any file is neither `synced` nor
-     * `ejected`, except a `preserve` file the project edited; `0` otherwise.
+     * @return int `1` when a file is in the `error` state, or with `$exitCode` when a file drifted, else `0`.
      */
     public function run(ProjectContext $context, OutputWriter $out, bool $json = false, bool $exitCode = false): int
     {
@@ -119,7 +114,7 @@ final class StatusService
      * @param LockEntry $entry Lock entry of the destination.
      * @param FileMapping $mapping Expected mapping of the destination.
      * @param string $projectRoot Absolute path to the project root.
-     * @param int $lackingStubHash Number of `replace`/`preserve` entries without `stub-hash`, incremented in place.
+     * @param int $lackingStubHash Number of `replace` or `preserve` entries without `stub-hash`, incremented in place.
      *
      * @throws RuntimeException when a file cannot be read or hashed, or the stub is missing.
      *
@@ -159,15 +154,14 @@ final class StatusService
             return $replace && $stubChanged ? FileStatus::Conflict : FileStatus::Modified;
         }
 
-        // The next run rewrites an unmodified `replace` file that differs from the current stub, whatever the lock
-        // recorded.
+        // The next run rewrites an unmodified `replace` file that differs from the stub, whatever the lock recorded.
         return $stubChanged || ($replace && $destHash !== $stubHash)
             ? FileStatus::Outdated
             : FileStatus::Synced;
     }
 
     /**
-     * Returns the number of files in each state, keyed by state value in summary order.
+     * Returns the number of files in each state, in summary order.
      *
      * @param array<array-key, FileReport> $statuses File statuses.
      *
@@ -218,7 +212,7 @@ final class StatusService
     }
 
     /**
-     * Evaluates every lock entry against the disk, the expected provider mappings and the current stubs.
+     * Evaluates every lock entry against the disk, the expected mappings and the stubs.
      *
      * @param ProjectContext $context Project to evaluate.
      * @param array{providers: array<string, LockProvider>, files: array<array-key, LockEntry>} $data Lock data.
@@ -229,8 +223,7 @@ final class StatusService
      *   providers: array<string, array{lock: string, installed: string|null}>,
      *   notices: list<string>,
      *   drifted: array<array-key, true>,
-     * } File statuses, provider versions from the lock and the installed packages, stderr notices, and the
-     * destinations `--exit-code` counts.
+     * } File statuses, provider versions, stderr notices and the destinations `--exit-code` counts.
      */
     private function evaluate(ProjectContext $context, array $data, ExpectedState $expected): array
     {
@@ -268,16 +261,16 @@ final class StatusService
                 'status' => $status->value,
             ];
 
-            // A `preserve` file is seeded once for the project to edit, so one it edited has not drifted from anything;
-            // the mode the provider ships the file in now decides, not the one the lock recorded for it.
+            // A `preserve` file is seeded once for the project to edit, so an edited one has not drifted; the mode the
+            // provider ships now decides, not the recorded one.
             $edited = $status === FileStatus::Modified && $mapping?->mode === FileMode::Preserve;
 
             if ($status !== FileStatus::Synced && $status !== FileStatus::Ejected && !$edited) {
                 $drifted[$destination] = true;
             }
 
-            // Another provider ships the file now, so it is the owner once a run writes the file. An ejected file is
-            // never written, and a recorded provider that failed to load keeps its files.
+            // Another provider ships the file now, so it owns it once a run writes it; an ejected file is never written
+            // and a provider that failed to load keeps its files.
             $changesOwner = $mapping !== null
                 && $mapping->providerName !== $entry['provider']
                 && $status !== FileStatus::Ejected
@@ -326,11 +319,11 @@ final class StatusService
      * @param string $destination Destination path as recorded in `scaffold-lock.json`.
      * @param LockEntry $entry Lock entry of the destination.
      * @param FileMapping|null $mapping Expected mapping of the destination, or `null` when no provider ships it.
-     * @param ExpectedState $expected Expected mappings, used to tell an orphan from an entry of a failed provider.
+     * @param ExpectedState $expected Expected mappings of the allowed and installed providers.
      * @param ProjectContext $context Project the entry belongs to.
-     * @param int $lackingStubHash Number of `replace`/`preserve` entries without `stub-hash`, incremented in place.
+     * @param int $lackingStubHash Number of `replace` or `preserve` entries without `stub-hash`, incremented in place.
      *
-     * @return FileStatus State of the entry; never `pending`.
+     * @return FileStatus State of the entry, never `pending`.
      */
     private function evaluateEntry(
         string $destination,
@@ -375,7 +368,7 @@ final class StatusService
     }
 
     /**
-     * Writes the status table and the summary line, or the empty-lock message.
+     * Writes the status table and the summary line, or the notice that nothing is tracked.
      *
      * @param array<array-key, FileReport> $statuses File statuses.
      * @param array<string, int> $counts Counts keyed by state value.

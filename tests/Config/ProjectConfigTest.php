@@ -20,6 +20,8 @@ use function file_put_contents;
 
 /**
  * Unit tests for {@see ProjectConfig} reading `extra.scaffold` from the root package and the project `composer.json`.
+ *
+ * {@see ProjectConfigProvider} for test case data providers.
  */
 #[Test]
 #[Covers(ProjectConfig::class)]
@@ -28,9 +30,8 @@ final class ProjectConfigTest
     use TempDirectoryTrait;
 
     /**
-     * Ensures only an explicit `false` disables automatic scaffolding.
-     *
      * @param array<string, mixed> $extra Root package `extra` block.
+     * @param bool $expected Expected `auto` setting.
      */
     #[DataProvider(ProjectConfigProvider::class . '::auto')]
     public function autoIsDisabledOnlyByExplicitFalse(array $extra, bool $expected): void
@@ -59,9 +60,6 @@ final class ProjectConfigTest
         );
     }
 
-    /**
-     * Ensures the allowed packages are read from `composer.json` in their declared order.
-     */
     public function fromComposerJsonReadsAllowedPackages(): void
     {
         file_put_contents(
@@ -90,7 +88,8 @@ final class ProjectConfigTest
     }
 
     /**
-     * Ensures only a non-empty string `config.vendor-dir` is kept as written.
+     * @param string $manifest Content of `composer.json`.
+     * @param string|null $expected Expected `config.vendor-dir`, or `null` when none is kept.
      */
     #[DataProvider(ProjectConfigProvider::class . '::vendorDir')]
     public function fromComposerJsonReadsTheVendorDirSetting(string $manifest, string|null $expected): void
@@ -107,9 +106,6 @@ final class ProjectConfigTest
         );
     }
 
-    /**
-     * Ensures a manifest without a usable `extra` block allows no package.
-     */
     public function fromComposerJsonWithoutExtraAllowsNothing(): void
     {
         file_put_contents(
@@ -132,9 +128,6 @@ final class ProjectConfigTest
         );
     }
 
-    /**
-     * Ensures `ignore` keeps its patterns in canonical form, from the `extra` section and from the file.
-     */
     public function ignoreKeepsPatternsInCanonicalForm(): void
     {
         $scaffold = [
@@ -209,9 +202,6 @@ final class ProjectConfigTest
         );
     }
 
-    /**
-     * Ensures a provider listed again counts once, at its first position, whether or not a provider declares `extends`.
-     */
     public function repeatedNamesCountOnceAtTheirFirstPosition(): void
     {
         Assert::same(
@@ -237,9 +227,6 @@ final class ProjectConfigTest
         );
     }
 
-    /**
-     * Ensures an unreadable `composer.json` throws with the PHP warning as the reason.
-     */
     public function throwRuntimeExceptionWhenComposerJsonCannotBeRead(): void
     {
         $path = "{$this->tempDir}/composer.json";
@@ -266,9 +253,6 @@ final class ProjectConfigTest
         ProjectConfig::fromComposerJson($path);
     }
 
-    /**
-     * Ensures an invalid JSON manifest throws with the decoder error.
-     */
     public function throwRuntimeExceptionWhenComposerJsonIsInvalidJson(): void
     {
         file_put_contents("{$this->tempDir}/composer.json", '{not json');
@@ -282,9 +266,6 @@ final class ProjectConfigTest
         ProjectConfig::fromComposerJson("{$this->tempDir}/composer.json");
     }
 
-    /**
-     * Ensures a missing `composer.json` throws.
-     */
     public function throwRuntimeExceptionWhenComposerJsonIsMissing(): void
     {
         Expect::exception(RuntimeException::class)
@@ -295,9 +276,6 @@ final class ProjectConfigTest
         ProjectConfig::fromComposerJson("{$this->tempDir}/composer.json");
     }
 
-    /**
-     * Ensures a manifest whose root is not a JSON object throws.
-     */
     public function throwRuntimeExceptionWhenComposerJsonIsNotAnObject(): void
     {
         file_put_contents("{$this->tempDir}/composer.json", '"text"');

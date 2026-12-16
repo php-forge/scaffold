@@ -16,8 +16,7 @@ use RuntimeException;
 use function count;
 
 /**
- * Applies the allowed and installed providers to the project from the command line, with the same rules as a
- * Composer `install` or `update`, or previews what applying them would change.
+ * Applies the allowed and installed providers outside Composer as `install` does, or previews what they would change.
  *
  * @phpstan-import-type LockEntry from LockFile
  * @phpstan-import-type LockProvider from LockFile
@@ -25,20 +24,18 @@ use function count;
 final class SyncService
 {
     /**
-     * Synchronizes the project with its providers and ends with a summary line; works with `auto: false` and
-     * creates `scaffold-lock.json` when it is missing.
+     * Synchronizes the project with its providers and ends with a summary line.
      *
      * @param ProjectContext $context Project to synchronize.
      * @param OutputWriter $out Output sink.
-     * @param bool $dryRun Whether to print what applying the providers would change instead of writing anything.
+     * @param bool $dryRun Whether to print what applying would change instead of writing anything.
      * @param bool $exitCode Whether a dry run returns `1` when applying would write a file or record a new entry.
-     * @param bool $force Whether to overwrite user-modified and adopted `replace` files, like `reapply --force`.
+     * @param bool $force Whether to overwrite user-modified and adopted `replace` files.
      * @param bool $decorated Whether a dry run colors its diffs.
      *
      * @throws RuntimeException when the lock file cannot be read.
      *
-     * @return int `1` when a provider manifest cannot be loaded, a file fails to apply or the lock cannot be written,
-     * or with `$dryRun` and `$exitCode` when applying would change something; `0` otherwise.
+     * @return int `1` on a failure, or with `$dryRun` and `$exitCode` when applying would change something, else `0`.
      */
     public function run(
         ProjectContext $context,
@@ -102,7 +99,7 @@ final class SyncService
     }
 
     /**
-     * Prints the change applying every expected mapping would make and the orphan list, without writing anything.
+     * Prints the change every expected mapping would make and the orphans, without writing anything.
      *
      * @param ProjectContext $context Project to preview.
      * @param array{providers: array<string, LockProvider>, files: array<array-key, LockEntry>} $data Lock data.
@@ -111,7 +108,7 @@ final class SyncService
      * @param bool $force Whether to preview user-modified and adopted `replace` files as overwritten.
      * @param bool $decorated Whether to color the diffs.
      *
-     * @return int `1` when a manifest or file cannot be read, or with `$exitCode` when something would change.
+     * @return int `1` when something cannot be read, or would change with `$exitCode`, else `0`.
      */
     private function preview(
         ProjectContext $context,
@@ -184,7 +181,7 @@ final class SyncService
     }
 
     /**
-     * Prints the change applying one expected mapping would make; an ejected file is left out.
+     * Prints the change one expected mapping would make, leaving out an ejected file.
      *
      * @param FileMapping $mapping Expected mapping of the destination.
      * @param LockEntry|null $entry Lock entry of the destination, or `null` when it is not tracked yet.
@@ -193,8 +190,7 @@ final class SyncService
      * @param bool $force Whether to preview a user-modified or adopted `replace` file as overwritten.
      * @param bool $decorated Whether to color the diff.
      *
-     * @return EntryOutcome `Changed` when applying would write the file or record a new entry, `Unchanged` when it
-     * would not, `Skipped` for an ejected file, or `Failed` when a path is unsafe or a file cannot be read.
+     * @return EntryOutcome `Changed` when applying would write or record, `Skipped` when ejected, `Failed` on an error.
      */
     private function previewEntry(
         FileMapping $mapping,

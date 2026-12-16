@@ -31,9 +31,6 @@ final class FileApplierTest
 {
     use TempDirectoryTrait;
 
-    /**
-     * Ensures the mode warning is forwarded to stderr with the scaffold prefix.
-     */
     public function forwardsModeWarningToStderr(): void
     {
         (new InspectionProject($this->tempDir))
@@ -61,9 +58,6 @@ final class FileApplierTest
         );
     }
 
-    /**
-     * Ensures the mode result is returned and nothing is written to stderr when the mode has no warning.
-     */
     public function returnsModeResultWithoutOutputWhenModeHasNoWarning(): void
     {
         (new InspectionProject($this->tempDir))
@@ -87,10 +81,6 @@ final class FileApplierTest
         );
     }
 
-    /**
-     * Ensures the mode receives the stacked mappings with their canonical provider roots, and that the source of a
-     * stacked mapping is validated before the mode runs.
-     */
     public function stackedMappingsAreValidatedAndPassedToTheMode(): void
     {
         (new InspectionProject($this->tempDir))
@@ -125,9 +115,6 @@ final class FileApplierTest
         $applier->apply($stacked($this->tempDir, 'p/missing'), $this->tempDir, new AppendMode(), null);
     }
 
-    /**
-     * Ensures a mapping of a provider that is not allowed is rejected before any mode runs.
-     */
     public function throwRuntimeExceptionForProviderNotAllowed(): void
     {
         Expect::exception(RuntimeException::class)
@@ -141,9 +128,6 @@ final class FileApplierTest
         );
     }
 
-    /**
-     * Ensures a mapping that stacks on a provider that is not allowed is rejected, so its stub never reaches a file.
-     */
     public function throwRuntimeExceptionWhenAStackedProviderIsNotAllowed(): void
     {
         (new InspectionProject($this->tempDir))

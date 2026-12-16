@@ -26,7 +26,7 @@ use const JSON_THROW_ON_ERROR;
 use const PHP_EOL;
 
 /**
- * Functional tests for what {@see RemoveService} leaves in the root `composer.json` and in the lock when it drops a
+ * Unit tests for what {@see RemoveService} leaves in the root `composer.json` and in the lock when it drops a
  * layer: what a fresh {@see AddService} of the layers that stay would write.
  */
 #[Test]
@@ -54,10 +54,6 @@ final class LayerRemovalComposerTest
 
     JSON;
 
-    /**
-     * Ensures replacing and removing a layer name each plugin the change allows and each package it gives another
-     * constraint, also where the old selection had written the key.
-     */
     public function layerChangesNameThePluginsTheyAllowAndTheConstraintsTheyChange(): void
     {
         mkdir("{$this->tempDir}/plugins");
@@ -200,10 +196,6 @@ final class LayerRemovalComposerTest
         );
     }
 
-    /**
-     * Ensures a value the project changed stays and is named, while the entries of the provider the layer replaced are
-     * written.
-     */
     public function removeOfALayerKeepsAndNamesAValueTheProjectChanged(): void
     {
         $project = $this->project('changed');
@@ -258,11 +250,6 @@ final class LayerRemovalComposerTest
         );
     }
 
-    /**
-     * Ensures dropping a layer writes what a fresh `add` of the layers that stay writes: the scalar, nested, list and
-     * requirement entries of the provider the layer gave another value, recorded for the provider, with the requirements
-     * it releases named, and the plan shows the diff the confirmed run writes.
-     */
     public function removeOfALayerLeavesWhatAFreshAddOfTheKeptSelectionWrites(): void
     {
         $project = $this->project('removed');
@@ -367,10 +354,6 @@ final class LayerRemovalComposerTest
         );
     }
 
-    /**
-     * Ensures dropping one of two layers records what stays as a fresh `add` of the other one records it, and keeps a
-     * value another allowed provider contributes.
-     */
     public function removeOfOneOfTwoLayersRecordsWhatStaysAsAFreshAddOfTheOther(): void
     {
         $project = $this->project('two');
@@ -469,10 +452,6 @@ final class LayerRemovalComposerTest
         );
     }
 
-    /**
-     * Ensures taking another layer of the group in place of the one the project takes names a value of the old layer
-     * that the project changed, once, and the requirement the old layer took.
-     */
     public function replacementOfALayerNamesAValueTheProjectChangedThatTheNewLayerDoesNotGive(): void
     {
         $project = $this->project('replaced');
@@ -548,6 +527,8 @@ final class LayerRemovalComposerTest
     /**
      * Returns the root `composer.json` of a project decoded as arrays.
      *
+     * @param InspectionProject $project Project that holds the manifest.
+     *
      * @return array<array-key, mixed>
      */
     private static function document(InspectionProject $project): array
@@ -565,6 +546,9 @@ final class LayerRemovalComposerTest
     /**
      * Returns the record of the lock as sorted lines followed by its created containers, so two records that hold the
      * same entries in another order compare equal; or the paths recorded in one section.
+     *
+     * @param InspectionProject $project Project that holds the lock.
+     * @param string $section Section whose paths are returned, or an empty string for the whole record.
      *
      * @return list<mixed>
      */
@@ -610,6 +594,10 @@ final class LayerRemovalComposerTest
     /**
      * Writes a project with `p/a` installed: a provider with a file of its own, whose `composer` the layer `x`
      * replaces section by section, and a layer `y` of another group that replaces its scripts.
+     *
+     * @param string $name Directory of the project, below the temporary directory.
+     *
+     * @return InspectionProject Builder of the project.
      */
     private function project(string $name): InspectionProject
     {

@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Provider;
 
-use PHPForge\Scaffold\Tests\Scaffold\ScaffoldRunnerTest;
-
 /**
- * Data provider for {@see ScaffoldRunnerTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Scaffold\ScaffoldRunner} test cases.
  */
 final class ScaffoldRunnerProvider
 {

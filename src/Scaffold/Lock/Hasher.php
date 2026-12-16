@@ -18,7 +18,7 @@ use function hash;
 final class Hasher
 {
     /**
-     * Returns a `sha256:<hex>` hash of the given content, as {@see self::hash()} returns for a file that holds it.
+     * Returns the `sha256:<hex>` hash of the given content.
      *
      * @param string $content Bytes to hash.
      *
@@ -30,7 +30,7 @@ final class Hasher
     }
 
     /**
-     * Returns a `sha256:<hex>` hash of the file at the given path.
+     * Returns the `sha256:<hex>` hash of the file at the given path.
      *
      * @param string $absolutePath Absolute path to the file.
      *
@@ -44,7 +44,7 @@ final class Hasher
     }
 
     /**
-     * Returns whether a tracked destination is adopted or differs from its recorded hash; adopted is checked first.
+     * Returns whether a tracked destination is adopted or differs from its recorded hash.
      *
      * @param string $absolutePath Absolute path to the existing destination.
      * @param LockEntry|null $entry Lock entry of the destination, or `null` when it is untracked.

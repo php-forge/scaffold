@@ -21,9 +21,6 @@ use function array_column;
 #[Covers(Plugin::class)]
 final class PluginTest
 {
-    /**
-     * Ensures activation registers one event subscriber.
-     */
     public function activateRegistersAnEventSubscriber(): void
     {
         $dispatcher = new RecordingEventDispatcher();
@@ -38,13 +35,10 @@ final class PluginTest
         Assert::instanceOf(
             $dispatcher->calls[0][1] ?? null,
             EventSubscriber::class,
-            'The registered subscriber must be an event subscriber.',
+            'Subscriber must be of the package class.',
         );
     }
 
-    /**
-     * Ensures deactivation removes the registered subscriber once, however often it runs.
-     */
     public function deactivateRemovesTheRegisteredSubscriberOnlyOnce(): void
     {
         $dispatcher = new RecordingEventDispatcher();
@@ -67,9 +61,6 @@ final class PluginTest
         );
     }
 
-    /**
-     * Ensures deactivation without activation calls no dispatcher method.
-     */
     public function deactivateWithoutActivationLeavesTheDispatcherUntouched(): void
     {
         $dispatcher = new RecordingEventDispatcher();
@@ -83,9 +74,6 @@ final class PluginTest
         );
     }
 
-    /**
-     * Ensures uninstall leaves the subscriber registered.
-     */
     public function uninstallKeepsTheSubscriberRegistered(): void
     {
         $dispatcher = new RecordingEventDispatcher();
@@ -104,6 +92,10 @@ final class PluginTest
 
     /**
      * Returns a Composer instance that uses `$dispatcher`.
+     *
+     * @param RecordingEventDispatcher $dispatcher Dispatcher that records its calls.
+     *
+     * @return Composer Composer instance bound to the dispatcher.
      */
     private static function composer(RecordingEventDispatcher $dispatcher): Composer
     {

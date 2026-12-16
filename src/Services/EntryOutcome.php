@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Services;
 
 /**
- * Represents what inspecting one scaffold file produced, so the command that loops over the files only counts.
+ * Represents what inspecting one scaffold file produced.
  */
 enum EntryOutcome
 {

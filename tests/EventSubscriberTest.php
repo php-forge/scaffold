@@ -24,18 +24,12 @@ use Testo\Test;
  * Unit tests for {@see EventSubscriber} event registration, the `extra.scaffold.auto` guard, the vendor directory
  * guard, and the single run per Composer process.
  *
- * Every Composer instance has an empty `vendor-dir`, so a run that passes the `auto` guard stops at the vendor
- * directory guard with an error.
- *
  * {@see EventSubscriberProvider} for test case data providers.
  */
 #[Test]
 #[Covers(EventSubscriber::class)]
 final class EventSubscriberTest
 {
-    /**
-     * Ensures `auto: false` skips the run and writes only the notice.
-     */
     public function autoFalseSkipsTheRunWithANotice(): void
     {
         $io = new BufferIO();
@@ -51,9 +45,6 @@ final class EventSubscriberTest
         );
     }
 
-    /**
-     * Ensures `post-create-project-cmd` runs when no install or update ran before it.
-     */
     public function postCreateProjectRunsWhenNoInstallOrUpdateRan(): void
     {
         $io = new BufferIO();
@@ -67,9 +58,6 @@ final class EventSubscriberTest
         );
     }
 
-    /**
-     * Ensures `post-create-project-cmd` writes nothing after `post-install-cmd` ran.
-     */
     public function postCreateProjectSkipsTheRunAfterPostInstall(): void
     {
         $subscriber = new EventSubscriber();
@@ -85,9 +73,6 @@ final class EventSubscriberTest
         );
     }
 
-    /**
-     * Ensures `post-create-project-cmd` writes nothing after `post-update-cmd` ran.
-     */
     public function postCreateProjectSkipsTheRunAfterPostUpdate(): void
     {
         $subscriber = new EventSubscriber();
@@ -114,8 +99,6 @@ final class EventSubscriberTest
     }
 
     /**
-     * Ensures any `extra` block without `auto: false` passes the `auto` guard.
-     *
      * @param array<string, mixed> $extra Root package `extra` block.
      */
     #[DataProvider(EventSubscriberProvider::class . '::autoEnabledExtra')]
@@ -132,9 +115,6 @@ final class EventSubscriberTest
         );
     }
 
-    /**
-     * Ensures each subscribed script event maps to its handler.
-     */
     public function subscribesTheThreeScriptEvents(): void
     {
         Assert::same(
@@ -154,6 +134,8 @@ final class EventSubscriberTest
      * @param string $name Script event name.
      * @param array<string, mixed> $extra Root package `extra` block.
      * @param BufferIO $io IO bound to the event.
+     *
+     * @return ScriptEvent Event bound to the Composer instance.
      */
     private static function event(string $name, array $extra, BufferIO $io): ScriptEvent
     {

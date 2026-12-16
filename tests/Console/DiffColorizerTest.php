@@ -21,7 +21,8 @@ use Testo\Test;
 final class DiffColorizerTest
 {
     /**
-     * Ensures each line kind gets its style: bold headers, cyan hunks, green additions, red removals, plain others.
+     * @param string $diff Unified diff to colorize.
+     * @param string $expected Expected styled diff.
      */
     #[DataProvider(DiffColorizerProvider::class . '::lines')]
     public function stylesEachLineKind(string $diff, string $expected): void

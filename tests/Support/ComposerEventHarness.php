@@ -14,11 +14,7 @@ use ReflectionProperty;
 use Testo\Lifecycle\{AfterTest, BeforeTest};
 
 /**
- * Dispatches Composer script events to {@see EventSubscriber} for a fake project built by {@see FakeProjectBuilder},
- * with a real {@see Composer} instance whose local repository holds the provider `demo/scaffold`.
- *
- * This runs the code path of the plugin in production without shelling out to `composer install`. The class that uses
- * this trait must also use {@see TempDirectoryTrait}, which holds the fake project.
+ * Dispatches script events to {@see EventSubscriber} for a {@see FakeProjectBuilder} project on a real {@see Composer}.
  */
 trait ComposerEventHarness
 {
@@ -83,6 +79,8 @@ trait ComposerEventHarness
      * `vendor-dir` at the fake vendor directory and holds `$scaffold` as `extra.scaffold`.
      *
      * @param array<array-key, mixed> $scaffold Root `extra.scaffold`.
+     *
+     * @return FakeProjectBuilder Fake project with its `composer.json` written.
      */
     protected function project(array $scaffold = ['allowed-packages' => ['demo/scaffold']]): FakeProjectBuilder
     {

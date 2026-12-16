@@ -23,8 +23,7 @@ use function in_array;
 use function is_link;
 
 /**
- * Reports the orphaned entries of `scaffold-lock.json` and, when forced, removes them from the lock and deletes the
- * orphaned files that hold only provider content.
+ * Reports the orphaned lock entries and, when forced, removes them and the files that hold only provider content.
  *
  * @phpstan-import-type LockEntry from LockFile
  * @phpstan-import-type LockProvider from LockFile
@@ -51,8 +50,7 @@ final class PruneService
      *
      * @throws RuntimeException when the lock file cannot be read or written.
      *
-     * @return int `1` when a provider manifest cannot be loaded or a file or directory cannot be deleted, or with
-     * `$exitCode` when a preview finds orphans; `0` otherwise.
+     * @return int `1` on a failure, or with `$exitCode` when a preview finds orphans, else `0`.
      */
     public function run(
         ProjectContext $context,
@@ -127,8 +125,7 @@ final class PruneService
             // PHP turns integer-like destinations ("123") into integer array keys.
             $file = (string) $key;
 
-            // The base of the last merge goes before the entry does: an entry whose base could not be removed stays
-            // in the lock, so the next prune finds it again.
+            // The base of the last merge goes before the entry; an entry whose base stays is found by the next prune.
             try {
                 BaseStore::remove($context->projectRoot, $file);
             } catch (RuntimeException $e) {
@@ -196,7 +193,7 @@ final class PruneService
      * @param string $disk Disk state of the orphan, as returned by {@see self::diskState()}.
      * @param bool $deleteModified Whether `--force` also deletes orphan files that hold consumer content.
      *
-     * @return string Action shown in the table: `delete`, `delete (modified)`, `drop entry` or `keep`.
+     * @return string Action shown in the table.
      */
     private static function action(string $disk, bool $deleteModified): string
     {
@@ -211,10 +208,9 @@ final class PruneService
     /**
      * Returns the number of orphans that `--force` would remove and keep.
      *
-     * @param array<array-key, array{provider: string, disk: string, action: string}> $rows Orphan rows keyed by
-     * destination.
+     * @param array<array-key, array{provider: string, disk: string, action: string}> $rows Orphan rows by destination.
      *
-     * @return array{removed: int, kept: int} Number of orphans that `--force` would remove and keep.
+     * @return array{removed: int, kept: int} Number of orphans `--force` would remove and keep.
      */
     private static function count(array $rows): array
     {
@@ -233,8 +229,7 @@ final class PruneService
      * @param string $projectRoot Absolute path to the project root.
      * @param OutputWriter $out Output sink for deletion failures.
      *
-     * @return bool `true` when the file was deleted, even if an empty parent directory could not be removed; `false`
-     * otherwise.
+     * @return bool `true` when the file was deleted, even if a parent directory stays, `false` otherwise.
      */
     private function delete(string $file, string $projectRoot, OutputWriter $out): bool
     {
@@ -276,15 +271,13 @@ final class PruneService
     }
 
     /**
-     * Returns the disk state of an orphan: `unmodified` when the file holds only the provider content recorded at the
-     * last apply, `modified`, `merged` (append or prepend content mixed with consumer content), `adopted`, `missing`,
-     * `unsafe` when the destination fails validation, or `error` when it cannot be read.
+     * Returns the disk state of an orphan.
      *
      * @param string $destination Destination path as recorded in `scaffold-lock.json`.
      * @param LockEntry $entry Lock entry of the orphan.
      * @param string $projectRoot Absolute path to the project root.
      *
-     * @return string Disk state: `unmodified`, `modified`, `merged`, `adopted`, `missing`, `unsafe` or `error`.
+     * @return string `unmodified`, `modified`, `merged`, `adopted`, `missing`, `unsafe` or `error`.
      */
     private function diskState(string $destination, array $entry, string $projectRoot): string
     {
@@ -326,11 +319,9 @@ final class PruneService
     }
 
     /**
-     * Removes from the lock `providers` map the providers that have no file entry left and are no longer allowed or
-     * installed.
+     * Removes from the lock the providers that have no file entry left and are no longer allowed or installed.
      *
-     * @param array{providers: array<string, LockProvider>, files: array<array-key, LockEntry>} $data Lock data, updated
-     * in place.
+     * @param array{providers: array<string, LockProvider>, files: array<array-key, LockEntry>} $data Lock data.
      * @param ProjectContext $context Project whose allowed and installed providers are kept.
      *
      * @return bool `true` when a provider was removed, `false` otherwise.
@@ -360,8 +351,7 @@ final class PruneService
     /**
      * Writes the orphan table.
      *
-     * @param array<array-key, array{provider: string, disk: string, action: string}> $rows Orphan rows keyed by
-     * destination.
+     * @param array<array-key, array{provider: string, disk: string, action: string}> $rows Orphan rows by destination.
      * @param OutputWriter $out Output sink.
      */
     private function renderTable(array $rows, OutputWriter $out): void

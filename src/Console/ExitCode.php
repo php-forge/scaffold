@@ -10,13 +10,12 @@ namespace PHPForge\Scaffold\Console;
 enum ExitCode: int
 {
     /**
-     * Reports a failure such as an untracked file, an unsafe lock entry, a missing stub, a read error, or a `reapply`
-     * filter that matches no tracked file.
+     * Reports a failure.
      */
     case Error = 1;
 
     /**
-     * Reports success, including previews and runs that change nothing.
+     * Reports success, including a preview or a run that changes nothing.
      */
     case Ok = 0;
 }

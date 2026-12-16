@@ -63,8 +63,7 @@ final class StrategyResolver
      *
      * @param string $destination Destination path relative to the project root.
      *
-     * @return MergeStrategyKind `Ini` for `.editorconfig` and `*.ini`, `Json` for `*.json`, `ListFile` for known ignore
-     * lists, else `Text`.
+     * @return MergeStrategyKind `Ini`, `Json` or `ListFile` for a known basename, else `Text`.
      */
     private static function defaultKind(string $destination): MergeStrategyKind
     {

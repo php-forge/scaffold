@@ -28,10 +28,6 @@ use function array_map;
 final class ManifestLayerTest
 {
     /**
-     * Ensures the `modes` and `merge` entries of the layers are composed by pattern whatever its spelling: the first
-     * spelling a body declares counts, a layer replaces the entry of the provider where it stands, and the result is
-     * the one the check between layers compares.
-     *
      * @param array<mixed> $raw Raw manifest.
      * @param list<string> $layers Layers the project selects.
      * @param array<string, string> $modes Mode of each pattern, in order.
@@ -58,9 +54,6 @@ final class ManifestLayerTest
     }
 
     /**
-     * Ensures the layer is laid over the body of the provider: lists follow, map entries replace, and the keys that
-     * only describe a layer are left out.
-     *
      * @param array<mixed> $raw Raw manifest.
      * @param list<string> $layers Layers the project selects.
      * @param array<mixed> $expected Raw manifest of the provider with the layers.
@@ -76,11 +69,10 @@ final class ManifestLayerTest
     }
 
     /**
-     * Ensures malformed layers, a layer that does not validate, and a selection the provider cannot honour are
-     * rejected with a message that names the layer or the available ones.
-     *
      * @param array<mixed> $raw Raw manifest.
      * @param list<string> $layers Layers the project selects.
+     * @param bool $inline Whether the consumer-side keys may share the block.
+     * @param string $message Expected exception message.
      */
     #[DataProvider(ManifestLayerProvider::class . '::rejected')]
     public function throwRuntimeExceptionForLayersThatCannotBeResolved(

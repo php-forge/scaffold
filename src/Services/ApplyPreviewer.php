@@ -22,8 +22,7 @@ use function is_file;
 final readonly class ApplyPreviewer
 {
     /**
-     * Returns the current and proposed content of the mapping destination: the stub for `replace` and `preserve`, the
-     * merge result for `append`, and the prepended block for `prepend`.
+     * Returns the current and proposed content of the mapping destination.
      *
      * @param FileMapping $mapping Validated mapping to preview.
      * @param string $projectRoot Absolute path to the project root.
@@ -31,7 +30,7 @@ final readonly class ApplyPreviewer
      *
      * @throws RuntimeException when the stub is missing or a file cannot be read or hashed.
      *
-     * @return ApplyPreview Current and proposed content of the destination, with its `replace` and `preserve` flags.
+     * @return ApplyPreview Current and proposed content of the destination.
      */
     public function preview(FileMapping $mapping, string $projectRoot, array|null $entry = null): ApplyPreview
     {

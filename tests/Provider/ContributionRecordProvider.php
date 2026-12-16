@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Provider;
 
-use PHPForge\Scaffold\Tests\Services\ContributionRecordTest;
-
 /**
- * Data provider for {@see ContributionRecordTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Services\ContributionRecord} test cases.
  */
 final class ContributionRecordProvider
 {

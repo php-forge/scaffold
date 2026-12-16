@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Provider;
 
-use PHPForge\Scaffold\Tests\Manifest\DefaultExcludesTest;
-
 /**
- * Data provider for {@see DefaultExcludesTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Manifest\DefaultExcludes} test cases.
  */
 final class DefaultExcludesProvider
 {

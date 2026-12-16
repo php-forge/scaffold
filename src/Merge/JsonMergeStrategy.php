@@ -30,9 +30,7 @@ use function strlen;
 use function trim;
 
 /**
- * Merges JSON documents: objects merge by key, lists take the provider items they lack, and for any other value the
- * consumer wins. A file that already holds everything is returned byte for byte; a file that gains something is
- * written again with the indentation and line endings of the consumer.
+ * Merges JSON documents: objects by key, lists by the provider items they lack, and any other value keeps the consumer.
  */
 final class JsonMergeStrategy implements MergeStrategy
 {
@@ -73,7 +71,7 @@ final class JsonMergeStrategy implements MergeStrategy
      *
      * @throws RuntimeException when the document is not valid JSON, or holds a number beyond the native range.
      *
-     * @return mixed Decoded value, with objects as `stdClass`; it can be encoded again without changing a number.
+     * @return mixed Decoded value, with objects as `stdClass`.
      */
     public static function decode(string $json, Message $message): mixed
     {
@@ -86,8 +84,7 @@ final class JsonMergeStrategy implements MergeStrategy
         $encoded = json_encode($value, self::FLAGS);
         $exact = json_encode(json_decode($json, flags: JSON_BIGINT_AS_STRING), self::FLAGS);
 
-        // A float beyond the native range decodes as infinite and cannot be encoded; an integer beyond it decodes as
-        // a float. Either would be compared, and written, as another number.
+        // A float or integer beyond the native range would be compared, and written, as another number.
         if ($encoded === false || $encoded !== $exact) {
             throw new RuntimeException(
                 Message::MERGE_JSON_NUMBER_UNSUPPORTED->getMessage(),
@@ -98,7 +95,7 @@ final class JsonMergeStrategy implements MergeStrategy
     }
 
     /**
-     * Encodes the merged value with the indentation unit, the line endings and the final line ending of the consumer.
+     * Encodes the merged value with the indentation and line endings of the consumer.
      *
      * @param mixed $merged Merged value.
      * @param string $consumer Consumer document the format is taken from.
@@ -135,11 +132,9 @@ final class JsonMergeStrategy implements MergeStrategy
      * @param string $provider Provider JSON document.
      * @param string $consumer Consumer JSON document; an empty or blank string stands for an absent file.
      *
-     * @throws RuntimeException when the provider or the consumer is not valid JSON, or holds a number beyond the
-     * native range.
+     * @throws RuntimeException when a document is not valid JSON or holds a number beyond the native range.
      *
-     * @return MergeResult The provider document for an absent consumer; otherwise the merged document, or the consumer
-     * unchanged when it lacks nothing.
+     * @return MergeResult Provider document for an absent consumer, else the merged one, the consumer when complete.
      */
     public function merge(string $provider, string $consumer): MergeResult
     {
@@ -161,8 +156,7 @@ final class JsonMergeStrategy implements MergeStrategy
     }
 
     /**
-     * Takes out of the consumer the keys and list items of the provider that no content in `$kept` holds, where the
-     * consumer holds the value of the provider; an object left empty by that goes too.
+     * Takes out of the consumer the provider keys and list items that no content in `$kept` holds.
      *
      * @param string $provider Provider document whose entries are taken out.
      * @param string $consumer Consumer document.
@@ -170,8 +164,7 @@ final class JsonMergeStrategy implements MergeStrategy
      *
      * @throws RuntimeException when a document is not valid JSON.
      *
-     * @return string Consumer document without those entries, written with its own formatting; `$consumer` itself when
-     * it holds none of them.
+     * @return string Consumer document without those entries, `$consumer` itself when it holds none.
      */
     public function remove(string $provider, string $consumer, array $kept): string
     {
@@ -191,10 +184,9 @@ final class JsonMergeStrategy implements MergeStrategy
     }
 
     /**
-     * Returns a string that is the same for two values that are equal as JSON: same type and value, objects compared
-     * whatever the order of their keys, lists in their order.
+     * Returns a string that is the same for two values equal as JSON, whatever the key order of their objects.
      *
-     * @param mixed $value Decoded value of a document that {@see self::decode()} accepted, so it can be encoded.
+     * @param mixed $value Value decoded by {@see self::decode()}.
      *
      * @return string Encoded value with the keys of every object sorted.
      */
@@ -209,8 +201,7 @@ final class JsonMergeStrategy implements MergeStrategy
      * @param mixed $ours Decoded consumer value.
      * @param mixed $theirs Decoded provider value.
      *
-     * @return mixed Two objects merged by key, two lists with the provider items the consumer lacks appended, or
-     * `$ours` for any other pair.
+     * @return mixed Objects merged by key, lists with the missing provider items appended, else `$ours`.
      */
     private static function combine(mixed $ours, mixed $theirs): mixed
     {
@@ -245,7 +236,7 @@ final class JsonMergeStrategy implements MergeStrategy
      *
      * @param mixed $value Decoded value.
      *
-     * @return mixed Lists in their order with sorted items, objects with sorted keys, any other value unchanged.
+     * @return mixed Value with the keys of every object sorted.
      */
     private static function sorted(mixed $value): mixed
     {
@@ -267,7 +258,7 @@ final class JsonMergeStrategy implements MergeStrategy
      * @param mixed $theirs Value of the provider at the same keys.
      * @param list<mixed> $kept Values of the contents that stay, at the same keys.
      *
-     * @return mixed What is left; an object keeps the keys it holds otherwise.
+     * @return mixed Value without the taken-out entries.
      */
     private static function without(mixed $ours, mixed $theirs, array $kept): mixed
     {
@@ -301,8 +292,7 @@ final class JsonMergeStrategy implements MergeStrategy
 
                 // Nothing that stays holds the key, and the value is the provider's or a container it emptied.
                 $unowned = $staying === [] && ($emptied || $same);
-                // A content that stays gives this scalar another value, or this emptied container a value of another
-                // type, which the next merge writes only in place of nothing.
+                // A content that stays gives this scalar another value, or this emptied container another type.
                 $replaced = $scalar ? $same && !$shared : $emptied && $foreign;
 
                 if ($unowned || $replaced) {
@@ -331,7 +321,7 @@ final class JsonMergeStrategy implements MergeStrategy
             );
         }
 
-        // Any other pair is left as the consumer holds it: whether the value goes is decided with its key.
+        // Any other pair stays as the consumer holds it; the key decides whether the value goes.
         return $ours;
     }
 }

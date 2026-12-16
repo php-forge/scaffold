@@ -13,7 +13,7 @@ use RuntimeException;
 interface ModeInterface
 {
     /**
-     * Applies a file mapping to the project and returns the outcome, the destination hash and an optional warning.
+     * Applies a file mapping to the project.
      *
      * @param FileMapping $mapping File mapping to apply.
      * @param string $projectRoot Absolute path to the project root.
@@ -21,7 +21,7 @@ interface ModeInterface
      *
      * @throws RuntimeException when a file cannot be read, written or hashed, or a directory cannot be created.
      *
-     * @return ApplyResult Outcome, destination hash and optional warning of the operation.
+     * @return ApplyResult Outcome, destination hash and optional warning.
      */
     public function apply(
         FileMapping $mapping,

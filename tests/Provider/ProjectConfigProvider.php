@@ -4,13 +4,8 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Provider;
 
-use PHPForge\Scaffold\Tests\Config\ProjectConfigTest;
-
 /**
- * Data provider for {@see ProjectConfigTest} test cases.
- *
- * Provides `auto` values, `config.vendor-dir` settings, and `extra` sections whose `extra.scaffold` is malformed, with
- * the key the error names and what it must hold.
+ * Data provider for {@see \PHPForge\Scaffold\Config\ProjectConfig} test cases.
  */
 final class ProjectConfigProvider
 {

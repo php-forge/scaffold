@@ -20,11 +20,11 @@ use RuntimeException;
 final class DiffService
 {
     /**
-     * Writes the header and diff of one preview, `no changes`, or the line-ending notice.
+     * Writes the header and diff of one preview, or the notice that nothing changes.
      *
      * @param ApplyPreview $preview Preview of the destination to render.
      * @param OutputWriter $out Output sink.
-     * @param bool $decorated Whether to wrap the diff lines in ANSI color escape codes.
+     * @param bool $decorated Whether to color the diff lines.
      *
      * @return bool `true` when applying the mapping would create or change the destination, `false` otherwise.
      */
@@ -82,19 +82,17 @@ final class DiffService
     }
 
     /**
-     * Renders what applying the provider would change in `$file`, or in every tracked, non-ejected file when `$file`
-     * is `null`, against the current disk content; orphans are reported, not diffed.
+     * Renders what applying the provider would change in `$file`, or in every tracked, non-ejected file.
      *
      * @param ProjectContext $context Project to inspect.
      * @param OutputWriter $out Output sink.
-     * @param string|null $file Destination path as recorded in `scaffold-lock.json`, or `null` for every file.
-     * @param bool $decorated Whether to wrap the diff lines in ANSI color escape codes.
-     * @param bool $exitCode Whether to return `1` when a file it covers is one `status --exit-code` counts.
+     * @param string|null $file Destination path as recorded in `scaffold-lock.json`, `null` for every file.
+     * @param bool $decorated Whether to color the diff lines.
+     * @param bool $exitCode Whether to return `1` when a file is one `status --exit-code` counts.
      *
      * @throws RuntimeException when the lock file cannot be read.
      *
-     * @return int `1` when the file is not tracked, an entry is unsafe, its provider is not allowed, or a file cannot
-     * be read, or with `$exitCode` when a file it covers is one `status --exit-code` counts; `0` otherwise.
+     * @return int `1` on an untracked file, an unsafe entry, a disallowed provider, a read error or `$exitCode`.
      */
     public function run(
         ProjectContext $context,
@@ -158,11 +156,10 @@ final class DiffService
      * @param ProjectContext $context Project the entry belongs to.
      * @param ExpectedState $expected Expected mappings of the allowed and installed providers.
      * @param OutputWriter $out Output sink.
-     * @param bool $named Whether the file was named on the command line; only then an ejected file is reported.
-     * @param bool $decorated Whether to wrap the diff lines in ANSI color escape codes.
+     * @param bool $named Whether the file was named on the command line, which reports an ejected file.
+     * @param bool $decorated Whether to color the diff lines.
      *
-     * @return bool `true` when the entry is unsafe, its provider is not allowed or failed to load, or a file cannot be
-     * read; `false` for a rendered diff, an ejected file and an orphan.
+     * @return bool `true` when the entry is unsafe, its provider is disallowed or failed, or a file is unreadable.
      */
     private function diffEntry(
         string $destination,
@@ -224,11 +221,10 @@ final class DiffService
      * @param string $destination Destination path as recorded in `scaffold-lock.json`.
      * @param string $provider Provider recorded in the lock entry.
      * @param ProjectContext $context Project the entry belongs to.
-     * @param ExpectedState $expected Expected mappings, used to detect a provider whose manifest failed to load.
+     * @param ExpectedState $expected Expected mappings of the allowed and installed providers.
      * @param OutputWriter $out Output sink.
      *
-     * @return bool `true` when the provider is not allowed or its manifest could not be loaded, `false` when the entry
-     * is an orphan.
+     * @return bool `true` when the provider is not allowed or failed to load, `false` for an orphan.
      */
     private function reportUnmapped(
         string $destination,

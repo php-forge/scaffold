@@ -59,10 +59,8 @@ final class EjectCommandTest
     }
 
     /**
-     * Ensures only `--yes` marks the named lock entry as ejected, whichever spelling of the path names it; without it
-     * the lock is left untouched.
-     *
      * @param array<string, bool> $options Command options.
+     * @param bool $ejected Whether the lock entry is expected to be marked as ejected.
      */
     #[DataSet([[], false], 'without yes')]
     #[DataSet([['--yes' => true], true], 'with yes')]

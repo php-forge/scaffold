@@ -16,19 +16,19 @@ use function array_keys;
 final class ProvidersService
 {
     /**
-     * Returns the number of tracked files of every provider recorded in `scaffold-lock.json` under `$projectRoot`.
+     * Returns the number of tracked files of every provider recorded in the lock file.
      *
      * @param string $projectRoot Absolute path to the project root.
      *
      * @throws \RuntimeException when the lock file cannot be read.
      *
-     * @return array<string, int> Map of provider package names to the number of files tracked for them.
+     * @return array<string, int> Number of tracked files by provider name.
      */
     public function getProviders(string $projectRoot): array
     {
         $data = (new LockFile($projectRoot))->read();
 
-        // Providers whose manifests produced no tracked files still appear, with a count of zero.
+        // Providers without tracked files still appear, with a count of zero.
         $providers = array_fill_keys(array_keys($data['providers']), 0);
 
         foreach ($data['files'] as $entry) {
@@ -40,7 +40,7 @@ final class ProvidersService
     }
 
     /**
-     * Renders the providers table for the project rooted at `$projectRoot`.
+     * Renders the providers table.
      *
      * @param string $projectRoot Absolute path to the project root directory.
      * @param OutputWriter $out Output sink used for stdout writes.

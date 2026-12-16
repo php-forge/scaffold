@@ -39,12 +39,11 @@ use function trim;
 final class IniMergeStrategy extends AbstractLineMergeStrategy
 {
     /**
-     * Identifies a line as the merge reads it: a header by its section, a key line by its section and its text, and a
-     * comment by its text.
+     * Identifies a header by its section, a key line by its section and text, and a comment by its text.
      *
      * @param list<string> $lines Lines without terminators.
      *
-     * @return array<int, string|null> Identity of each line; `null` for a blank line.
+     * @return array<int, string|null> Identity of each line, `null` for a blank line.
      */
     protected function identify(array $lines): array
     {
@@ -72,12 +71,12 @@ final class IniMergeStrategy extends AbstractLineMergeStrategy
     }
 
     /**
-     * Plans missing preamble keys, missing keys inside existing sections and missing sections appended whole.
+     * Plans the missing preamble keys, the missing keys of existing sections and the missing sections.
      *
      * @param list<string> $provider Provider lines.
      * @param list<string> $consumer Consumer lines without terminators.
      *
-     * @return MergePlan Lines to insert after a consumer line index and blocks to append; both empty when satisfied.
+     * @return MergePlan Lines to insert after a consumer index and blocks to append.
      */
     protected function plan(array $provider, array $consumer): array
     {
@@ -159,8 +158,7 @@ final class IniMergeStrategy extends AbstractLineMergeStrategy
     }
 
     /**
-     * Keeps a header whose section still holds a line of the consumer, so no line moves to another section, and a
-     * comment whose block still holds one, so it never loses its comment.
+     * Keeps a header whose section still holds a consumer line, and a comment whose block still holds one.
      *
      * @param array<int, string|null> $identities Identity of each consumer line.
      * @param array<int, string|null> $removed Identity of each line the provider alone holds, keyed by index.
@@ -199,7 +197,7 @@ final class IniMergeStrategy extends AbstractLineMergeStrategy
      *
      * @param string $trimmed Trimmed line.
      *
-     * @return string|null Lower-cased, trimmed key, or `null` for blank, comment, header, keyless or `=`-less lines.
+     * @return string|null Lower-cased, trimmed key, or `null` when the line is not a `key = value` line.
      */
     private static function keyOf(string $trimmed): string|null
     {
@@ -254,8 +252,7 @@ final class IniMergeStrategy extends AbstractLineMergeStrategy
             }
         }
 
-        // Start of each header's lead (comment lines directly above it). The climb stops at the previous header, which
-        // is never a comment, or before the first line, which reads as an empty line.
+        // The lead of a header is the comment lines directly above it; the climb stops at a non-comment line.
         $spans = [];
 
         foreach ($headers as $headerIndex => $header) {
@@ -309,7 +306,7 @@ final class IniMergeStrategy extends AbstractLineMergeStrategy
     }
 
     /**
-     * Returns the identity of a trimmed `[section]` header, which is the header without a trailing `#` or `;` comment.
+     * Returns the identity of a trimmed `[section]` header, the header without a trailing `#` or `;` comment.
      *
      * @param string $trimmed Trimmed line.
      *
