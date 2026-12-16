@@ -172,5 +172,59 @@ final class AddServiceProvider
             null,
             false,
         ];
+        yield 'sort-packages sorts a section that gains a package and leaves the other one alone' => [
+            <<<JSON
+            {
+                "config": {
+                    "sort-packages": true
+                },
+                "require": {
+                    "php": "^8.1",
+                    "x/zzz": "^1.0"
+                },
+                "require-dev": {
+                    "y/b": "^1.0",
+                    "y/a": "^1.0"
+                }
+            }
+            JSON,
+            ['require' => ['x/aaa' => '^1.0', 'ext-json' => '*']],
+            '',
+            [
+                'php' => '^8.1',
+                'ext-json' => '*',
+                'x/aaa' => '^1.0',
+                'x/zzz' => '^1.0',
+            ],
+            [
+                'y/b' => '^1.0',
+                'y/a' => '^1.0',
+            ],
+            Message::ADD_REQUIREMENTS_ADDED->getMessage('ext-json, x/aaa')
+            . PHP_EOL,
+        ];
+        yield 'sort-packages sorts the whole section that gains a package, as Composer does' => [
+            <<<JSON
+            {
+                "config": {
+                    "sort-packages": true
+                },
+                "require-dev": {
+                    "y/b": "^1.0",
+                    "y/a": "^1.0"
+                }
+            }
+            JSON,
+            ['require-dev' => ['y/c' => '^1.0']],
+            '',
+            null,
+            [
+                'y/a' => '^1.0',
+                'y/b' => '^1.0',
+                'y/c' => '^1.0',
+            ],
+            Message::ADD_REQUIREMENTS_ADDED->getMessage('y/c')
+            . PHP_EOL,
+        ];
     }
 }

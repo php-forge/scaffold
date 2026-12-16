@@ -449,7 +449,8 @@ vendor/bin/scaffold add acme/starter-runtime --layer=xdebug --yes
 - What the merge writes, and only that, is recorded under the key [`composer`](configuration.md#scaffold-lockjson) of
   `scaffold-lock.json`, so [`remove`](#remove) can take it back. A value the project already held is not recorded.
 - Packages the provider contributes to `require` or `require-dev` are written, not installed. A package the project
-  already requires stays where it is, with its constraint, also when the provider asks for it in the other section.
+  already requires stays where it is, with its constraint, also when the provider asks for it in the other section. When
+  the project sets `config.sort-packages`, a section that gains a package is sorted as `composer require` sorts it.
   After the sync `add` names the packages that are new on stderr, each one once, also when the provider asks for it in
   `require` and in `require-dev`, and the next step is yours:
 

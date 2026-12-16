@@ -7,9 +7,11 @@ namespace PHPForge\Scaffold\Tests\Services;
 use PHPForge\Scaffold\Console\Message;
 use PHPForge\Scaffold\Services\{AddService, ContributionRecord, RemoveService, RootManifest};
 use PHPForge\Scaffold\Services\ProviderContributions;
+use PHPForge\Scaffold\Tests\Provider\RemoveServiceProvider;
 use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, InspectionProject, TempDirectoryTrait};
 use Testo\Assert;
 use Testo\Codecov\Covers;
+use Testo\Data\DataProvider;
 use Testo\Test;
 
 use function file_get_contents;
@@ -28,6 +30,8 @@ use const PHP_EOL;
 /**
  * Unit tests for what {@see RemoveService} leaves in the root `composer.json` and in the lock when it drops a
  * layer: what a fresh {@see AddService} of the layers that stay would write.
+ *
+ * {@see RemoveServiceProvider} for test case data providers.
  */
 #[Test]
 #[Covers(AddService::class)]
@@ -354,6 +358,123 @@ final class LayerRemovalComposerTest
         );
     }
 
+    public function removeOfALayerNamesAValueOfTheLayerThatTheProjectHeldBeforeTheAdd(): void
+    {
+        $project = $this
+            ->project('held')
+            ->file(
+                'composer.json',
+                <<<JSON
+                {
+                    "name": "app/app",
+                    "scripts": {
+                        "lint": "y lint"
+                    },
+                    "extra": {
+                        "scaffold": {
+                            "allowed-packages": []
+                        }
+                    }
+                }
+
+                JSON,
+            );
+
+        $project->change(
+            new BufferedOutputWriter(),
+            'add',
+            'p/a',
+            [
+                'x',
+                'y',
+            ],
+        );
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            [
+                $project->change(
+                    $out,
+                    'remove',
+                    'p/a',
+                    ['y'],
+                ),
+                str_contains(
+                    $out->stdoutBuffer,
+                    Message::REMOVE_CONTRIBUTION_LEFT->getMessage('scripts.lint', 'p/a'),
+                ),
+                self::document($project)['scripts'] ?? null,
+            ],
+            [
+                0,
+                true,
+                [
+                    'lint' => 'y lint',
+                    'build' => 'layer build',
+                    'test' => 'base test',
+                ],
+            ],
+            "The value of the project must stay and be named as left: 'y lint'.",
+        );
+    }
+
+    /**
+     * @param string $first Value the layer `a` gives `config.foo`, as JSON.
+     * @param string $second Value the layer `b` gives `config.foo` after a release, as JSON.
+     * @param string $dropped Layer removed.
+     * @param string $kept Layer that stays.
+     */
+    #[DataProvider(RemoveServiceProvider::class . '::releasedClashes')]
+    public function removeOfALayerRepairsASelectionAReleaseMadeConflicting(
+        string $first,
+        string $second,
+        string $dropped,
+        string $kept,
+    ): void {
+        $project = $this->clashing('selected', $first, '"other": true');
+        $fresh = $this->clashing('fresh', $first, "\"foo\": {$second}");
+
+        $project->change(
+            new BufferedOutputWriter(),
+            'add',
+            'p/c',
+            [
+                'a',
+                'b',
+            ],
+        );
+        $project->file(
+            'vendor/p/c/composer.json',
+            (string) file_get_contents("{$fresh->root}/vendor/p/c/composer.json"),
+        );
+        $fresh->change(
+            new BufferedOutputWriter(),
+            'add',
+            'p/c',
+            [$kept],
+        );
+
+        Assert::same(
+            [
+                $project->change(
+                    new BufferedOutputWriter(),
+                    'remove',
+                    'p/c',
+                    [$dropped],
+                ),
+                file_get_contents("{$project->root}/composer.json"),
+                self::entries($project),
+            ],
+            [
+                0,
+                file_get_contents("{$fresh->root}/composer.json"),
+                self::entries($fresh),
+            ],
+            'Exit code, composer.json and the record must be those of a fresh add of the layer that stays.',
+        );
+    }
+
     public function removeOfOneOfTwoLayersRecordsWhatStaysAsAFreshAddOfTheOther(): void
     {
         $project = $this->project('two');
@@ -515,13 +636,58 @@ final class LayerRemovalComposerTest
                 true,
                 true,
                 [
-                    'x/other' => '^9.0',
                     'x/dev' => '^1.0',
+                    'x/other' => '^9.0',
                 ],
                 true,
             ],
             'The changed value must stay and be named, and the new layer must take the place of the old one.',
         );
+    }
+
+    /**
+     * Writes a project with `p/c` installed, whose layers `a` and `b` of two groups each ship a file and give `config`.
+     *
+     * @param string $name Directory of the project, below the temporary directory.
+     * @param string $first Value the layer `a` gives `config.foo`, as JSON.
+     * @param string $second Member the layer `b` gives `config`, as JSON.
+     *
+     * @return InspectionProject Builder of the project.
+     */
+    private function clashing(string $name, string $first, string $second): InspectionProject
+    {
+        mkdir("{$this->tempDir}/{$name}");
+
+        return (new InspectionProject("{$this->tempDir}/{$name}"))
+            ->file(
+                'composer.json',
+                self::ROOT,
+            )
+            ->installed(['p/c' => '1.0.0'])
+            ->file(
+                'vendor/p/c/a.txt',
+                "a\n",
+            )
+            ->file(
+                'vendor/p/c/b.txt',
+                "b\n",
+            )
+            ->file(
+                'vendor/p/c/composer.json',
+                <<<JSON
+                {
+                    "name": "p/c",
+                    "extra": {
+                        "scaffold": {
+                            "layers": {
+                                "a": {"group": "g1", "copy": ["a.txt"], "composer": {"config": {"foo": {$first}}}},
+                                "b": {"group": "g2", "copy": ["b.txt"], "composer": {"config": {{$second}}}}
+                            }
+                        }
+                    }
+                }
+                JSON,
+            );
     }
 
     /**

@@ -195,6 +195,71 @@ final class LayerSelectionRoutesProvider
 
             JSON,
         ];
+        yield 'separate calls with sort-packages' => [
+            [
+                [
+                    'add',
+                    ['nginx'],
+                ],
+                [
+                    'add',
+                    ['xdebug'],
+                ],
+                [
+                    'add',
+                    ['vscode'],
+                ],
+            ],
+            <<<JSON
+            {
+                "name": "app/app",
+                "require-dev": {
+                    "z/own": "^1.0"
+                },
+                "config": {
+                    "sort-packages": true
+                }
+            }
+
+            JSON,
+        ];
+        yield 'round trip through remove with sort-packages' => [
+            [
+                [
+                    'add',
+                    [
+                        'nginx',
+                        'xdebug',
+                        'vscode',
+                        'tailwind',
+                    ],
+                ],
+                [
+                    'remove',
+                    ['xdebug'],
+                ],
+                [
+                    'remove',
+                    ['tailwind'],
+                ],
+                [
+                    'add',
+                    ['xdebug'],
+                ],
+            ],
+            <<<JSON
+            {
+                "name": "app/app",
+                "require-dev": {
+                    "z/own": "^1.0"
+                },
+                "config": {
+                    "sort-packages": true
+                }
+            }
+
+            JSON,
+        ];
     }
 
     /**

@@ -186,6 +186,84 @@ final class ContributionRecordProvider
     }
 
     /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function sortedPackages(): iterable
+    {
+        yield 'sort-packages, platform packages by kind and the others by natural order' => [
+            <<<JSON
+            {
+                "config": {"sort-packages": true},
+                "require": {"php": "^8.1", "zzz/last": "^1.0"}
+            }
+            JSON,
+            <<<JSON
+            {
+                "require": {
+                    "x/pkg10": "*",
+                    "composer-plugin-api": "^2.0",
+                    "lib-pcre": "*",
+                    "x/pkg9": "*",
+                    "ext-json": "*",
+                    "hhvm": "*",
+                    "phpunit/phpunit": "^10.0",
+                    "vendor/php": "*",
+                    "0x/pkg": "*",
+                    "composer": "^2.0",
+                    "php-64bit": "*",
+                    "composer-runtime-api": "^2.0",
+                    "ext-mbstring": "*"
+                }
+            }
+            JSON,
+            <<<JSON
+            {
+                "config": {
+                    "sort-packages": true
+                },
+                "require": {
+                    "php": "^8.1",
+                    "php-64bit": "*",
+                    "hhvm": "*",
+                    "ext-json": "*",
+                    "ext-mbstring": "*",
+                    "lib-pcre": "*",
+                    "composer": "^2.0",
+                    "composer-plugin-api": "^2.0",
+                    "composer-runtime-api": "^2.0",
+                    "0x/pkg": "*",
+                    "phpunit/phpunit": "^10.0",
+                    "vendor/php": "*",
+                    "x/pkg9": "*",
+                    "x/pkg10": "*",
+                    "zzz/last": "^1.0"
+                }
+            }
+            JSON,
+        ];
+        yield 'sort-packages turned off' => [
+            '{"config": {"sort-packages": false}, "require": {"zzz/last": "^1.0"}}',
+            '{"require": {"aaa/first": "^1.0"}}',
+            <<<JSON
+            {
+                "config": {
+                    "sort-packages": false
+                },
+                "require": {
+                    "zzz/last": "^1.0",
+                    "aaa/first": "^1.0"
+                }
+            }
+            JSON,
+        ];
+        yield 'sort-packages and no package added' => [
+            '{"config":{"sort-packages":true},"require":{"b/b":"^1.0","a/a":"^1.0"},"scripts":{"a":"b"}}',
+            '{"require": {"a/a": "^1.0"}, "scripts": {"a": "b"}}',
+            '{"config":{"sort-packages":true},"require":{"b/b":"^1.0","a/a":"^1.0"},"scripts":{"a":"b"}}',
+        ];
+    }
+
+    /**
      * @return iterable<string, array{string, string, array<string, string>, string, list<string>, string|null}>
      */
     public static function takenBack(): iterable

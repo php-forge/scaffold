@@ -23,4 +23,59 @@ final class RemoveServiceProvider
             ['extra' => ['scaffold' => ['auto' => true]]],
         ];
     }
+
+    /**
+     * @return iterable<string, array{string, string, string, string}>
+     */
+    public static function releasedClashes(): iterable
+    {
+        yield 'scalar and object, second layer dropped' => [
+            '"bar"',
+            '{"x": true}',
+            'b',
+            'a',
+        ];
+        yield 'scalar and object, first layer dropped' => [
+            '"bar"',
+            '{"x": true}',
+            'a',
+            'b',
+        ];
+        yield 'object and scalar, second layer dropped' => [
+            '{"x": true}',
+            '"bar"',
+            'b',
+            'a',
+        ];
+        yield 'object and scalar, first layer dropped' => [
+            '{"x": true}',
+            '"bar"',
+            'a',
+            'b',
+        ];
+        yield 'two scalars, second layer dropped' => [
+            '"bar"',
+            '"baz"',
+            'b',
+            'a',
+        ];
+        yield 'two scalars, first layer dropped' => [
+            '"bar"',
+            '"baz"',
+            'a',
+            'b',
+        ];
+        yield 'list and scalar, second layer dropped' => [
+            '["x"]',
+            '"bar"',
+            'b',
+            'a',
+        ];
+        yield 'list and scalar, first layer dropped' => [
+            '["x"]',
+            '"bar"',
+            'a',
+            'b',
+        ];
+    }
 }

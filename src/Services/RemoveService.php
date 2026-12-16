@@ -316,7 +316,7 @@ final class RemoveService
 
             return [
                 'keep' => $keep,
-                'contributions' => $loader->parts($next, $root, $selected)[$layer] ?? new stdClass(),
+                'contributions' => $loader->parts($next, $root, [$layer])[$layer] ?? new stdClass(),
                 'kept' => $kept,
                 // Recorded as `add` records the layers that stay.
                 'parts' => count($keep) > 1 ? $loader->parts($next, $root, $keep) : ['' => $kept],

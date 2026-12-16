@@ -607,8 +607,9 @@ final class LayerSelectionRoutesTest
     /**
      * Writes a project with `p/rt` installed: a provider whose body declares scripts and adds to `.gitignore`, with
      * the layers `nginx` and `frankenphp` of the group `runtime`, `xdebug` of `debug` that requires a runtime and
-     * declares a script of its own, `vscode` of `ide`, and `tailwind` of `css`; and with `p/plain` and `p/other`
-     * installed, two providers without layers that add to `.gitignore` and prepend to `header.txt`.
+     * declares a script and a development requirement, `vscode` of `ide` with a development requirement, and
+     * `tailwind` of `css`; and with `p/plain` and `p/other` installed, two providers without layers that add to
+     * `.gitignore` and prepend to `header.txt`.
      *
      * @param string $name Directory of the project, below the temporary directory.
      * @param string $composer Root `composer.json` of the project.
@@ -664,7 +665,10 @@ final class LayerSelectionRoutesTest
                                         'debug',
                                         [
                                             'requires-groups' => ['runtime'],
-                                            'composer' => ['scripts' => ['xdebug-serve' => 'php -d xdebug.mode=debug']],
+                                            'composer' => [
+                                                'scripts' => ['xdebug-serve' => 'php -d xdebug.mode=debug'],
+                                                'require-dev' => ['x/xdebug' => '^1.0'],
+                                            ],
                                         ],
                                     ),
                                     'vscode' => $layer(
@@ -673,6 +677,7 @@ final class LayerSelectionRoutesTest
                                         [
                                             'composer' => [
                                                 'scripts' => ['post-update-cmd' => ['php docker/host-user.php', 'code']],
+                                                'require-dev' => ['a/vscode' => '^1.0'],
                                             ],
                                         ],
                                     ),
