@@ -21,7 +21,8 @@ Rules:
 
 - Any other key is rejected, so a typo such as `mode` fails the Composer run instead of silently changing a mode:
   `Manifest contains unknown key "mode". Allowed keys: composer, copy, exclude, extends, layers, merge, modes, remove.`
-  Inside a layer the error names the layer and the keys a layer accepts:
+  The list of an inline manifest also holds the consumer keys `allowed-packages`, `auto`, `ignore`, `layer` and
+  `manifest`. Inside a layer the error names the layer and the keys a layer accepts:
   `Manifest layer "vscode" contains unknown key "mode". Allowed keys: composer, copy, exclude, extends, group, merge, modes, recommended, remove, requires-groups, requires-tools, summary.`
 - Every path and pattern must be relative and must not contain `..` segments; absolute paths, `\` prefixes and Windows
   drive letters are rejected. A path listed in `copy` must exist in the provider.
@@ -182,7 +183,9 @@ laid over it in the order the provider declares them, whatever the order of the 
   `The layers "nginx" and "vscode" declare different values for the pattern ".gitignore" of "modes".`
 - The `composer` sections of the selected layers are merged with the provider and with one another key by key. Two
   layers that give one key different values stop `add`:
-  `The layers "nginx" and "vscode" contribute different values to "scripts.serve" of composer.json.`
+  `The layers "nginx" and "vscode" contribute different values to "scripts.serve" of composer.json.` So do two layers
+  that require one package, one in `require` and the other in `require-dev`:
+  `The layers "nginx" and "vscode" require "acme/runtime" in "require" and in "require-dev" of composer.json; a package is required in one section.`
 - `group` is a non-empty string, and `requires-groups` a list of other groups that some layer of the provider declares;
   a layer that names its own group is rejected:
   `Manifest layer "vscode" requires its own group "ide"; a layer can only require another group.` Like `summary`, both
@@ -289,9 +292,9 @@ external manifest may contain only the manifest keys of the table above.
 ## Inline manifest
 
 The manifest keys can also sit directly under `extra.scaffold` of the provider's `composer.json`. A package that is both
-a provider and a consumer keeps its consumer keys (`allowed-packages`, `auto`) in the same block; they apply only when
-the package is the root project. `php-forge/coding-standard` combines an external manifest with its own consumer
-configuration:
+a provider and a consumer keeps its consumer keys (`allowed-packages`, `auto`, `ignore`, `layer`) in the same block;
+they apply only when the package is the root project. `php-forge/coding-standard` combines an external manifest with its
+own consumer configuration:
 
 ```json
 {
@@ -383,7 +386,7 @@ Install the provider into a scratch project through a path repository and run th
     "repositories": [{ "type": "path", "url": "../baseline", "options": { "symlink": false } }],
     "require-dev": {
         "php-forge/baseline": "@dev",
-        "php-forge/scaffold": "^0.6"
+        "php-forge/scaffold": "^0.7"
     },
     "config": {
         "allow-plugins": { "php-forge/scaffold": true }

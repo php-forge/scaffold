@@ -74,7 +74,8 @@ composer check-dependencies
 
 ## Mutation testing (Infection)
 
-Run mutation testing. Infection runs the `Unit` suite through `testo/bridge-infection`.
+Run mutation testing. Infection runs the `Unit` suite through `testo/bridge-infection`, and needs a coverage driver
+(PCOV or Xdebug) enabled in the PHP CLI configuration.
 
 ```bash
 composer mutation

@@ -35,8 +35,10 @@ Every command except `eject`, `providers` and `add` reads only the providers lis
 allowed on stderr (`[scaffold] "<file>": provider "<name>" is not in extra.scaffold.allowed-packages; skipped.`); `diff`
 and `reapply` then exit with `1` without touching the file. `prune` lists such entries as orphans.
 
-Tables, diffs and summary lines go to stdout; notices, warnings and errors go to stderr, prefixed with `[scaffold]`. On
-an ANSI-capable terminal, diffs are colorized; pass `--no-ansi` for plain output.
+Tables, diffs and summary lines go to stdout; notices, warnings and errors go to stderr, prefixed with `[scaffold]`. The
+notices that go with the plan of `add` and `remove` (the plugin they allow, a value that stays, a requirement that is
+not moved) are the exception: they are on stdout, before the diff. On an ANSI-capable terminal, diffs are colorized;
+pass `--no-ansi` for plain output.
 
 ## status
 
@@ -182,16 +184,17 @@ vendor/bin/scaffold reapply [<file>] [--provider=<name>] [--force] [--merge] [--
 ```
 
 Applies the stubs of the tracked files again and records the new hashes. `<file>` and `--provider` restrict the run to
-one destination or one provider.
+one destination or one provider. Output on the project of the [`status`](#status) example, where every file that is not
+skipped already holds its stub:
 
 ```text
 [scaffold] ".editorconfig" is already up to date.
-[scaffold] Reapplied ".gitattributes".
-[scaffold] Reapplied ".github/linters/.codespellrc".
-[scaffold] Reapplied ".github/linters/.editorconfig-checker.json".
-[scaffold] Reapplied ".github/linters/.markdown-lint.yml".
+[scaffold] ".gitattributes" is already up to date.
+[scaffold] ".github/linters/.codespellrc" is already up to date.
+[scaffold] ".github/linters/.editorconfig-checker.json" is already up to date.
+[scaffold] ".github/linters/.markdown-lint.yml" is already up to date.
 [scaffold] ".gitignore" is already up to date.
-[scaffold] reapply: 4 written, 2 unchanged, 5 skipped (1 orphaned, 1 user-modified, 3 preserve), 0 errors.
+[scaffold] reapply: 0 written, 6 unchanged, 5 skipped (1 orphaned, 1 user-modified, 3 preserve), 0 errors.
 ```
 
 with the skip reasons on stderr:
@@ -206,7 +209,8 @@ with the skip reasons on stderr:
 
 - Without `--force`: `replace` files are rewritten unless they are user-modified or adopted; `append` and `prepend`
   files are merged as on a Composer run; existing `preserve` files and ejected files are skipped. A file whose bytes do
-  not change, with or without `--force`, is reported as already up to date and counted as unchanged.
+  not change, with or without `--force`, is reported as already up to date and counted as unchanged; one that changes is
+  reported as `[scaffold] Reapplied "<file>".` and counted as written.
 - With `--force`: every matching file is rewritten from its stub, user-modified, adopted, `preserve`, `append`,
   `prepend` and ejected files included; the `ejected` and `adopted` flags are cleared. Consumer additions to `append`
   and `prepend` files are lost.
@@ -248,6 +252,9 @@ them as after a `git merge`:
 With `--dry-run` nothing is written, and the same case is announced as
 `Merging the provider update into "config/web.php" would leave 1 conflict to resolve.` The merged file keeps its
 permissions.
+
+When the stub did not change since the last apply, there is nothing to merge: the file stays as it is, and `reapply`
+prints `[scaffold] "config/web.php" is user-modified and its provider stub did not change.` and counts it as unchanged.
 
 Scaffold never merges on its own: a Composer run and `sync` keep skipping and reporting the file. After a merge the lock
 records the new stub, so the file is still reported as `modified`, and no longer as a `conflict`.
@@ -442,7 +449,8 @@ vendor/bin/scaffold add acme/starter-runtime --layer=xdebug --yes
   `scaffold-lock.json`, so [`remove`](#remove) can take it back. A value the project already held is not recorded.
 - Packages the provider contributes to `require` or `require-dev` are written, not installed. A package the project
   already requires stays where it is, with its constraint, also when the provider asks for it in the other section.
-  After the sync `add` names the packages that are new, and the next step is yours:
+  After the sync `add` names the packages that are new on stderr, each one once, also when the provider asks for it in
+  `require` and in `require-dev`, and the next step is yours:
 
   ```text
   [scaffold] composer.json requires new packages (acme/runtime, acme/debug); run "composer update" to install them.
@@ -452,6 +460,13 @@ vendor/bin/scaffold add acme/starter-runtime --layer=xdebug --yes
 
   ```text
   [scaffold] composer.json requires acme/runtime with another constraint; run "composer update acme/runtime" so Composer installs a version that matches it.
+  ```
+
+  A layer that replaces another and no longer requires a package the old one required names it as well, with the update
+  that uninstalls it:
+
+  ```text
+  [scaffold] composer.json no longer requires acme/runtime; run "composer update acme/runtime" so Composer uninstalls what nothing else requires.
   ```
 
 Without `--yes` the command prints the plan and writes nothing:
@@ -477,9 +492,10 @@ $ vendor/bin/scaffold add acme/layer
   the layer it replaces turned it off, so a plugin is never allowed without being shown.
 - With `--yes` the command writes `composer.json`, prints
   `[scaffold] Updated composer.json; run "composer update --lock" so composer.lock matches it.` and then runs `sync`.
-  When the provider adds packages to `require` or `require-dev`, the line is only `[scaffold] Updated composer.json.`: a
-  lock refresh would install nothing, and the last line of the command asks for `composer update` instead. Contributions
-  to `autoload`, `scripts` or `config` take effect on the next Composer run.
+  When the change adds, takes back or gives another constraint to a package in `require` or `require-dev`, the line is
+  only `[scaffold] Updated composer.json.`: a lock refresh would not install or uninstall it, and the last line of the
+  command asks for `composer update` instead. Contributions to `autoload`, `scripts` or `config` take effect on the next
+  Composer run.
 
 `add` exits with `1` when the package is not installed, declares no scaffold manifest, has an invalid manifest, the
 selection breaks a rule of the [layers](providers.md#layers-several-variants-in-one-provider), it extends a provider
@@ -574,11 +590,11 @@ To take another layer of a group, use [`add`](#add): it replaces the layer of th
 drops a layer without a replacement, so it keeps refusing when that would leave the selection invalid.
 
 `remove` exits with `1` when the package is not in `allowed-packages`, another allowed provider extends it (remove that
-one first), another allowed provider is not installed or cannot be read, a layer cannot be dropped as listed above or
-the manifest of its provider cannot be loaded, `composer.json` holds a number beyond the range PHP can represent (it
-could not be written back unchanged), or the sync fails. When the record in `scaffold-lock.json` cannot be updated,
-`remove` writes `composer.json`, and the files it took lines out of, back as they were and syncs nothing, as
-[`add`](#add) does, so the provider stays allowed and `remove` can run again.
+one first), another allowed provider is not installed or cannot be read, `--layer` is given without a name, a layer
+cannot be dropped as listed above or the manifest of its provider cannot be loaded, `composer.json` holds a number
+beyond the range PHP can represent (it could not be written back unchanged), or the sync fails. When the record in
+`scaffold-lock.json` cannot be updated, `remove` writes `composer.json`, and the files it took lines out of, back as
+they were and syncs nothing, as [`add`](#add) does, so the provider stays allowed and `remove` can run again.
 
 ## Typical workflow
 

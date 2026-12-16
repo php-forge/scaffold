@@ -149,7 +149,7 @@ project takes of it, or to the list of layers it takes when the provider puts it
     "require-dev": {
         "php-forge/baseline": "^0.2",
         "php-forge/coding-standard": "^0.3",
-        "php-forge/scaffold": "^0.6"
+        "php-forge/scaffold": "^0.7"
     },
     "config": {
         "allow-plugins": {

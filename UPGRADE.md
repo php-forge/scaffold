@@ -150,12 +150,29 @@ quotes, so the command can be copied as it is: `scaffold eject 'my file.txt' --y
 `scaffold eject my file.txt --yes`. Names without such characters are written as before. A script that matches these
 messages for such names needs the quoted form.
 
+The commands the messages name also perform the step now. Where 0.6 printed `vendor/bin/scaffold add <package>` for an
+extended provider that is not allowed, `vendor/bin/scaffold remove <package>` for a provider another provider extends,
+and `vendor/bin/scaffold` for a run with `auto: false`, 0.7 prints `vendor/bin/scaffold add <package> --yes`,
+`vendor/bin/scaffold remove <package> --yes` and `vendor/bin/scaffold sync`.
+
 ### `add` prints its requirement notices on stderr, and `reapply` reports a manifest that does not load
 
-In 0.6, `add` printed `composer.json requires new packages` and `composer.json requires ... with another constraint` on
-stdout. From 0.7.0 both lines go to stderr, with the other notices. In 0.6, `reapply` said nothing about an allowed
-provider whose manifest could not be loaded and exited with `0`. From 0.7.0 it prints the failure on stderr, as `status`
-and `diff` do, counts it as an error and exits with `1`; it still reapplies the files the lock records.
+In 0.6, `add` printed `composer.json requires new packages` on stdout. From 0.7.0 the line goes to stderr, with the
+other notices, as do the lines `add` prints when it replaces a layer:
+`composer.json requires ... with another constraint` and `composer.json no longer requires ...`. The line also names a
+package once: in 0.6 a package the provider asks for in `require` and in `require-dev` appeared twice in the list.
+
+In 0.6, `reapply` said nothing about an allowed provider whose manifest could not be loaded and exited with `0`. From
+0.7.0 it prints the failure on stderr, as `status` and `diff` do, counts it as an error and exits with `1`; it still
+reapplies the files the lock records.
+
+### `reapply` reports a file whose bytes do not change as already up to date
+
+In 0.6, `reapply` printed `Reapplied "<file>".` and counted the file as written for every `replace` file it wrote from
+its stub, also when the file already held the same bytes. From 0.7.0 such a file is reported as
+`"<file>" is already up to date.` and counted as unchanged, with or without `--force`, as `append` and `prepend` files
+already were and as `reapply --dry-run` shows it. A script that counts the `Reapplied` lines or reads the `written`
+total sees only the files whose content changed.
 
 ### `MergeStrategy` gained `remove()`
 
