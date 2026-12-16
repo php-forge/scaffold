@@ -84,8 +84,8 @@ Lock file "/app/scaffold-lock.json" is not valid: files."./a.txt" must be a rela
 A lock that scaffold wrote passes, also one from 0.2.x without `stub-hash` or from 0.5.1 without `composer`, and the
 keys scaffold does not know are kept as before. A lock written by 0.4.x or earlier for a provider whose manifest spells
 a path with `./` or `//` holds that spelling: run `composer install` with 0.6 once before you upgrade, or write the
-destination and its `source` in their canonical form. 0.6 leaves the `source` of an ejected file as it is: write that
-one by hand. See the [configuration reference](docs/configuration.md#scaffold-lockjson).
+destination and its `source` in their canonical form. 0.6 leaves the entry of an ejected file as it is: write its
+destination and its `source` by hand. See the [configuration reference](docs/configuration.md#scaffold-lockjson).
 
 ### A layer merges its `composer` sections with the provider's
 
