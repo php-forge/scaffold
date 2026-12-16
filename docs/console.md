@@ -88,13 +88,13 @@ Notices on stderr:
   `[scaffold] 3 entries lack stub-hash; run composer install to refresh.`
 - Lock entries of providers that are no longer allowed, and manifests that cannot be loaded.
 - Two selected layers of a provider that give one key of `composer.json` different values, as a provider release can
-  make them, so `add` of that provider stops. The next line names the `remove` that takes the second layer out, or the
-  first when another selected layer requires the group of the second; when each one's group is required, there is no
-  such line:
+  make them, so `add` of that provider stops. The next line names the `remove` that takes one of them out, the second if
+  `remove` accepts it, else the first. It names none when no single layer can go: each one's group is required by
+  another selected layer, or the layers that would stay still clash:
   `[scaffold] Selected layers of "acme/starter-runtime": The layers "nginx" and "vscode" contribute different values to "scripts.serve" of composer.json.`
   `[scaffold] Run "vendor/bin/scaffold remove acme/starter-runtime --layer=vscode --yes" to take the layer "vscode" out of the selection of "acme/starter-runtime".`
-  `diff`, `prune`, `reapply`, `sync` and every Composer run print it too. The files of both layers still apply, and no
-  exit code changes, `--exit-code` included.
+  `diff`, `prune`, `reapply`, `sync`, and `composer install`, `update` and `create-project` unless `extra.scaffold.auto`
+  is `false`, print it too. The files of both layers still apply, and no exit code changes, `--exit-code` included.
 
 `--format=json` prints one JSON document on stdout and nothing else:
 

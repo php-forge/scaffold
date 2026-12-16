@@ -1029,6 +1029,7 @@ final class ScaffoldRunnerTest
      * @param non-empty-list<string> $layers Layers of `p/c` the project selects.
      * @param string $first `composer` section of the layer `a`, as JSON.
      * @param string $second `composer` section of the layer `b`, as JSON.
+     * @param string $third `composer` section of the layer `c`, as JSON.
      * @param array<string, list<string>> $requires Groups each layer requires, keyed by layer name.
      * @param list<string> $expected Expected warnings.
      */
@@ -1037,11 +1038,12 @@ final class ScaffoldRunnerTest
         array $layers,
         string $first,
         string $second,
+        string $third,
         array $requires,
         array $expected,
     ): void {
         (new InspectionProject($this->tempDir))
-            ->layered($first, $second, $requires);
+            ->layered($first, $second, $requires, $third);
 
         $out = new BufferedOutputWriter();
 

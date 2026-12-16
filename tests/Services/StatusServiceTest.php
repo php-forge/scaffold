@@ -286,19 +286,31 @@ final class StatusServiceTest
     }
 
     /**
+     * @param non-empty-list<string> $layers Layers of `p/c` the project selects.
+     * @param string $first `composer` section of the layer `a` after the release, as JSON.
+     * @param string $second `composer` section of the layer `b` after the release, as JSON.
+     * @param string $third `composer` section of the layer `c` after the release, as JSON.
      * @param array<string, list<string>> $requires Groups each layer requires, keyed by layer name.
+     * @param string $conflict Conflict the notice names.
      * @param string $layer Layer the notice names to take out.
      */
     #[DataProvider(StatusServiceProvider::class . '::layerConflicts')]
-    public function layerConflictIsANoticeUntilTheRemoveItNamesRepairsIt(array $requires, string $layer): void
-    {
+    public function layerConflictIsANoticeUntilTheRemoveItNamesRepairsIt(
+        array $layers,
+        string $first,
+        string $second,
+        string $third,
+        array $requires,
+        string $conflict,
+        string $layer,
+    ): void {
         $project = (new InspectionProject($this->tempDir))
-            ->composer(['p/c'], layers: ['p/c' => ['a', 'b']])
-            ->layered('{"config": {"foo": "bar"}}', '{"config": {"other": true}}', $requires);
+            ->composer(['p/c'], layers: ['p/c' => $layers])
+            ->layered('{"config": {"ka": true}}', '{"config": {"kb": true}}', $requires, '{"config": {"kc": true}}');
 
         $project->change(new BufferedOutputWriter(), 'add', 'p/c');
-        // A release of the provider makes the layer `b` give `config.foo` another value.
-        $project->layered('{"config": {"foo": "bar"}}', '{"config": {"foo": {"x": true}}}', $requires);
+        // A release of the provider makes the selected layers give `config.foo` different values.
+        $project->layered($first, $second, $requires, $third);
 
         $before = new BufferedOutputWriter();
         $after = new BufferedOutputWriter();
@@ -317,10 +329,7 @@ final class StatusServiceTest
             ],
             [
                 0,
-                ConsoleMessage::SCAFFOLD_LAYER_CONFLICT->getMessage(
-                    'p/c',
-                    Message::MANIFEST_LAYER_COMPOSER_CONFLICT->getMessage('a', 'b', 'config.foo'),
-                ) . PHP_EOL
+                ConsoleMessage::SCAFFOLD_LAYER_CONFLICT->getMessage('p/c', $conflict) . PHP_EOL
                 . ConsoleMessage::SCAFFOLD_SELECTION_REPAIR->getMessage('p/c', $layer, $layer, 'p/c') . PHP_EOL,
                 0,
                 0,

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Provider;
 
 use Closure;
+use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Tests\Support\InspectionProject;
 
 use function mkdir;
@@ -16,17 +17,67 @@ use function mkdir;
 final class StatusServiceProvider
 {
     /**
-     * @return iterable<string, array{array<string, list<string>>, string}>
+     * @return iterable<string, array{
+     *   non-empty-list<string>,
+     *   string,
+     *   string,
+     *   string,
+     *   array<string, list<string>>,
+     *   string,
+     *   string,
+     * }>
      */
     public static function layerConflicts(): iterable
     {
         yield 'later layer' => [
+            [
+                'a',
+                'b',
+            ],
+            '{"config": {"foo": "bar"}}',
+            '{"config": {"foo": {"x": true}}}',
+            '{}',
             [],
+            Message::MANIFEST_LAYER_COMPOSER_CONFLICT->getMessage('a', 'b', 'config.foo'),
             'b',
         ];
         yield 'earlier layer requiring the group of the later one' => [
+            [
+                'a',
+                'b',
+            ],
+            '{"config": {"foo": "bar"}}',
+            '{"config": {"foo": {"x": true}}}',
+            '{}',
             ['a' => ['g2']],
+            Message::MANIFEST_LAYER_COMPOSER_CONFLICT->getMessage('a', 'b', 'config.foo'),
             'a',
+        ];
+        yield 'three layers, the first one differing' => [
+            [
+                'a',
+                'b',
+                'c',
+            ],
+            '{"config": {"foo": 0}}',
+            '{"config": {"foo": 1}}',
+            '{"config": {"foo": 1}}',
+            [],
+            Message::MANIFEST_LAYER_COMPOSER_CONFLICT->getMessage('a', 'b', 'config.foo'),
+            'a',
+        ];
+        yield 'three layers, the third one differing' => [
+            [
+                'a',
+                'b',
+                'c',
+            ],
+            '{"config": {"foo": 1}}',
+            '{"config": {"foo": 1}}',
+            '{"config": {"foo": 0}}',
+            [],
+            Message::MANIFEST_LAYER_COMPOSER_CONFLICT->getMessage('a', 'c', 'config.foo'),
+            'c',
         ];
     }
 

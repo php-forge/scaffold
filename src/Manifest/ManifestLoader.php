@@ -12,6 +12,7 @@ use RuntimeException;
 use stdClass;
 
 use function array_column;
+use function array_diff_key;
 use function array_filter;
 use function array_flip;
 use function array_intersect_key;
@@ -49,81 +50,44 @@ final readonly class ManifestLoader
      * @param list<string> $layers Layers of the provider the project selects, empty for none.
      *
      * @throws LayerSelectionException when two selected layers conflict and `remove --layer` can drop one of them.
-     * @throws RuntimeException when a provider file is unreadable or invalid, or two layers conflict that neither drops.
+     * @throws RuntimeException when a provider file is unreadable or invalid, or two layers conflict and none can go.
      *
      * @return stdClass Contributions keyed by section, for the sections declared with entries.
      */
     public function contributions(ProviderManifest $manifest, string $packagePath, array $layers = []): stdClass
     {
-        $contributions = new stdClass();
-
         $split = self::split($packagePath, $layers);
+        $merged = self::merge($split);
 
-        // A package one layer requires and another one requires for development would be written in both sections.
-        foreach ($split['require'] ?? [] as $owner => $production) {
-            foreach ($split['require-dev'] ?? [] as $other => $development) {
-                /**
-                 * @var stdClass $production
-                 * @var stdClass $development A non-empty requirement section is an object.
-                 */
-                $shared = array_intersect_key(get_object_vars($production), get_object_vars($development));
+        if ($merged instanceof stdClass) {
+            return $merged;
+        }
 
-                if ($owner !== '' && $other !== '' && $owner !== $other && $shared !== []) {
-                    throw self::conflict(
-                        Message::MANIFEST_LAYER_REQUIREMENT_CONFLICT->getMessage(
-                            $owner,
-                            $other,
-                            (string) array_key_first($shared),
-                        ),
-                        $packagePath,
-                        $layers,
-                        "{$owner}",
-                        "{$other}",
-                    );
-                }
+        [$message, $first, $second] = $merged;
+
+        $declared = JsonMergeStrategy::at(self::exactManifest($packagePath), 'layers');
+
+        foreach ([$second, $first] as $layer) {
+            $group = JsonMergeStrategy::at($declared, $layer, 'group');
+
+            // `remove --layer` refuses a layer whose group another layer requires, or whose drop leaves a conflict.
+            $requiring = array_filter(
+                $layers,
+                static fn(string $other): bool => in_array(
+                    $group,
+                    (array) JsonMergeStrategy::at($declared, $other, 'requires-groups'),
+                    true,
+                ),
+            );
+            $drop = array_flip([$layer]);
+            $rest = array_map(static fn(array $values): array => array_diff_key($values, $drop), $split);
+
+            if ($requiring === [] && self::merge($rest) instanceof stdClass) {
+                throw new LayerSelectionException($message, $layer);
             }
         }
 
-        foreach ($split as $section => $values) {
-            $layered = null;
-            $seen = [];
-
-            foreach ($values as $owner => $value) {
-                if ($owner === '') {
-                    continue;
-                }
-
-                // A key two layers both contribute must hold one value, whichever layer is applied last.
-                foreach ($seen as $earlier => $held) {
-                    $clash = self::clash($held, $value, [$section]);
-
-                    if ($clash !== null) {
-                        throw self::conflict(
-                            Message::MANIFEST_LAYER_COMPOSER_CONFLICT->getMessage(
-                                $earlier,
-                                $owner,
-                                implode('.', $clash),
-                            ),
-                            $packagePath,
-                            $layers,
-                            "{$earlier}",
-                            "{$owner}",
-                        );
-                    }
-                }
-
-                $layered = $seen === [] ? $value : self::combine($layered, $value);
-
-                $seen[$owner] = $value;
-            }
-
-            // The layers win over the provider key by key, as they do over its `modes` and `merge`.
-            $base = $values[''] ?? null;
-
-            $contributions->{$section} = $seen === [] ? $base : self::override($base, $layered);
-        }
-
-        return $contributions;
+        throw new RuntimeException($message);
     }
 
     /**
@@ -365,49 +329,6 @@ final readonly class ManifestLoader
     }
 
     /**
-     * Returns the error for two conflicting layers, naming the one `remove --layer` can drop, the second preferred.
-     *
-     * @param string $message Error message that names both layers.
-     * @param string $packagePath Absolute path to the provider root.
-     * @param list<string> $layers Layers of the provider the project selects.
-     * @param string $first Layer the message names first.
-     * @param string $second Layer the message names second.
-     *
-     * @throws RuntimeException when a provider file is unreadable or invalid.
-     *
-     * @return RuntimeException {@see LayerSelectionException} with the layer to drop, or a plain error when neither is.
-     */
-    private static function conflict(
-        string $message,
-        string $packagePath,
-        array $layers,
-        string $first,
-        string $second,
-    ): RuntimeException {
-        $declared = JsonMergeStrategy::at(self::exactManifest($packagePath), 'layers');
-
-        foreach ([$second, $first] as $layer) {
-            $group = JsonMergeStrategy::at($declared, $layer, 'group');
-
-            // `remove --layer` refuses to drop a layer whose group another selected layer requires.
-            $requiring = array_filter(
-                $layers,
-                static fn(string $other): bool => in_array(
-                    $group,
-                    (array) JsonMergeStrategy::at($declared, $other, 'requires-groups'),
-                    true,
-                ),
-            );
-
-            if ($requiring === []) {
-                return new LayerSelectionException($message, $layer);
-            }
-        }
-
-        return new RuntimeException($message);
-    }
-
-    /**
      * Reads a provider JSON file and decodes it with objects kept apart from lists.
      *
      * @param string $absolutePath Absolute path to the file.
@@ -475,6 +396,80 @@ final readonly class ManifestLoader
         $external = JsonMergeStrategy::at($scaffold, 'manifest');
 
         return is_string($external) ? self::decodeExact("{$packagePath}/{$external}") : $scaffold;
+    }
+
+    /**
+     * Returns what the provider and its layers contribute, or the first conflict between two layers.
+     *
+     * @param array<string, array<array-key, mixed>> $split Values by section and by part, as {@see self::split()}.
+     *
+     * @return array{string, string, string}|stdClass Contributions by section, or the error and the layers it names.
+     */
+    private static function merge(array $split): array|stdClass
+    {
+        $contributions = new stdClass();
+
+        // A package one layer requires and another one requires for development would be written in both sections.
+        foreach ($split['require'] ?? [] as $owner => $production) {
+            foreach ($split['require-dev'] ?? [] as $other => $development) {
+                /**
+                 * @var stdClass $production
+                 * @var stdClass $development A non-empty requirement section is an object.
+                 */
+                $shared = array_intersect_key(get_object_vars($production), get_object_vars($development));
+
+                if ($owner !== '' && $other !== '' && $owner !== $other && $shared !== []) {
+                    return [
+                        Message::MANIFEST_LAYER_REQUIREMENT_CONFLICT->getMessage(
+                            $owner,
+                            $other,
+                            (string) array_key_first($shared),
+                        ),
+                        "{$owner}",
+                        "{$other}",
+                    ];
+                }
+            }
+        }
+
+        foreach ($split as $section => $values) {
+            $layered = null;
+            $seen = [];
+
+            foreach ($values as $owner => $value) {
+                if ($owner === '') {
+                    continue;
+                }
+
+                // A key two layers both contribute must hold one value, whichever layer is applied last.
+                foreach ($seen as $earlier => $held) {
+                    $clash = self::clash($held, $value, [$section]);
+
+                    if ($clash !== null) {
+                        return [
+                            Message::MANIFEST_LAYER_COMPOSER_CONFLICT->getMessage(
+                                $earlier,
+                                $owner,
+                                implode('.', $clash),
+                            ),
+                            "{$earlier}",
+                            "{$owner}",
+                        ];
+                    }
+                }
+
+                $layered = $seen === [] ? $value : self::combine($layered, $value);
+
+                $seen[$owner] = $value;
+            }
+
+            // The layers win over the provider key by key, as they do over its `modes` and `merge`.
+            $base = $values[''] ?? null;
+
+            $contributions->{$section} = $seen === [] ? $base : self::override($base, $layered);
+        }
+
+        return $contributions;
     }
 
     /**

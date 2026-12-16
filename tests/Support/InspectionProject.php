@@ -146,21 +146,23 @@ final readonly class InspectionProject
     }
 
     /**
-     * Installs `p/c`, a provider whose layers `a` (group `g1`) and `b` (group `g2`) ship `a.txt` and `b.txt`.
+     * Installs `p/c`, whose layers `a`, `b` and `c` (groups `g1`, `g2`, `g3`) ship `a.txt`, `b.txt` and `c.txt`.
      *
      * @param string $first `composer` section of the layer `a`, as JSON.
      * @param string $second `composer` section of the layer `b`, as JSON.
      * @param array<string, list<string>> $requires Groups each layer requires, keyed by layer name.
+     * @param string $third `composer` section of the layer `c`, as JSON.
      *
      * @return self Same project.
      */
-    public function layered(string $first, string $second, array $requires = []): self
+    public function layered(string $first, string $second, array $requires = [], string $third = '{}'): self
     {
         $a = json_encode($requires['a'] ?? [], JSON_THROW_ON_ERROR);
         $b = json_encode($requires['b'] ?? [], JSON_THROW_ON_ERROR);
 
         $this->write('vendor/p/c/a.txt', "a\n");
         $this->write('vendor/p/c/b.txt', "b\n");
+        $this->write('vendor/p/c/c.txt', "c\n");
         $this->write(
             'vendor/p/c/composer.json',
             <<<JSON
@@ -170,7 +172,8 @@ final readonly class InspectionProject
                     "scaffold": {
                         "layers": {
                             "a": {"group": "g1", "requires-groups": {$a}, "copy": ["a.txt"], "composer": {$first}},
-                            "b": {"group": "g2", "requires-groups": {$b}, "copy": ["b.txt"], "composer": {$second}}
+                            "b": {"group": "g2", "requires-groups": {$b}, "copy": ["b.txt"], "composer": {$second}},
+                            "c": {"group": "g3", "copy": ["c.txt"], "composer": {$third}}
                         }
                     }
                 }

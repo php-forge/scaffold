@@ -13,7 +13,7 @@ use PHPForge\Scaffold\Exception\Message;
 final class ExpectedStateProvider
 {
     /**
-     * @return iterable<string, array{non-empty-list<string>, string, string, array<string, list<string>>, list<string>}>
+     * @return iterable<string, array{non-empty-list<string>, string, string, string, array<string, list<string>>, list<string>}>
      */
     public static function layerConflicts(): iterable
     {
@@ -28,6 +28,7 @@ final class ExpectedStateProvider
             ],
             '{"config": {"foo": "bar"}}',
             '{"config": {"foo": {"x": true}}}',
+            '{}',
             [],
             [
                 ConsoleMessage::SCAFFOLD_LAYER_CONFLICT->getMessage(
@@ -44,6 +45,7 @@ final class ExpectedStateProvider
             ],
             '{"config": {"foo": "bar"}}',
             '{"config": {"foo": {"x": true}}}',
+            '{}',
             ['a' => ['g2']],
             [
                 ConsoleMessage::SCAFFOLD_LAYER_CONFLICT->getMessage(
@@ -60,10 +62,64 @@ final class ExpectedStateProvider
             ],
             '{"config": {"foo": "bar"}}',
             '{"config": {"foo": {"x": true}}}',
+            '{}',
             [
                 'a' => ['g2'],
                 'b' => ['g1'],
             ],
+            [
+                ConsoleMessage::SCAFFOLD_LAYER_CONFLICT->getMessage(
+                    'p/c',
+                    Message::MANIFEST_LAYER_COMPOSER_CONFLICT->getMessage('a', 'b', 'config.foo'),
+                ),
+            ],
+        ];
+        yield 'three layers, the first one differing' => [
+            [
+                'a',
+                'b',
+                'c',
+            ],
+            '{"config": {"foo": 0}}',
+            '{"config": {"foo": 1}}',
+            '{"config": {"foo": 1}}',
+            [],
+            [
+                ConsoleMessage::SCAFFOLD_LAYER_CONFLICT->getMessage(
+                    'p/c',
+                    Message::MANIFEST_LAYER_COMPOSER_CONFLICT->getMessage('a', 'b', 'config.foo'),
+                ),
+                ConsoleMessage::SCAFFOLD_SELECTION_REPAIR->getMessage('p/c', 'a', 'a', 'p/c'),
+            ],
+        ];
+        yield 'three layers, the third one differing' => [
+            [
+                'a',
+                'b',
+                'c',
+            ],
+            '{"config": {"foo": 1}}',
+            '{"config": {"foo": 1}}',
+            '{"config": {"foo": 0}}',
+            [],
+            [
+                ConsoleMessage::SCAFFOLD_LAYER_CONFLICT->getMessage(
+                    'p/c',
+                    Message::MANIFEST_LAYER_COMPOSER_CONFLICT->getMessage('a', 'c', 'config.foo'),
+                ),
+                ConsoleMessage::SCAFFOLD_SELECTION_REPAIR->getMessage('p/c', 'c', 'c', 'p/c'),
+            ],
+        ];
+        yield 'three layers, each its own value' => [
+            [
+                'a',
+                'b',
+                'c',
+            ],
+            '{"config": {"foo": 0}}',
+            '{"config": {"foo": 1}}',
+            '{"config": {"foo": 2}}',
+            [],
             [
                 ConsoleMessage::SCAFFOLD_LAYER_CONFLICT->getMessage(
                     'p/c',
@@ -78,6 +134,7 @@ final class ExpectedStateProvider
             ],
             '{"require": {"x/y": "^1.0"}}',
             '{"require-dev": {"x/y": "^1.0"}}',
+            '{}',
             [],
             [
                 ConsoleMessage::SCAFFOLD_LAYER_CONFLICT->getMessage(
@@ -94,6 +151,7 @@ final class ExpectedStateProvider
             ],
             $big,
             '{"config": {"other": true}}',
+            '{}',
             [],
             [
                 ConsoleMessage::SCAFFOLD_LAYER_CONFLICT->getMessage(
@@ -106,6 +164,7 @@ final class ExpectedStateProvider
             ['a'],
             $big,
             '{"config": {"other": true}}',
+            '{}',
             [],
             [],
         ];
@@ -113,6 +172,7 @@ final class ExpectedStateProvider
             ['a', 'b'],
             '{"config": {"foo": "bar"}}',
             '{"config": {"other": true}}',
+            '{}',
             [],
             [],
         ];
