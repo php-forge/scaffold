@@ -16,7 +16,6 @@ use function array_diff;
 use function array_diff_key;
 use function array_filter;
 use function array_flip;
-use function array_intersect;
 use function array_is_list;
 use function array_key_exists;
 use function array_keys;
@@ -186,14 +185,12 @@ final class ManifestSchema
 
         foreach ($layers as $layer) {
             if (!array_key_exists($layer, $bodies)) {
-                // Without the layer the rest may lack a group it requires, which `remove` refuses and `add` completes.
-                $rest = array_values(array_intersect($layers, array_map(strval(...), array_keys($bodies))));
-
                 throw new LayerSelectionException(
                     Message::MANIFEST_LAYER_UNKNOWN->getMessage($layer, implode(', ', array_keys($bodies))),
                     $layer,
                     self::replacements($catalog, $layers, array_map(strval(...), array_keys($bodies))),
-                    self::completions($catalog, array_combine(array_map($catalog->group(...), $rest), $rest)),
+                    // Without the layer the rest may lack a group it requires: `remove` refuses, `add` completes.
+                    self::completions($catalog, array_combine(array_map($catalog->group(...), $layers), $layers)),
                 );
             }
         }
