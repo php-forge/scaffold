@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix!: `add` prints its requirement notices on stderr, and `reapply` reports a provider whose manifest does not load and exits with `1`.
 - refactor: inline single-use methods and merge twin helpers in `src/`, with no behaviour change.
 - docs: trim the docblocks of `src/` to one sentence and one line per tag, and correct four stale ones.
+- fix!: `add` names a new package once, and `reapply` reports a file whose bytes do not change as already up to date, counted as unchanged.
 
 ## 0.6.0 December 09, 2026
 

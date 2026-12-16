@@ -169,8 +169,8 @@ final class ReapplyServiceTest
         Assert::same(
             $out->stdoutBuffer,
             ConsoleMessage::REAPPLY_ALREADY_UP_TO_DATE->getMessage('.env.dist') . PHP_EOL
-            . ConsoleMessage::REAPPLY_APPLIED->getMessage('config/params.php') . PHP_EOL
-            . ExpectedSummary::reapply(1, 1, 0, 0) . PHP_EOL,
+            . ConsoleMessage::REAPPLY_ALREADY_UP_TO_DATE->getMessage('config/params.php') . PHP_EOL
+            . ExpectedSummary::reapply(0, 2, 0, 0) . PHP_EOL,
             'Iteration must continue to the replace entry.',
         );
     }
@@ -301,8 +301,8 @@ final class ReapplyServiceTest
         );
         Assert::same(
             $out->stdoutBuffer,
-            ConsoleMessage::REAPPLY_APPLIED->getMessage('top.txt') . PHP_EOL
-            . ExpectedSummary::reapply(1, 0, 0, 1) . PHP_EOL,
+            ConsoleMessage::REAPPLY_ALREADY_UP_TO_DATE->getMessage('top.txt') . PHP_EOL
+            . ExpectedSummary::reapply(0, 1, 0, 1) . PHP_EOL,
             'Next entry must still be reapplied.',
         );
     }
@@ -323,8 +323,8 @@ final class ReapplyServiceTest
 
         Assert::same(
             $out->stdoutBuffer,
-            ConsoleMessage::REAPPLY_APPLIED->getMessage('b.txt') . PHP_EOL
-            . ExpectedSummary::reapply(1, 0, 0, 0) . PHP_EOL,
+            ConsoleMessage::REAPPLY_ALREADY_UP_TO_DATE->getMessage('b.txt') . PHP_EOL
+            . ExpectedSummary::reapply(0, 1, 0, 0) . PHP_EOL,
             "Only 'b.txt' must be reapplied.",
         );
     }
@@ -416,8 +416,8 @@ final class ReapplyServiceTest
             [
                 1,
                 Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage('p/b', PhpMessageHelper::jsonError('{broken')) . PHP_EOL,
-                ConsoleMessage::REAPPLY_APPLIED->getMessage('a.txt') . PHP_EOL
-                . ExpectedSummary::reapply(1, 0, 0, 1) . PHP_EOL,
+                ConsoleMessage::REAPPLY_ALREADY_UP_TO_DATE->getMessage('a.txt') . PHP_EOL
+                . ExpectedSummary::reapply(0, 1, 0, 1) . PHP_EOL,
             ],
             'The manifest failure must be reported and counted as an error.',
         );
@@ -438,6 +438,31 @@ final class ReapplyServiceTest
             file_get_contents("{$this->tempDir}/config.json"),
             "{\"layer\": true}\n",
             'The file must be a copy of the stub of its recorded provider.',
+        );
+    }
+
+    public function forcedEjectedEntryWithTheBytesOfTheStubIsUpToDateAndClearsTheFlag(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/a'])
+            ->provider('p/a', ['config/params.php' => "stub\n"])
+            ->file('config/params.php', "stub\n")
+            ->track('config/params.php', 'p/a', extra: ['ejected' => true]);
+
+        $out = new BufferedOutputWriter();
+
+        $this->reapply($project, $out, 'config/params.php', force: true);
+
+        Assert::same(
+            $out->stdoutBuffer,
+            ConsoleMessage::REAPPLY_ALREADY_UP_TO_DATE->getMessage('config/params.php') . PHP_EOL
+            . ExpectedSummary::reapply(0, 1, 0, 0) . PHP_EOL,
+            "A file whose bytes do not change must be counted as 'unchanged'.",
+        );
+        Assert::same(
+            $project->lock()->read()['files']['config/params.php'] ?? null,
+            self::writtenEntry('config/params.php', "stub\n"),
+            "Force must clear 'ejected'.",
         );
     }
 
@@ -594,8 +619,8 @@ final class ReapplyServiceTest
         );
         Assert::same(
             $out->stdoutBuffer,
-            ConsoleMessage::REAPPLY_APPLIED->getMessage('second.txt') . PHP_EOL
-            . ExpectedSummary::reapply(1, 0, 0, 1) . PHP_EOL,
+            ConsoleMessage::REAPPLY_ALREADY_UP_TO_DATE->getMessage('second.txt') . PHP_EOL
+            . ExpectedSummary::reapply(0, 1, 0, 1) . PHP_EOL,
             "'second.txt' must still be reapplied.",
         );
     }
@@ -635,8 +660,8 @@ final class ReapplyServiceTest
         );
         Assert::same(
             $out->stdoutBuffer,
-            ConsoleMessage::REAPPLY_APPLIED->getMessage('second.txt') . PHP_EOL
-            . ExpectedSummary::reapply(1, 0, 0, 1) . PHP_EOL,
+            ConsoleMessage::REAPPLY_ALREADY_UP_TO_DATE->getMessage('second.txt') . PHP_EOL
+            . ExpectedSummary::reapply(0, 1, 0, 1) . PHP_EOL,
             "'second.txt' must still be reapplied.",
         );
     }
@@ -763,8 +788,8 @@ final class ReapplyServiceTest
         );
         Assert::same(
             $out->stdoutBuffer,
-            ConsoleMessage::REAPPLY_APPLIED->getMessage('second.txt') . PHP_EOL
-            . ExpectedSummary::reapply(1, 0, 0, 2) . PHP_EOL,
+            ConsoleMessage::REAPPLY_ALREADY_UP_TO_DATE->getMessage('second.txt') . PHP_EOL
+            . ExpectedSummary::reapply(0, 1, 0, 2) . PHP_EOL,
             "'second.txt' must still be reapplied.",
         );
     }
@@ -873,8 +898,8 @@ final class ReapplyServiceTest
         );
         Assert::same(
             $out->stdoutBuffer,
-            ConsoleMessage::REAPPLY_APPLIED->getMessage('config/params.php') . PHP_EOL
-            . ExpectedSummary::reapply(1, 0, 1, 0, 'preserve') . PHP_EOL,
+            ConsoleMessage::REAPPLY_ALREADY_UP_TO_DATE->getMessage('config/params.php') . PHP_EOL
+            . ExpectedSummary::reapply(0, 1, 1, 0, 'preserve') . PHP_EOL,
             'Next entry must still be reapplied.',
         );
         FileAssert::contentSame(
@@ -1185,8 +1210,8 @@ final class ReapplyServiceTest
         );
         Assert::same(
             $out->stdoutBuffer,
-            ConsoleMessage::REAPPLY_APPLIED->getMessage('second.txt') . PHP_EOL
-            . ExpectedSummary::reapply(1, 0, 0, 1) . PHP_EOL,
+            ConsoleMessage::REAPPLY_ALREADY_UP_TO_DATE->getMessage('second.txt') . PHP_EOL
+            . ExpectedSummary::reapply(0, 1, 0, 1) . PHP_EOL,
             "'second.txt' must still be reapplied.",
         );
     }
@@ -1334,8 +1359,8 @@ final class ReapplyServiceTest
         );
         Assert::same(
             $out->stdoutBuffer,
-            ConsoleMessage::REAPPLY_APPLIED->getMessage('config/web.php') . PHP_EOL
-            . ExpectedSummary::reapply(1, 0, 1, 0, 'user-modified') . PHP_EOL,
+            ConsoleMessage::REAPPLY_ALREADY_UP_TO_DATE->getMessage('config/web.php') . PHP_EOL
+            . ExpectedSummary::reapply(0, 1, 1, 0, 'user-modified') . PHP_EOL,
             'Next entry must still be reapplied.',
         );
         FileAssert::contentSame(

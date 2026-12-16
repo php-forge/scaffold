@@ -610,7 +610,7 @@ final class ReapplyService
     }
 
     /**
-     * Overwrites the destination with its stub through the `replace` mode and reports the write.
+     * Overwrites the destination with its stub through the `replace` mode and reports whether its bytes changed.
      *
      * @param FileApplier $applier Applier that validates the mapping and reports the mode warning on stderr.
      * @param FileMapping $mapping Mapping of the entry.
@@ -640,20 +640,27 @@ final class ReapplyService
             default => new PrependMode(true),
         };
 
-        // Passing the current hash lets the stub overwrite the file without a warning.
-        $result = $applier->apply(
-            $mapping,
-            $projectRoot,
-            $mode,
-            file_exists($destPath) ? Hasher::hash($destPath) : null,
-        );
+        $hash = file_exists($destPath) ? Hasher::hash($destPath) : null;
 
-        $summary->written++;
+        // Passing the current hash lets the stub overwrite the file without a warning.
+        $result = $applier->apply($mapping, $projectRoot, $mode, $hash);
+
         $this->rewritten[] = $mapping->destination;
 
-        $out->writeStdout(
-            Message::REAPPLY_APPLIED->getMessage($mapping->destination),
-        );
+        // A file the write leaves with the bytes it had is up to date, as a merged one is.
+        if ($result->newHash === $hash) {
+            $out->writeStdout(
+                Message::REAPPLY_ALREADY_UP_TO_DATE->getMessage($mapping->destination),
+            );
+
+            $summary->unchanged++;
+        } else {
+            $out->writeStdout(
+                Message::REAPPLY_APPLIED->getMessage($mapping->destination),
+            );
+
+            $summary->written++;
+        }
 
         // A copy of the stub has the hash of the stub; a stacked entry records the hash over all its stubs.
         return self::entry($entry, $result->newHash, $mapping->stack === [] ? $result->newHash : Stub::hash($mapping));
