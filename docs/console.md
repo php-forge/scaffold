@@ -218,10 +218,10 @@ with the skip reasons on stderr:
 - `--dry-run` prints the diff of every file that would change, as `diff` does, and writes nothing. With `--exit-code`, a
   dry run exits with `1` when any file would change.
 
-`reapply` exits with `1` when `<file>` or `--provider` matches no tracked file, or when an entry is skipped for an error
-(unsafe entry, provider not allowed, missing stub, read, hash or write failure, or a merge git cannot do). Skips for
-user-modified, `preserve`, ejected and orphaned files are not errors, and neither is a merge that leaves conflict
-markers.
+`reapply` exits with `1` when `<file>` or `--provider` matches no tracked file, when a provider manifest cannot be
+loaded, or when an entry is skipped for an error (unsafe entry, provider not allowed, missing stub, read, hash or write
+failure, or a merge git cannot do). Skips for user-modified, `preserve`, ejected and orphaned files are not errors, and
+neither is a merge that leaves conflict markers.
 
 ### Merging a provider update
 

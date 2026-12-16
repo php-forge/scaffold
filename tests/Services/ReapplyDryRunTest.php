@@ -143,7 +143,11 @@ final class ReapplyDryRunTest
         );
         Assert::same(
             $out->stderrBuffer,
-            ConsoleMessage::REAPPLY_STUB_NOT_FOUND->getMessage(
+            Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage(
+                'p/a',
+                Message::MANIFEST_COPY_ENTRY_NOT_FOUND->getMessage('stubs/list.txt', (string) realpath("{$this->tempDir}/vendor/p/a")),
+            ) . PHP_EOL
+            . ConsoleMessage::REAPPLY_STUB_NOT_FOUND->getMessage(
                 PathResolver::source((string) realpath("{$this->tempDir}/vendor/p/a"), 'stubs/list.txt'),
             ) . PHP_EOL,
             'Missing stub must be reported.',
@@ -151,7 +155,7 @@ final class ReapplyDryRunTest
         Assert::same(
             $out->stdoutBuffer,
             ConsoleMessage::DIFF_NO_CHANGES->getMessage('.gitignore') . PHP_EOL
-            . ExpectedSummary::reapplyDryRun(0, 1, 0, 1) . PHP_EOL,
+            . ExpectedSummary::reapplyDryRun(0, 1, 0, 2) . PHP_EOL,
             'Summary must count both entries.',
         );
     }

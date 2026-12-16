@@ -269,6 +269,20 @@ final class PathValidatorProvider
             ];
         }
 
+        yield 'drive-qualified destination' => [
+            'destination',
+            'C:example.txt',
+            [],
+            [],
+            Message::PATH_ABSOLUTE->getMessage('destination', 'C:example.txt'),
+        ];
+        yield 'drive-qualified source' => [
+            'source',
+            'C:example.txt',
+            [],
+            [],
+            Message::PATH_ABSOLUTE->getMessage('source', 'C:example.txt'),
+        ];
         yield 'destination link escaping the root' => [
             'destination',
             'escape',

@@ -81,10 +81,10 @@ final class MessageProvider
                 Message::LOCK_INVALID,
                 [
                     '/project/scaffold-lock.json',
-                    'files.a.txt.mode',
+                    'files."a.txt".mode',
                     'append, prepend, preserve or replace',
                 ],
-                'Lock file "/project/scaffold-lock.json" is not valid: files.a.txt.mode must be append, prepend, preserve '
+                'Lock file "/project/scaffold-lock.json" is not valid: files."a.txt".mode must be append, prepend, preserve '
                 . 'or replace.',
             ],
             'LOCK_INVALID_JSON' => [
@@ -486,6 +486,14 @@ final class MessageProvider
                 Message::PACKAGE_NOT_ALLOWED,
                 ['p/a'],
                 'Package "p/a" is not authorized to scaffold files. Add it to extra.scaffold.allowed-packages.',
+            ],
+            'PATH_ABSOLUTE' => [
+                Message::PATH_ABSOLUTE,
+                [
+                    'destination',
+                    'C:example.txt',
+                ],
+                'Absolute path is not allowed in destination: "C:example.txt".',
             ],
             'PATH_DIRECTORY_CREATE_FAILED' => [
                 Message::PATH_DIRECTORY_CREATE_FAILED,

@@ -11,8 +11,8 @@ use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
 use function array_column;
-use function array_combine;
 use function array_diff;
+use function array_diff_assoc;
 use function array_diff_key;
 use function array_filter;
 use function array_flip;
@@ -20,6 +20,7 @@ use function array_is_list;
 use function array_key_exists;
 use function array_keys;
 use function array_map;
+use function array_unique;
 use function array_values;
 use function count;
 use function implode;
@@ -190,7 +191,7 @@ final class ManifestSchema
                     $layer,
                     self::replacements($catalog, $layers, array_map(strval(...), array_keys($bodies))),
                     // Without the layer the rest may lack a group it requires: `remove` refuses, `add` completes.
-                    self::completions($catalog, array_combine(array_map($catalog->group(...), $layers), $layers)),
+                    self::completions($catalog, $layers),
                 );
             }
         }
@@ -228,7 +229,7 @@ final class ManifestSchema
                             implode(', ', $catalog->members($group)),
                         ),
                         "{$layer}",
-                        groups: self::completions($catalog, $taken),
+                        groups: self::completions($catalog, $layers),
                     );
                 }
             }
@@ -532,30 +533,36 @@ final class ManifestSchema
     }
 
     /**
-     * Returns the groups a selection lacks and its layers require, each with the layers that complete it: those whose
-     * own required groups the selection holds or gains.
+     * Returns the groups a selection lacks and its layers require, or holds two layers of, each with the layers that
+     * complete it: those whose own required groups the selection holds or gains.
      *
      * @param ProviderLayers $catalog Layers the provider declares.
-     * @param array<array-key, int|string> $taken Selected layer of each group the selection holds, keyed by group.
+     * @param list<string> $layers Layers the project selects.
      *
      * @return array<string, list<string>> Layers of each missing group, in declaration order; empty when a missing group
      * offers no such layer, so no one command completes the selection.
      */
-    private static function completions(ProviderLayers $catalog, array $taken): array
+    private static function completions(ProviderLayers $catalog, array $layers): array
     {
+        $taken = array_map($catalog->group(...), $layers);
         $missing = [];
 
-        foreach ($taken as $layer) {
+        foreach ($layers as $layer) {
             foreach ($catalog->requires[$layer] ?? [] as $group) {
-                if (!array_key_exists($group, $taken)) {
+                if (!in_array($group, $taken, true)) {
                     // Kept as a value too: PHP turns a group named with digits into an integer key.
                     $missing[$group] = $group;
                 }
             }
         }
 
+        // A group that holds two selected layers takes one again; the layers without a group are left as they are.
+        foreach (array_diff(array_diff_assoc($taken, array_unique($taken)), ['']) as $group) {
+            $missing[$group] = $group;
+        }
+
         $groups = [
-            ...array_keys($taken),
+            ...$taken,
             ...$missing,
         ];
 

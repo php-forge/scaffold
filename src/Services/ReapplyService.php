@@ -19,6 +19,7 @@ use RuntimeException;
 use Throwable;
 
 use function array_filter;
+use function count;
 use function file_exists;
 use function is_file;
 
@@ -70,9 +71,10 @@ final class ReapplyService
      * @throws RuntimeException when the lock file cannot be read or written, or the base of a merged file cannot be
      * stored.
      *
-     * @return int `1` when a filter matches no tracked file or an entry was skipped for an error (unsafe entry,
-     * provider not allowed, missing stub, unknown mode, read, hash or write failure), or with `$dryRun` and `$exitCode`
-     * when any file would change; `0` otherwise, including user-modified, `preserve`, ejected and orphaned skips.
+     * @return int `1` when a filter matches no tracked file, a provider manifest cannot be loaded, or an entry was
+     * skipped for an error (unsafe entry, provider not allowed, missing stub, unknown mode, read, hash or write
+     * failure), or with `$dryRun` and `$exitCode` when any file would change; `0` otherwise, including user-modified,
+     * `preserve`, ejected and orphaned skips.
      */
     public function run(
         ProjectContext $context,
@@ -111,8 +113,14 @@ final class ReapplyService
 
         $expected = ExpectedState::build($context, $data['providers']);
 
+        foreach ($expected->warnings as $warning) {
+            $out->writeStderr($warning);
+        }
+
         $applier = new FileApplier($context->config, new PathValidator(), $out);
         $summary = new ReapplySummary();
+
+        $summary->errors = count($expected->failedProviders());
 
         $updatedFiles = $data['files'];
 
@@ -382,13 +390,7 @@ final class ReapplyService
             return null;
         }
 
-        $resolved = $context->providerRoot($entry['provider'], $providerLock);
-
-        $providerRoot = $resolved['root'];
-
-        if ($resolved['warning'] !== null) {
-            $out->writeStderr($resolved['warning']);
-        }
+        $providerRoot = $context->providerRoot($entry['provider'], $providerLock)['root'];
 
         try {
             $validator->validateDestination($destination, $projectRoot);

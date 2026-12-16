@@ -319,14 +319,14 @@ final class AddService
 
         // `add` never runs Composer, so the packages it has just required are not installed yet.
         if ($required !== []) {
-            $out->writeStdout(
+            $out->writeStderr(
                 Message::ADD_REQUIREMENTS_ADDED->getMessage(implode(', ', $required)),
             );
         }
 
         // Nor are the versions a constraint the new selection gives asks for.
         if ($changed !== []) {
-            $out->writeStdout(
+            $out->writeStderr(
                 Message::ROOT_REQUIREMENTS_CHANGED->getMessage(implode(', ', $changed), Message::arguments(...$changed)),
             );
         }

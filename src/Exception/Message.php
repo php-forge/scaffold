@@ -401,6 +401,11 @@ enum Message: string
         . 'extra.scaffold.allowed-packages.';
 
     /**
+     * Error when a path is absolute.
+     */
+    case PATH_ABSOLUTE = 'Absolute path is not allowed in %s: "%s".';
+
+    /**
      * Error when a directory cannot be created.
      */
     case PATH_DIRECTORY_CREATE_FAILED = 'Could not create directory "%s".';
