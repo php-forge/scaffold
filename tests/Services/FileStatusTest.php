@@ -36,7 +36,7 @@ final class FileStatusTest
         Assert::count(
             FileStatus::cases(),
             9,
-            "Every case must be listed by 'summaryOrder()'.",
+            'No case may be missing from the list.',
         );
     }
 }

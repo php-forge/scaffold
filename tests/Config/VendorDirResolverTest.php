@@ -37,9 +37,6 @@ final class VendorDirResolverTest
      */
     private string|false $originalEnv = false;
 
-    /**
-     * Ensures `COMPOSER` names the manifest that holds `config.vendor-dir`.
-     */
     public function composerEnvNamesTheManifestThatHoldsTheVendorDir(): void
     {
         file_put_contents(
@@ -77,9 +74,6 @@ final class VendorDirResolverTest
         );
     }
 
-    /**
-     * Ensures the default vendor directory drops the trailing separator of the project root.
-     */
     public function defaultFallbackStripsTrailingSeparatorFromProjectRoot(): void
     {
         Assert::same(
@@ -89,9 +83,6 @@ final class VendorDirResolverTest
         );
     }
 
-    /**
-     * Ensures `COMPOSER_VENDOR_DIR` wins over `config.vendor-dir`.
-     */
     public function environmentTakesPriorityOverComposerJson(): void
     {
         file_put_contents(
@@ -108,7 +99,8 @@ final class VendorDirResolverTest
     }
 
     /**
-     * Ensures each `COMPOSER_VENDOR_DIR` value resolves to the expected absolute path.
+     * @param string $value Value of `COMPOSER_VENDOR_DIR`.
+     * @param string $expected Expected absolute path, with `{root}` standing for the project root.
      */
     #[DataProvider(VendorDirResolverProvider::class . '::environmentValues')]
     public function resolvesEnvironmentValue(string $value, string $expected): void
@@ -123,10 +115,9 @@ final class VendorDirResolverTest
     }
 
     /**
-     * Ensures each `config.vendor-dir` setting resolves to the expected absolute path.
-     *
      * @param array<string, mixed> $manifest Content of `composer.json`.
      * @param string $rootSuffix Suffix appended to the project root, such as a trailing separator.
+     * @param string $expected Expected absolute path, with `{root}` standing for the project root.
      */
     #[DataProvider(VendorDirResolverProvider::class . '::manifestSettings')]
     public function resolvesManifestSetting(array $manifest, string $rootSuffix, string $expected): void

@@ -14,12 +14,11 @@ use function implode;
 final class ScaffoldSummary
 {
     /**
-     * Number of `replace` destinations skipped as user-modified although their provider stub changed since the last
-     * apply.
+     * Number of user-modified `replace` destinations skipped although their provider stub changed.
      */
     public int $conflict = 0;
     /**
-     * Number of errors written to the error output: manifests that failed to load and mappings that failed to apply.
+     * Number of errors written to the error output.
      */
     public int $errors = 0;
     /**
@@ -27,7 +26,7 @@ final class ScaffoldSummary
      */
     public int $orphan = 0;
     /**
-     * Number of existing `preserve` destinations kept although their provider stub changed since the last apply.
+     * Number of existing `preserve` destinations kept although their provider stub changed.
      */
     public int $outdated = 0;
     /**
@@ -44,11 +43,9 @@ final class ScaffoldSummary
     public int $written = 0;
 
     /**
-     * Returns the summary line, such as `[scaffold] 3 files written, 8 unchanged, 1 conflict, 1 warning.`, listing the
-     * `outdated`, `conflict`, `orphan`, warning and error counts only when they are not zero.
+     * Returns the summary line, listing the `outdated`, `conflict`, `orphan`, warning and error counts when not zero.
      *
-     * @param string $command Command name inserted after the prefix, such as `sync` for `[scaffold] sync: ...`, or an
-     * empty string for none.
+     * @param string $command Command name inserted after the prefix, such as `sync`, or empty for none.
      *
      * @return string Summary line that starts with `[scaffold]` and ends with a period.
      */
@@ -95,8 +92,7 @@ final class ScaffoldSummary
     }
 
     /**
-     * Returns the summary line of {@see self::format()}, or `null` when nothing was written and nothing needs
-     * attention.
+     * Returns the summary line of {@see self::format()} when something was written or needs attention.
      *
      * @return string|null Summary line, or `null` when every counter except `unchanged` is zero.
      */

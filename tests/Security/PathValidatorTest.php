@@ -33,6 +33,10 @@ final class PathValidatorTest
 {
     use TempDirectoryTrait;
 
+    /**
+     * @param string $composer Value of `COMPOSER`, where `{root}` stands for the project root, or empty to unset it.
+     * @param string $destination Destination path.
+     */
     #[DataProvider(PathValidatorProvider::class . '::freeDestinations')]
     public function acceptsADestinationThatIsNotTheRootManifest(string $composer, string $destination): void
     {
@@ -53,6 +57,7 @@ final class PathValidatorTest
 
     /**
      * @param 'destination'|'source' $kind Validated path kind.
+     * @param string $path Path relative to the root.
      * @param list<string> $directories Directories to create besides the root, relative to the temporary directory.
      * @param array<string, string> $links Symbolic link targets keyed by link path.
      */
@@ -68,6 +73,10 @@ final class PathValidatorTest
         );
     }
 
+    /**
+     * @param string $path Path to canonicalise.
+     * @param string $expected Expected canonical path.
+     */
     #[DataProvider(PathValidatorProvider::class . '::canonicalPaths')]
     public function canonicalDropsEmptyAndDotSegments(string $path, string $expected): void
     {
@@ -78,6 +87,11 @@ final class PathValidatorTest
         );
     }
 
+    /**
+     * @param string $path Path to classify.
+     * @param bool $absolute Whether the path is absolute.
+     * @param bool $traversal Whether the path contains a traversal segment.
+     */
     #[DataProvider(PathValidatorProvider::class . '::paths')]
     public function classifiesAbsoluteAndTraversalPaths(string $path, bool $absolute, bool $traversal): void
     {
@@ -88,6 +102,10 @@ final class PathValidatorTest
         );
     }
 
+    /**
+     * @param string $path Path to normalise.
+     * @param string $expected Expected normalised path.
+     */
     #[DataSet(['.\\public\\css//*.css', 'public/css/*.css'], 'backslash separators')]
     #[DataSet(['./a.txt', 'a.txt'], 'forward slashes')]
     #[DataSet(['\\server\\.\\share', '/server/./share'], 'absolute path is only converted')]
@@ -102,8 +120,10 @@ final class PathValidatorTest
 
     /**
      * @param 'destination'|'source' $kind Validated path kind.
+     * @param string $path Path relative to the root.
      * @param list<string> $directories Directories to create besides the root, relative to the temporary directory.
      * @param array<string, string> $links Symbolic link targets keyed by link path.
+     * @param string $message Expected exception message.
      */
     #[DataProvider(PathValidatorProvider::class . '::rejectedPaths')]
     public function throwRuntimeExceptionForRejectedPath(
@@ -123,6 +143,10 @@ final class PathValidatorTest
         $this->validate($kind, $path);
     }
 
+    /**
+     * @param string $composer Value of `COMPOSER`, where `{root}` stands for the project root, or empty to unset it.
+     * @param string $destination Destination path.
+     */
     #[DataProvider(PathValidatorProvider::class . '::rootManifests')]
     public function throwRuntimeExceptionForTheRootManifest(string $composer, string $destination): void
     {
@@ -144,6 +168,7 @@ final class PathValidatorTest
 
     /**
      * @param 'destination'|'source' $kind Validated path kind.
+     * @param Message $message Expected exception message case.
      */
     #[DataSet(['destination', Message::PATH_PROJECT_ROOT_INACCESSIBLE], 'project root')]
     #[DataSet(['source', Message::PATH_PROVIDER_ROOT_INACCESSIBLE], 'provider root')]
@@ -182,6 +207,8 @@ final class PathValidatorTest
 
     /**
      * Sets the `COMPOSER` environment variable, where `{root}` stands for the project root, or unsets it when empty.
+     *
+     * @param string $composer Value of `COMPOSER`.
      */
     private function composer(string $composer): void
     {
@@ -192,8 +219,7 @@ final class PathValidatorTest
      * Creates the root, the extra directories and the symbolic links, skipping on Windows when links are needed.
      *
      * @param list<string> $directories Directories to create besides the root, relative to the temporary directory.
-     * @param array<string, string> $links Symbolic link targets keyed by link path, both relative to the temporary
-     * directory unless the target starts with `{tmp}`.
+     * @param array<string, string> $links Link targets keyed by link path, with `{tmp}` standing for the temp dir.
      */
     private function seed(array $directories, array $links): void
     {

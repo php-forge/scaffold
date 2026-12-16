@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Provider;
 
 use PHPForge\Scaffold\Console\Message;
-use PHPForge\Scaffold\Tests\Scaffold\PathResolverTest;
 
 /**
- * Data provider for {@see PathResolverTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Scaffold\PathResolver} test cases.
  */
 final class PathResolverProvider
 {

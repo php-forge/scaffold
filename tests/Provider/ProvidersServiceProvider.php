@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Provider;
 
 use PHPForge\Scaffold\Console\Message;
-use PHPForge\Scaffold\Tests\Services\ProvidersServiceTest;
 
 /**
- * Data provider for {@see ProvidersServiceTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Services\ProvidersService} test cases.
  */
 final class ProvidersServiceProvider
 {

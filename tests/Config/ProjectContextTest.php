@@ -27,9 +27,6 @@ final class ProjectContextTest
 {
     use TempDirectoryTrait;
 
-    /**
-     * Ensures the Composer install path outside the vendor directory wins over the lock path without a warning.
-     */
     public function installPathOutsideVendorWinsWithoutWarning(): void
     {
         mkdir("{$this->tempDir}/packages/p-a", 0o777, true);
@@ -66,9 +63,6 @@ final class ProjectContextTest
         );
     }
 
-    /**
-     * Ensures a known installed list decides alone, whatever the provider directories on disk.
-     */
     public function knownInstalledListDecidesWithoutTheDirectory(): void
     {
         mkdir("{$this->tempDir}/vendor/p/b", 0o777, true);
@@ -100,9 +94,6 @@ final class ProjectContextTest
         );
     }
 
-    /**
-     * Ensures a recorded provider path outside the vendor directory is reported and replaced by the default root.
-     */
     public function providersReportARecordedPathOutsideTheVendorDirectory(): void
     {
         mkdir("{$this->tempDir}/vendor/p/a", 0o777, true);
@@ -136,9 +127,6 @@ final class ProjectContextTest
         );
     }
 
-    /**
-     * Ensures allowed packages that are not installed are left out of the providers.
-     */
     public function providersSkipAllowedPackagesThatAreNotInstalled(): void
     {
         mkdir("{$this->tempDir}/vendor/p/a", 0o777, true);
@@ -173,9 +161,6 @@ final class ProjectContextTest
         );
     }
 
-    /**
-     * Ensures a symlinked path repository resolves to its target through `installed.php`.
-     */
     public function symlinkedPathRepositoryResolvesThroughInstalledPhp(): void
     {
         mkdir("{$this->tempDir}/packages/p-a", 0o777, true);
@@ -195,9 +180,6 @@ final class ProjectContextTest
         );
     }
 
-    /**
-     * Ensures an unknown installed list falls back to the lock path and the existing directory.
-     */
     public function unknownInstalledListFallsBackToLockPathAndDirectory(): void
     {
         mkdir("{$this->tempDir}/vendor/p/a", 0o777, true);

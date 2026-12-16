@@ -23,8 +23,8 @@ use function str_replace;
 use const PHP_EOL;
 
 /**
- * Functional tests for the Symfony Console {@see RemoveCommand} wiring the `package` argument, the `--yes` option and the
- * output decoration to the remove service.
+ * Functional tests for the Symfony Console {@see RemoveCommand} wiring the `package` argument, the `--yes` option and
+ * the output decoration to the remove service.
  */
 #[Test]
 final class RemoveCommandTest
@@ -36,10 +36,6 @@ final class RemoveCommandTest
      */
     private string $originalCwd = '';
 
-    /**
-     * Ensures `--layer` without a name fails the command and keeps the provider, instead of removing it as if the
-     * option were left out.
-     */
     public function emptyLayerOptionFailsTheCommandAndKeepsTheProvider(): void
     {
         $before = file_get_contents("{$this->tempDir}/composer.json");
@@ -67,9 +63,6 @@ final class RemoveCommandTest
         );
     }
 
-    /**
-     * Ensures `--layer` reaches the service, so only that layer leaves the selection and the provider stays.
-     */
     public function layerOptionDropsOneLayer(): void
     {
         self::layered(
@@ -98,9 +91,6 @@ final class RemoveCommandTest
         );
     }
 
-    /**
-     * Ensures a package the service rejects fails the command.
-     */
     public function rejectedPackageFailsTheCommand(): void
     {
         $tester = new CommandTester(new RemoveCommand());
@@ -162,10 +152,9 @@ final class RemoveCommandTest
     }
 
     /**
-     * Ensures only `--yes` writes `composer.json`; without it the plan is shown and the file is left untouched, and
-     * the diff is colored only when the output is decorated.
-     *
      * @param array<string, bool> $options Command options.
+     * @param bool $decorated Whether the output is decorated.
+     * @param bool $written Whether `composer.json` is expected to change.
      */
     #[DataSet([[], false, false], 'plan')]
     #[DataSet([[], true, false], 'decorated plan')]
@@ -203,6 +192,9 @@ final class RemoveCommandTest
 
     /**
      * Writes the root `composer.json` and an installed provider `p/l` with the layers `x` and `y` in two groups.
+     *
+     * @param string $root Project root directory.
+     * @param string $composer Content of the root `composer.json`.
      */
     private static function layered(string $root, string $composer): void
     {

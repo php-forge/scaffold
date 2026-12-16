@@ -124,6 +124,13 @@ final class BaseFinderTest
         );
     }
 
+    /**
+     * Returns the hash scaffold records for `$content`.
+     *
+     * @param string $content Content to hash.
+     *
+     * @return string Prefixed SHA-256 hash.
+     */
     private static function hash(string $content): string
     {
         return 'sha256:' . hash('sha256', $content);

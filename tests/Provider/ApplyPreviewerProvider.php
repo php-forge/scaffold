@@ -7,12 +7,12 @@ namespace PHPForge\Scaffold\Tests\Provider;
 use PHPForge\Scaffold\Manifest\FileMode;
 use PHPForge\Scaffold\Merge\MergeStrategyKind;
 use PHPForge\Scaffold\Scaffold\Lock\LockFile;
-use PHPForge\Scaffold\Tests\Services\ApplyPreviewerTest;
 
 use function hash;
 
 /**
- * Data provider for {@see ApplyPreviewerTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Services\ApplyPreviewer} and
+ * {@see \PHPForge\Scaffold\Services\ApplyPreview} test cases.
  *
  * @phpstan-import-type LockEntry from LockFile
  */
@@ -105,6 +105,12 @@ final class ApplyPreviewerProvider
 
     /**
      * Returns the expected preview values keyed by property.
+     *
+     * @param bool $exists Whether the destination exists on disk.
+     * @param string $current Current destination content.
+     * @param string $proposed Proposed destination content.
+     * @param bool $changes Whether applying the entry changes the destination.
+     * @param bool $informational Whether the destination is an existing `preserve` file.
      *
      * @return array<string, bool|string>
      */

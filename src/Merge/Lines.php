@@ -22,11 +22,11 @@ use function substr;
 final class Lines
 {
     /**
-     * Returns the dominant end-of-line sequence: `"\r\n"`, `"\r"`, or `"\n"` (also for content without one).
+     * Returns the end-of-line sequence of the content: `"\r\n"`, else `"\r"`, else `"\n"`.
      *
      * @param string $content Content to inspect.
      *
-     * @return string `"\r\n"` when present, otherwise `"\r"` when present, otherwise `"\n"`.
+     * @return string Sequence found in the content, `"\n"` when it has none.
      */
     public static function detectEol(string $content): string
     {
@@ -70,8 +70,7 @@ final class Lines
      * Rebuilds consumer segments verbatim with inserted lines and appended blocks, each block after one blank line.
      *
      * @param list<array{string, string}> $segments Consumer `[text, terminator]` segments.
-     * @param array<int, list<string>> $insertAfter Lines to insert after the segment with the given index; index `-1`
-     * inserts before the first segment.
+     * @param array<int, list<string>> $insertAfter Lines to insert after the segment of each index, `-1` for the start.
      * @param list<list<string>> $blocks Blocks of lines appended at the end, in order.
      * @param string $eol End-of-line sequence used for inserted lines.
      * @param bool $finalEol Whether the result must end with an end-of-line sequence.
@@ -141,8 +140,7 @@ final class Lines
      *
      * @param string $content Content with any mix of `"\r\n"`, `"\r"` and `"\n"` terminators.
      *
-     * @return list<array{string, string}> `[text, terminator]` pairs; the last terminator is empty when the content
-     * does not end with an end-of-line sequence.
+     * @return list<array{string, string}> `[text, terminator]` pairs, the last terminator empty without a final EOL.
      */
     public static function splitRaw(string $content): array
     {
@@ -159,8 +157,7 @@ final class Lines
                 $chunkEol = "\r\n";
             }
 
-            // Legacy Mac CR terminators inside the chunk produce their own segments; the final piece takes the chunk
-            // terminator, except for the empty piece a trailing terminator leaves behind.
+            // A lone CR inside the chunk ends a segment; the last piece takes the chunk terminator unless it is empty.
             $pieces = explode("\r", $chunk);
             $lastPiece = count($pieces) - 1;
 

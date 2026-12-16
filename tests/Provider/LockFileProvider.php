@@ -5,14 +5,10 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Provider;
 
 use PHPForge\Scaffold\Exception\Message;
-use PHPForge\Scaffold\Tests\Scaffold\Lock\LockFileTest;
 use PHPForge\Scaffold\Tests\Support\PhpMessageHelper;
 
 /**
- * Data provider for {@see LockFileTest} test cases.
- *
- * Provides lock contents that are not valid JSON objects, locks as scaffold writes them, and malformed locks with the
- * key the error names and what it must hold.
+ * Data provider for {@see \PHPForge\Scaffold\Scaffold\Lock\LockFile} test cases.
  */
 final class LockFileProvider
 {

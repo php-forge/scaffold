@@ -23,9 +23,9 @@ use Testo\Test;
 final class ManifestSchemaTest
 {
     /**
-     * Ensures an invalid manifest is rejected with the message naming the offending key or entry.
-     *
      * @param array<mixed> $raw Raw manifest.
+     * @param bool $inline Whether the consumer-side keys may share the block.
+     * @param string $message Expected exception message.
      */
     #[DataProvider(ManifestSchemaProvider::class . '::invalidManifests')]
     public function throwRuntimeExceptionForInvalidManifest(array $raw, bool $inline, string $message): void
@@ -37,9 +37,8 @@ final class ManifestSchemaTest
     }
 
     /**
-     * Ensures a valid manifest is normalised into the typed structure with defaults for the optional keys.
-     *
      * @param array<mixed> $raw Raw manifest.
+     * @param bool $inline Whether the consumer-side keys may share the block.
      * @param array<string, mixed> $expected Validated manifest.
      */
     #[DataProvider(ManifestSchemaProvider::class . '::validManifests')]

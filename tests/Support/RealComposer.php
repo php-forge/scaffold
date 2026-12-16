@@ -63,7 +63,7 @@ final class RealComposer
      * @param string $plugin Absolute path of a snapshot written by {@see self::snapshot()}.
      * @param string $providerVersion Provider fixture release.
      *
-     * @return list<array<string, mixed>>
+     * @return list<array<string, mixed>> Repository definitions.
      */
     public static function repositories(string $plugin, string $providerVersion = '1.0.0'): array
     {
@@ -83,14 +83,11 @@ final class RealComposer
 
     /**
      * Returns the command prefix that runs Composer: `COMPOSER_BINARY`, then `composer.phar` or `composer` on `PATH`,
-     * executed with the current PHP binary, skipping the current test when none is found.
-     *
-     * Call it from the test body, directly or through a helper: a skip thrown from a Testo hook aborts the test
-     * instead.
+     * executed with the current PHP binary, skipping the current test when none is found, so call it from a test body.
      *
      * @throws SkipTest when no Composer binary is found.
      *
-     * @return list<string>
+     * @return list<string> Executable followed by its leading arguments.
      */
     public static function requireCommand(): array
     {
@@ -104,7 +101,7 @@ final class RealComposer
      * {@see self::PLUGIN_VERSION}, plus every plugin requirement whose constraint carries a stability flag, such as
      * `@dev`, because Composer honors stability flags only in the root package.
      *
-     * @return array<string, string>
+     * @return array<string, string> Constraints keyed by package name.
      */
     public static function requirements(): array
     {
@@ -125,6 +122,8 @@ final class RealComposer
      * @param list<string> $arguments Composer arguments, such as `['install']`.
      * @param string $cwd Working directory.
      * @param string $home Absolute path of the `COMPOSER_HOME` directory, created by Composer when missing.
+     *
+     * @return ProcessResult Result of the process.
      */
     public static function run(array $arguments, string $cwd, string $home): ProcessResult
     {
@@ -136,6 +135,8 @@ final class RealComposer
      *
      * @param list<string> $arguments Script path followed by its arguments.
      * @param string $cwd Working directory.
+     *
+     * @return ProcessResult Result of the process.
      */
     public static function runPhp(array $arguments, string $cwd): ProcessResult
     {
@@ -178,6 +179,9 @@ final class RealComposer
 
     /**
      * Copies `$source` to `$destination`, creating the parent directory.
+     *
+     * @param string $source Absolute path of the file to copy.
+     * @param string $destination Absolute path of the copy.
      */
     private static function copyFile(string $source, string $destination): void
     {
@@ -193,7 +197,7 @@ final class RealComposer
      * `vendor/`; a package that this `vendor/` holds as a symlink, such as one installed from a path repository, is
      * linked instead of copied.
      *
-     * @return list<array<string, mixed>>
+     * @return list<array<string, mixed>> Repository definitions.
      */
     private static function dependencies(): array
     {
@@ -241,6 +245,8 @@ final class RealComposer
 
     /**
      * Creates `$path` when it does not exist.
+     *
+     * @param string $path Absolute path of the directory.
      */
     private static function ensureDirectory(string $path): void
     {
@@ -253,7 +259,9 @@ final class RealComposer
      * Returns the environment of a subprocess: the current one, offline, without interaction, Xdebug or audit, with
      * `$home` as `COMPOSER_HOME` when given, and without the variables that redirect Composer.
      *
-     * @return array<string, string>
+     * @param string|null $home `COMPOSER_HOME` of the process, or `null` to keep the inherited one.
+     *
+     * @return array<string, string> Environment variables keyed by name.
      */
     private static function environment(string|null $home): array
     {
@@ -281,7 +289,7 @@ final class RealComposer
     /**
      * Returns the command prefix for the first Composer found, or `null`.
      *
-     * @return list<string>|null
+     * @return list<string>|null Executable followed by its leading arguments, or `null` when none is found.
      */
     private static function locate(): array|null
     {
@@ -307,9 +315,12 @@ final class RealComposer
     /**
      * Returns a path repository that installs `$url` as `$name` at `$version`.
      *
+     * @param string $url Absolute path of the package.
+     * @param string $name Package name.
+     * @param string $version Version the package is installed as.
      * @param bool $symlink Whether to link `$url` instead of copying it.
      *
-     * @return array<string, mixed>
+     * @return array<string, mixed> Repository definition.
      */
     private static function pathRepository(string $url, string $name, string $version, bool $symlink = false): array
     {
@@ -324,7 +335,7 @@ final class RealComposer
      * Returns the package requirements of the plugin, platform requirements such as `php` excluded, read from the
      * `require` section of this `composer.json`.
      *
-     * @return array<string, string>
+     * @return array<string, string> Constraints keyed by package name.
      */
     private static function pluginRequirements(): array
     {
@@ -350,7 +361,9 @@ final class RealComposer
      * Returns the command prefix that executes a Composer file: the file itself on Windows when it is a batch file
      * without a PHP sibling, otherwise the current PHP binary followed by the file.
      *
-     * @return list<string>
+     * @param string $file Absolute path of the Composer file.
+     *
+     * @return list<string> Executable followed by its leading arguments.
      */
     private static function prefix(string $file): array
     {
@@ -375,6 +388,8 @@ final class RealComposer
      * @param list<string> $command Executable followed by its arguments.
      * @param string $cwd Working directory.
      * @param string|null $home `COMPOSER_HOME` of the process, or `null` to keep the inherited one.
+     *
+     * @return ProcessResult Result of the process.
      */
     private static function process(array $command, string $cwd, string|null $home = null): ProcessResult
     {
@@ -410,6 +425,8 @@ final class RealComposer
 
     /**
      * Returns the absolute path of this working tree.
+     *
+     * @return string Absolute path of the project root.
      */
     private static function root(): string
     {

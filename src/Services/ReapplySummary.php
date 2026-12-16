@@ -15,12 +15,11 @@ use function implode;
 final class ReapplySummary
 {
     /**
-     * Number of errors: entries skipped for one, and providers whose manifest failed to load.
+     * Number of entries skipped for an error and of providers whose manifest failed to load.
      */
     public int $errors = 0;
     /**
-     * @var array<string, int> Number of entries skipped without an error, keyed by reason (`ejected`, `orphaned`,
-     * `preserve`, `user-modified`), in first-seen order.
+     * @var array<string, int> Number of entries skipped without an error, by reason, in first-seen order.
      */
     public array $skipped = [];
     /**
@@ -33,8 +32,7 @@ final class ReapplySummary
     public int $written = 0;
 
     /**
-     * Returns the summary line, such as `[scaffold] reapply: 3 written, 7 unchanged, 1 skipped (user-modified), 0
-     * errors.`.
+     * Returns the summary line of the run.
      *
      * @param bool $dryRun Whether the run only previewed the changes.
      *

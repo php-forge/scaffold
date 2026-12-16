@@ -11,8 +11,7 @@ use RuntimeException;
 use function is_dir;
 
 /**
- * Represents the project that the scaffold commands inspect: its root, vendor directory, configuration and installed
- * packages.
+ * Represents the project the scaffold commands inspect: root, vendor directory, configuration and installed packages.
  *
  * @phpstan-import-type LockProvider from LockFile
  */
@@ -34,7 +33,7 @@ final readonly class ProjectContext
     ) {}
 
     /**
-     * Creates the context of the project rooted at `$projectRoot` from its `composer.json` and installed packages.
+     * Creates the context of the project rooted at `$projectRoot`.
      *
      * @param string $projectRoot Absolute path to the project root.
      *
@@ -51,8 +50,7 @@ final readonly class ProjectContext
     }
 
     /**
-     * Returns whether the provider is installed: from the installed packages when known, otherwise from the
-     * existence of its resolved root directory.
+     * Returns whether the provider is installed, by the installed packages when known, else by its root directory.
      *
      * @param string $providerName Provider package name.
      * @param LockProvider|null $providerLock `providers.<name>` entry of `scaffold-lock.json`, or `null` when absent.
@@ -69,14 +67,12 @@ final readonly class ProjectContext
     }
 
     /**
-     * Resolves the root of a provider from its Composer install path, then its lock-recorded path inside the vendor
-     * directory, then `<vendorDir>/<providerName>`.
+     * Resolves the root of a provider from its Composer install path, its lock-recorded path or the vendor directory.
      *
      * @param string $providerName Provider package name.
      * @param LockProvider|null $providerLock `providers.<name>` entry of `scaffold-lock.json`, or `null` when absent.
      *
-     * @return array{root: string, warning: string|null} Provider root, and a warning when the lock-recorded path
-     * resolves outside the vendor directory.
+     * @return array{root: string, warning: string|null} Provider root, and a warning for an unsafe recorded path.
      */
     public function providerRoot(string $providerName, mixed $providerLock = null): array
     {
@@ -93,14 +89,11 @@ final readonly class ProjectContext
     }
 
     /**
-     * Returns the allowed providers that are installed, as descriptors whose `extra` the scaffold core reads from
-     * their `composer.json`.
+     * Returns the allowed providers that are installed.
      *
-     * @param array<string, LockProvider> $lockProviders `providers` map of `scaffold-lock.json`, used for recorded paths
-     * and, when the installed packages are unknown, recorded versions.
+     * @param array<string, LockProvider> $lockProviders `providers` map of `scaffold-lock.json`.
      *
-     * @return array{providers: array<string, ProviderPackage>, warnings: array<string, string>} Providers keyed by name
-     * in `allowed-packages` order, and warnings about provider roots keyed by provider name.
+     * @return array{providers: array<string, ProviderPackage>, warnings: array<string, string>} Providers and warnings.
      */
     public function providers(array $lockProviders): array
     {

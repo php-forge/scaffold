@@ -27,10 +27,6 @@ final class ExpectedStateTest
 {
     use TempDirectoryTrait;
 
-    /**
-     * Ensures a failed provider listed again after the provider that removes a destination counts at its first place,
-     * before the removal, so the destination is taken away from it.
-     */
     public function entryOfAFailedProviderListedAgainAfterTheRemovalIsTakenAway(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -46,10 +42,6 @@ final class ExpectedStateTest
         );
     }
 
-    /**
-     * Ensures a destination recorded for a provider that failed to load is an orphan only when it is taken away from
-     * it: by the project's `ignore` or by the `remove` of a provider that is listed after it and was applied.
-     */
     public function entryTakenAwayFromAFailedProviderIsAnOrphan(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -252,9 +244,6 @@ final class ExpectedStateTest
         );
     }
 
-    /**
-     * Ensures ejected, shipped and failed-provider entries are not orphans, even when the failed provider comes first.
-     */
     public function orphansExcludeEjectedShippedAndFailedProviderEntries(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -349,9 +338,6 @@ final class ExpectedStateTest
         );
     }
 
-    /**
-     * Ensures a provider root outside vendor is reported and the default root still loads the manifest.
-     */
     public function providerRootWarningIsCollected(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -370,9 +356,6 @@ final class ExpectedStateTest
         );
     }
 
-    /**
-     * Ensures a provider listed again counts once, at its first position, though no provider declares `extends`.
-     */
     public function repeatedProviderCountsOnceAtItsFirstPosition(): void
     {
         $project = (new InspectionProject($this->tempDir))

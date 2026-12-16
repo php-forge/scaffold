@@ -23,9 +23,6 @@ use function unlink;
  * Functional tests for the `post-create-project-cmd` flow of {@see EventSubscriber} and its interaction with
  * `post-install-cmd` and `post-update-cmd`.
  *
- * Composer fires `post-create-project-cmd` after one of the other two events during `composer create-project`, so the
- * plugin must apply the scaffold once and never duplicate append or prepend blocks.
- *
  * {@see PostCreateProjectProvider} for test case data providers.
  */
 #[Test]
@@ -34,6 +31,9 @@ final class PostCreateProjectTest
     use ComposerEventHarness;
     use TempDirectoryTrait;
 
+    /**
+     * @param string $event Composer script event that scaffolds the project.
+     */
     #[DataProvider(PostCreateProjectProvider::class . '::scaffoldEvents')]
     public function lockedAppendFileReceivesTheMissingEntryOnce(string $event): void
     {
@@ -82,6 +82,9 @@ final class PostCreateProjectTest
         );
     }
 
+    /**
+     * @param string $event Composer script event that runs before `post-create-project-cmd`.
+     */
     #[DataProvider(PostCreateProjectProvider::class . '::installEvents')]
     public function postCreateProjectDoesNothingAfterAnInstallRun(string $event): void
     {

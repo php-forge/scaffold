@@ -47,8 +47,7 @@ final class StatusCommand extends AbstractScaffoldCommand
      * Prints the status of the tracked files.
      *
      * @param InputInterface $input Input with the `--format` and `--exit-code` options.
-     * @param SymfonyOutputWriter $out Output sink that receives the status table or JSON document and the error
-     * messages.
+     * @param SymfonyOutputWriter $out Output sink that receives the status report and the error messages.
      * @param string $projectRoot Absolute path of the project root.
      *
      * @return int Exit code of {@see StatusService::run()}.

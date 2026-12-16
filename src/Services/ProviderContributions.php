@@ -17,13 +17,12 @@ use function array_search;
 use function get_object_vars;
 
 /**
- * Reads what the providers a project allows contribute to the root `composer.json`, so `add` and `remove` keep the
- * entries another provider still needs.
+ * Reads what the allowed providers contribute to the root `composer.json`, so `add` and `remove` keep shared entries.
  */
 final class ProviderContributions
 {
     /**
-     * Returns the packages that `$after` requires in a section with another constraint than `$before` holds there.
+     * Returns the packages `$after` requires with another constraint than `$before` in the same section.
      *
      * @param mixed $before Decoded `composer.json` before the change.
      * @param mixed $after Decoded `composer.json` after the change.
@@ -57,31 +56,27 @@ final class ProviderContributions
      * Returns what the provider contributes to the root `composer.json`.
      *
      * @param ManifestLoader $loader Loader of the provider files.
-     * @param array{ProviderManifest, string, list<string>}|null $provider Manifest, root and selected layers of the
-     * provider, or `null` when its manifest did not load.
+     * @param array{ProviderManifest, string, list<string>}|null $provider Manifest, root and layers, or `null`.
      *
-     * @return stdClass|null Contributions keyed by section; `null` when the manifest did not load or cannot be read
-     * again.
+     * @return stdClass|null Contributions by section, `null` when the manifest did not load or cannot be read again.
      */
     public static function contributed(ManifestLoader $loader, array|null $provider): stdClass|null
     {
         try {
             return $provider === null ? null : $loader->contributions(...$provider);
         } catch (Throwable) {
-            // A provider file with a number that cannot be read exactly contributes nothing that can be compared.
+            // A provider file with a number that cannot be read exactly contributes nothing comparable.
             return null;
         }
     }
 
     /**
-     * Returns the manifest and the root of every allowed and installed provider that loads; one that does not load is
-     * left out.
+     * Returns the manifest and root of every allowed and installed provider that loads.
      *
      * @param ProjectContext $context Project whose providers are loaded.
      * @param ManifestLoader $loader Loader of the provider manifests.
      *
-     * @return array<string, array{ProviderManifest, string, list<string>}> Manifest, root and selected layers of each
-     * provider, keyed by its name.
+     * @return array<string, array{ProviderManifest, string, list<string>}> Manifest, root and layers by provider name.
      */
     public static function manifests(ProjectContext $context, ManifestLoader $loader): array
     {
@@ -104,7 +99,7 @@ final class ProviderContributions
                     $layers,
                 ];
             } catch (Throwable) {
-                // A provider that cannot be read extends nothing that can be checked, and contributes nothing known.
+                // A provider that cannot be read contributes nothing known.
             }
         }
 
@@ -112,13 +107,12 @@ final class ProviderContributions
     }
 
     /**
-     * Returns the Composer plugins that `$after` allows and `$before` does not, so a change never allows a plugin
-     * without naming it.
+     * Returns the Composer plugins `$after` allows and `$before` does not.
      *
      * @param mixed $before Decoded `composer.json` before the change.
      * @param mixed $after Decoded `composer.json` after the change.
      *
-     * @return list<string> Plugin names, in the order of `config.allow-plugins` in `$after`.
+     * @return list<string> Plugin names in the order of `config.allow-plugins` in `$after`.
      */
     public static function plugins(mixed $before, mixed $after): array
     {
@@ -139,14 +133,11 @@ final class ProviderContributions
     }
 
     /**
-     * Returns the contributions of `$remaining` when every provider in it can be read, or else the name of the first
-     * one that cannot: what it needs is unknown, so nothing may be taken back while it stays so.
+     * Returns the contributions of `$remaining`, or the name of the first provider that cannot be read.
      *
-     * @param array<string, stdClass|null> $remaining Contributions keyed by provider name, as {@see self::remaining()}
-     * returns them.
+     * @param array<string, stdClass|null> $remaining Contributions by provider name, from {@see self::remaining()}.
      *
-     * @return array<string, stdClass>|string Contributions keyed by provider name, or the name of the provider that
-     * cannot be read.
+     * @return array<string, stdClass>|string Contributions by provider name, or the name of an unreadable provider.
      */
     public static function readable(array $remaining): array|string
     {
@@ -157,16 +148,14 @@ final class ProviderContributions
     }
 
     /**
-     * Returns what every other provider the project allows contributes, so the entries they need stay.
+     * Returns what every other allowed provider contributes.
      *
      * @param ProjectContext $context Project whose providers are read.
      * @param ManifestLoader $loader Loader of the provider files.
-     * @param array<string, array{ProviderManifest, string, list<string>}> $manifests Manifest and root of each provider
-     * that loads, keyed by its name.
+     * @param array<string, array{ProviderManifest, string, list<string>}> $manifests Manifest, root and layers by name.
      * @param string $package Composer package name of the provider whose contributions are left out.
      *
-     * @return array<string, stdClass|null> Contributions keyed by provider name, in `allowed-packages` order; `null`
-     * for a provider that is not installed or cannot be read.
+     * @return array<string, stdClass|null> Contributions by provider name, `null` for one not installed or unreadable.
      */
     public static function remaining(
         ProjectContext $context,

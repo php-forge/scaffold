@@ -21,7 +21,7 @@ final readonly class ComposerIoWriter implements OutputWriter
     /**
      * Writes `$message` with {@see \Composer\IO\IOInterface::writeError()}.
      *
-     * @param string $message Message without a trailing newline; the writer appends one.
+     * @param string $message Message without a trailing newline.
      */
     public function writeStderr(string $message): void
     {
@@ -33,7 +33,7 @@ final readonly class ComposerIoWriter implements OutputWriter
     /**
      * Writes `$message` with {@see \Composer\IO\IOInterface::write()}.
      *
-     * @param string $message Message without a trailing newline; the writer appends one.
+     * @param string $message Message without a trailing newline.
      */
     public function writeStdout(string $message): void
     {

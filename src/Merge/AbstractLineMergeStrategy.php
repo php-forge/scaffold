@@ -25,7 +25,7 @@ abstract class AbstractLineMergeStrategy implements MergeStrategy
      *
      * @param list<string> $lines Lines without terminators.
      *
-     * @return array<int, string|null> Identity of each line keyed by its index; `null` for a blank line.
+     * @return array<int, string|null> Identity of each line by index, `null` for a blank line.
      */
     abstract protected function identify(array $lines): array;
 
@@ -35,8 +35,7 @@ abstract class AbstractLineMergeStrategy implements MergeStrategy
      * @param list<string> $provider Provider lines.
      * @param list<string> $consumer Consumer lines without terminators.
      *
-     * @return MergePlan Lines to insert after a consumer line index (`-1` inserts at the top) and blocks to append at
-     * the end; both empty when the consumer already satisfies the provider.
+     * @return MergePlan Lines to insert after a consumer index (`-1` for the top) and blocks to append at the end.
      */
     abstract protected function plan(array $provider, array $consumer): array;
 
@@ -79,14 +78,13 @@ abstract class AbstractLineMergeStrategy implements MergeStrategy
     }
 
     /**
-     * Takes out of the consumer the lines of the provider that no content in `$kept` holds, with the blank line that
-     * separated a block of them from the lines around it.
+     * Takes out of the consumer the provider lines that no content in `$kept` holds.
      *
      * @param string $provider Provider content whose lines are taken out.
      * @param string $consumer Consumer content.
      * @param list<string> $kept Contents whose lines stay.
      *
-     * @return string Consumer content without those lines; `$consumer` itself when it holds none of them.
+     * @return string Consumer content without those lines, `$consumer` itself when it holds none.
      */
     public function remove(string $provider, string $consumer, array $kept): string
     {
@@ -142,8 +140,7 @@ abstract class AbstractLineMergeStrategy implements MergeStrategy
     }
 
     /**
-     * Returns the lines to take out without the comments of each block, between blank lines, that keeps a line of the
-     * consumer, so a line that stays never loses its comment.
+     * Returns the lines to take out, sparing the comments of each block that keeps a consumer line.
      *
      * @param array<int, string|null> $identities Identity of each consumer line, as {@see self::identify()} returns.
      * @param array<int, string|null> $removed Identity of each line to take out, keyed by index.
@@ -178,7 +175,7 @@ abstract class AbstractLineMergeStrategy implements MergeStrategy
     }
 
     /**
-     * Returns the lines to take out once the strategy has looked at the whole document; by default the ones found.
+     * Returns the lines to take out once the whole document is seen, by default the ones found.
      *
      * @param array<int, string|null> $identities Identity of each consumer line, as {@see self::identify()} returns.
      * @param array<int, string|null> $removed Identity of each line the provider alone holds, keyed by index.

@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Provider;
 
-use PHPForge\Scaffold\Tests\Console\DiffColorizerTest;
-
 /**
- * Data provider for {@see DiffColorizerTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Console\DiffColorizer} test cases.
  */
 final class DiffColorizerProvider
 {

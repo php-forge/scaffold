@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Provider;
 
 use PHPForge\Scaffold\Exception\Message;
-use PHPForge\Scaffold\Tests\Merge\JsonMergeStrategyTest;
 use PHPForge\Scaffold\Tests\Support\Fixture;
 
 use function implode;
 use function str_repeat;
 
 /**
- * Data provider for {@see JsonMergeStrategyTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Merge\JsonMergeStrategy} test cases.
  */
 final class JsonMergeStrategyProvider
 {
@@ -322,6 +321,8 @@ final class JsonMergeStrategyProvider
 
     /**
      * Returns the pretty-printed list of two objects nested 260 levels deep that differ only in their innermost value.
+     *
+     * @return string Pretty-printed JSON text.
      */
     private static function deepList(): string
     {

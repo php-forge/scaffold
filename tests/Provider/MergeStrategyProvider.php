@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Provider;
 
-use PHPForge\Scaffold\Tests\Merge\{IniMergeStrategyTest, ListMergeStrategyTest, TextMergeStrategyTest};
 use RuntimeException;
 
 use function file_get_contents;
@@ -13,8 +12,8 @@ use function sprintf;
 use function str_replace;
 
 /**
- * Data provider for {@see IniMergeStrategyTest}, {@see ListMergeStrategyTest} and {@see TextMergeStrategyTest} test
- * cases.
+ * Data provider for {@see \PHPForge\Scaffold\Merge\IniMergeStrategy}, {@see \PHPForge\Scaffold\Merge\ListMergeStrategy}
+ * and {@see \PHPForge\Scaffold\Merge\TextMergeStrategy} test cases.
  */
 final class MergeStrategyProvider
 {

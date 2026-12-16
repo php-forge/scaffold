@@ -5,12 +5,9 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Provider;
 
 use PHPForge\Scaffold\Exception\Message;
-use PHPForge\Scaffold\Tests\Scaffold\ProviderOrderTest;
 
 /**
- * Data provider for {@see ProviderOrderTest} test cases.
- *
- * Provides representative input/output pairs for the `extends` manifest key.
+ * Data provider for {@see \PHPForge\Scaffold\Scaffold\ProviderOrder} test cases.
  */
 final class ProviderOrderProvider
 {

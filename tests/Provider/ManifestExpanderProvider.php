@@ -6,10 +6,9 @@ namespace PHPForge\Scaffold\Tests\Provider;
 
 use PHPForge\Scaffold\Manifest\FileMode;
 use PHPForge\Scaffold\Merge\MergeStrategyKind;
-use PHPForge\Scaffold\Tests\Manifest\ManifestExpanderTest;
 
 /**
- * Data provider for {@see ManifestExpanderTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Manifest\ManifestExpander} test cases.
  */
 final class ManifestExpanderProvider
 {

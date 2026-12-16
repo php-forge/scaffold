@@ -6,12 +6,11 @@ namespace PHPForge\Scaffold\Tests\Provider;
 
 use PHPForge\Scaffold\Console\Message;
 use PHPForge\Scaffold\Exception\Message as ExceptionMessage;
-use PHPForge\Scaffold\Tests\Services\AddServiceTest;
 
 use const PHP_EOL;
 
 /**
- * Data provider for {@see AddServiceTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Services\AddService} test cases.
  */
 final class AddServiceProvider
 {

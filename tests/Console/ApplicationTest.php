@@ -33,9 +33,6 @@ use function ksort;
 #[Covers(Application::class)]
 final class ApplicationTest
 {
-    /**
-     * Ensures the application name is the fixed package name.
-     */
     public function nameIsStable(): void
     {
         Assert::same(
@@ -45,9 +42,6 @@ final class ApplicationTest
         );
     }
 
-    /**
-     * Pins the full command list of the application, the seven scaffold commands plus the Symfony built-ins.
-     */
     public function registersEveryCommand(): void
     {
         $commands = array_map(
@@ -78,9 +72,6 @@ final class ApplicationTest
         );
     }
 
-    /**
-     * Ensures an unknown Composer package falls back to the fixed version.
-     */
     public function resolveVersionFallsBackWhenPackageIsNotInstalled(): void
     {
         Assert::same(
@@ -90,9 +81,6 @@ final class ApplicationTest
         );
     }
 
-    /**
-     * Ensures the application version is the Composer pretty version of the installed package.
-     */
     public function versionIsTheInstalledPrettyVersion(): void
     {
         $prettyVersion = InstalledVersions::getPrettyVersion(Application::NAME);

@@ -22,9 +22,6 @@ use function stream_get_contents;
 #[Covers(ComposerIoWriter::class)]
 final class ComposerIoWriterTest
 {
-    /**
-     * Ensures stdout messages reach `write()` and stderr messages reach `writeError()`.
-     */
     public function routesStdoutToWriteAndStderrToWriteError(): void
     {
         $errors = fopen('php://memory', 'w+');
@@ -47,6 +44,10 @@ final class ComposerIoWriterTest
 
             /**
              * Writes `$messages` to the captured error stream.
+             *
+             * @param string|string[] $messages Message or messages to write.
+             * @param bool $newline Whether to append a newline.
+             * @param int $verbosity Verbosity level of the message.
              */
             public function writeError($messages, bool $newline = true, int $verbosity = self::NORMAL): void
             {

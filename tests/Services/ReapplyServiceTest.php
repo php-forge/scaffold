@@ -330,8 +330,8 @@ final class ReapplyServiceTest
     }
 
     /**
-     * Ensures a file recorded for a provider that is no longer allowed is reapplied from the provider that ships it
-     * now, which becomes its owner.
+     * @param bool $force Whether the reapply is forced.
+     * @param string $content Content of the file when it is reapplied.
      */
     #[DataSet([false, "layer\n"], 'untouched file without force')]
     #[DataSet([true, "mine\n"], 'edited file with force')]
@@ -364,9 +364,6 @@ final class ReapplyServiceTest
         );
     }
 
-    /**
-     * Ensures an allowed provider overridden by a later one loses the file to the current winner.
-     */
     public function fileOfAnOverriddenProviderIsReappliedFromTheWinner(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -390,10 +387,6 @@ final class ReapplyServiceTest
         );
     }
 
-    /**
-     * Ensures a provider whose manifest cannot be loaded keeps its file instead of losing it to the provider that is
-     * left as the winner.
-     */
     public function fileOfAProviderThatFailedToLoadKeepsItsOwner(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -430,10 +423,6 @@ final class ReapplyServiceTest
         );
     }
 
-    /**
-     * Ensures a file recorded as `replace` is still copied from its own stub when its provider now ships it in a merge
-     * mode on top of another provider: the stack belongs to the mode, not to the recorded entry.
-     */
     public function fileRecordedInAnotherModeIsNotReappliedFromTheStack(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -452,10 +441,6 @@ final class ReapplyServiceTest
         );
     }
 
-    /**
-     * Ensures a forced reapply of a file two providers contribute to takes the permissions of the stub of its owner,
-     * as a copy of a single stub does.
-     */
     public function forcedReapplyOfAStackedFileSyncsTheExecutableBit(): void
     {
         if (DIRECTORY_SEPARATOR === '\\') {
@@ -550,9 +535,6 @@ final class ReapplyServiceTest
         );
     }
 
-    /**
-     * Ensures force rewrites an `append` file from its stub, discarding the consumer additions.
-     */
     public function forceRewritesAnAppendFileFromTheStub(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -659,10 +641,6 @@ final class ReapplyServiceTest
         );
     }
 
-    /**
-     * Ensures a file the project ignores is not reapplied although its provider failed to load, which otherwise keeps
-     * the files recorded for it.
-     */
     public function ignoredFileOfAProviderThatFailedToLoadIsNotReapplied(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -691,7 +669,7 @@ final class ReapplyServiceTest
     }
 
     /**
-     * Ensures a merged file that is already up to date still records the provider that owns it now.
+     * @param string $mode Merge mode of the file, 'append' or 'prepend'.
      */
     #[DataSet(['append'], 'append')]
     #[DataSet(['prepend'], 'prepend')]
@@ -720,8 +698,6 @@ final class ReapplyServiceTest
     }
 
     /**
-     * Ensures the merge strategy recorded for a dropped provider is replaced by the one of the current owner.
-     *
      * @param array<string, string> $merge Merge strategies of the current owner, keyed by destination.
      * @param string|null $recorded Merge strategy recorded for the dropped provider, or `null` for none.
      * @param string|null $expected Merge strategy the lock must hold afterwards, or `null` for none.
@@ -1022,10 +998,6 @@ final class ReapplyServiceTest
         );
     }
 
-    /**
-     * Ensures a file that a later provider takes away with `remove` is not reapplied although the provider recorded
-     * for it failed to load.
-     */
     public function removedFileOfAProviderThatFailedToLoadIsNotReapplied(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -1054,6 +1026,9 @@ final class ReapplyServiceTest
         );
     }
 
+    /**
+     * @param string $mode Merge mode of the file, 'append' or 'prepend'.
+     */
     #[DataSet(['append'], 'append')]
     #[DataSet(['prepend'], 'prepend')]
     public function satisfiedMergeFileIsUpToDate(string $mode): void
@@ -1084,7 +1059,7 @@ final class ReapplyServiceTest
     }
 
     /**
-     * Ensures a file that is skipped or only previewed keeps the provider recorded in the lock.
+     * @param bool $dryRun Whether the reapply is a forced dry run instead of a skipped run.
      */
     #[DataSet([false], 'user-modified skip')]
     #[DataSet([true], 'forced dry run')]
@@ -1111,8 +1086,9 @@ final class ReapplyServiceTest
     }
 
     /**
-     * Ensures a file two providers contribute to is reapplied from both stubs: merged into the file without `--force`,
-     * and written from the stubs alone with it, with the recorded strategy and the hash of what the stubs produce.
+     * @param string $mode Merge mode of the stacked file, 'append' or 'prepend'.
+     * @param bool $force Whether the reapply is forced.
+     * @param string $expected Expected content of the file.
      */
     #[DataProvider(ReapplyServiceProvider::class . '::stackedFiles')]
     public function stackedFileIsReappliedFromEveryStub(string $mode, bool $force, string $expected): void
@@ -1139,9 +1115,6 @@ final class ReapplyServiceTest
         );
     }
 
-    /**
-     * Ensures a stub that escapes its provider fails the reapply of the file that stacks on it.
-     */
     public function stackedFileWithAnEscapingStubIsNotReapplied(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -1236,6 +1209,10 @@ final class ReapplyServiceTest
         $this->reapply($project, new BufferedOutputWriter(), force: true);
     }
 
+    /**
+     * @param string $file File filter.
+     * @param string $provider Provider filter.
+     */
     #[DataProvider(ReapplyServiceProvider::class . '::unmatchedFilters')]
     public function unmatchedFilterIsAnError(string $file, string $provider): void
     {
@@ -1370,6 +1347,14 @@ final class ReapplyServiceTest
 
     /**
      * Runs `reapply` over the project without dry run.
+     *
+     * @param InspectionProject $project Project to reapply.
+     * @param BufferedOutputWriter $out Writer that captures the output.
+     * @param string $file File filter, or '' for none.
+     * @param string $provider Provider filter, or '' for none.
+     * @param bool $force Whether to force the run.
+     *
+     * @return int Exit code of the run.
      */
     private function reapply(
         InspectionProject $project,
@@ -1383,6 +1368,9 @@ final class ReapplyServiceTest
 
     /**
      * Returns the lock entry recorded after `$destination` of provider `p/a` was written from a stub with `$stub`.
+     *
+     * @param string $destination Destination of the file.
+     * @param string $stub Content of the stub.
      *
      * @return array<string, string> Expected `replace` lock entry.
      */

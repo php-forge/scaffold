@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Provider;
 
-use PHPForge\Scaffold\Tests\Merge\LinesTest;
-
 /**
- * Data provider for {@see LinesTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Merge\Lines} test cases.
  */
 final class LinesProvider
 {

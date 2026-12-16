@@ -25,8 +25,6 @@ use function symlink;
 /**
  * Unit tests for {@see ReplaceMode} overwriting an existing destination unless the user modified it.
  *
- * The shared mode behavior lives in {@see ModeContractTest}.
- *
  * {@see ModeProvider} for test case data providers.
  */
 #[Test]
@@ -35,6 +33,15 @@ final class ReplaceModeTest
 {
     use TempDirectoryTrait;
 
+    /**
+     * @param string|null $lockHash Hash recorded in the lock, or `null` when none is.
+     * @param string $existing Content of the destination.
+     * @param string $stub Content of the stub.
+     * @param ApplyOutcome $outcome Expected outcome.
+     * @param string $content Expected content of the destination.
+     * @param string $newHash Expected hash of the stub.
+     * @param string|null $warning Expected warning, or `null` when there is none.
+     */
     #[DataProvider(ModeProvider::class . '::replaceDecisions')]
     public function appliesExistingDestinationAgainstLockHash(
         string|null $lockHash,

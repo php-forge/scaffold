@@ -24,9 +24,6 @@ use function sort;
 #[Covers(Message::class)]
 final class MessageTest
 {
-    /**
-     * Ensures every message case has exactly one provider row.
-     */
     public function everyCaseIsPinned(): void
     {
         $pinned = array_map(
@@ -49,9 +46,9 @@ final class MessageTest
     }
 
     /**
-     * Ensures each case renders its pinned literal.
-     *
-     * @param list<int|string> $arguments
+     * @param Message $case Message case under test.
+     * @param list<int|string> $arguments Template arguments of the case.
+     * @param string $expected Expected rendered text.
      */
     #[DataProvider(MessageProvider::class . '::cases')]
     public function rendersThePinnedLiteral(Message $case, array $arguments, string $expected): void

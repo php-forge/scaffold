@@ -26,9 +26,7 @@ use function is_file;
 use const ARRAY_FILTER_USE_BOTH;
 
 /**
- * Rewrites tracked files from their provider stubs; without `force` it merges `append` and `prepend` files and skips
- * ejected, adopted, user-modified and existing `preserve` files; it always skips orphaned files. On request it merges
- * a provider update into a user-modified `replace` file instead of skipping it.
+ * Rewrites tracked files from their provider stubs, skipping the ones scaffold does not own unless forced.
  *
  * @phpstan-import-type LockEntry from LockFile
  * @phpstan-import-type LockProvider from LockFile
@@ -36,13 +34,12 @@ use const ARRAY_FILTER_USE_BOTH;
 final class ReapplyService
 {
     /**
-     * @var array<array-key, string> Stubs of the files merged in the current run, keyed by destination, that become
-     * their stored bases once the lock is written.
+     * @var array<array-key, string> Stubs of the files merged in this run, by destination, to store as bases.
      */
     private array $bases = [];
 
     /**
-     * @var list<string> Destinations written again from their stubs in the current run.
+     * @var list<string> Destinations written again from their stubs in this run.
      */
     private array $rewritten = [];
 
@@ -54,27 +51,20 @@ final class ReapplyService
     public function __construct(private readonly Git $git = new Git()) {}
 
     /**
-     * Reapplies the tracked files that match the filters and records their new hashes in `scaffold-lock.json`, or only
-     * prints what would change with `$dryRun`, ending with a summary line.
+     * Reapplies the tracked files that match the filters, or with `$dryRun` prints what would change.
      *
      * @param ProjectContext $context Project to reapply.
      * @param OutputWriter $out Output sink.
-     * @param string $file Destination path to reapply, or an empty string for every tracked file.
-     * @param string $provider Provider package name to reapply, or an empty string for every provider.
-     * @param bool $force Whether to overwrite every matching file with its stub, including ejected, adopted,
-     * user-modified, `preserve`, `append` and `prepend` files, and to clear the `ejected` and `adopted` flags.
+     * @param string $file Destination path to reapply, empty for every tracked file.
+     * @param string $provider Provider package name to reapply, empty for every provider.
+     * @param bool $force Whether to overwrite every matching file with its stub, clearing `ejected` and `adopted`.
      * @param bool $dryRun Whether to print the diff of every file that would change instead of writing anything.
      * @param bool $exitCode Whether a dry run returns `1` when any file would change.
-     * @param bool $threeWay Whether a user-modified `replace` file whose provider stub changed gets the update merged
-     * in, with conflict markers where both changed the same lines, instead of being skipped. `$force` wins over it.
+     * @param bool $threeWay Whether a user-modified `replace` file gets the provider update merged in, not `$force`.
      *
-     * @throws RuntimeException when the lock file cannot be read or written, or the base of a merged file cannot be
-     * stored.
+     * @throws RuntimeException when the lock file cannot be read or written or a merge base cannot be stored.
      *
-     * @return int `1` when a filter matches no tracked file, a provider manifest cannot be loaded, or an entry was
-     * skipped for an error (unsafe entry, provider not allowed, missing stub, unknown mode, read, hash or write
-     * failure), or with `$dryRun` and `$exitCode` when any file would change; `0` otherwise, including user-modified,
-     * `preserve`, ejected and orphaned skips.
+     * @return int `1` on no match, a failed manifest or an entry skipped for an error, or a change with `$exitCode`.
      */
     public function run(
         ProjectContext $context,
@@ -127,7 +117,7 @@ final class ReapplyService
         $anyUpdated = false;
 
         foreach ($matching as $destination => $recorded) {
-            // A provider whose manifest failed to load keeps its files: without it the winner is only what is left.
+            // A provider whose manifest failed to load keeps its files.
             $entry = $expected->hasFailed($recorded['provider'])
                 ? $recorded
                 : self::currentOwner($recorded, $expected->mapping((string) $destination));
@@ -162,8 +152,7 @@ final class ReapplyService
             }
         }
 
-        // A file written again from its stub is no longer a merged one. Its stored base goes only now: had the lock
-        // write failed, the lock would still record the hash that base has.
+        // A file written again from its stub is no longer a merged one; its base goes only after the lock write.
         foreach ($this->rewritten as $destination) {
             try {
                 BaseStore::remove($projectRoot, $destination);
@@ -188,16 +177,12 @@ final class ReapplyService
     }
 
     /**
-     * Returns the entry as the provider that wins the destination now would record it, so a file whose lock entry
-     * names another provider is reapplied from its current owner: a provider that is no longer allowed loses the file,
-     * and so does an allowed provider that a later one in `allowed-packages` overrides.
+     * Returns the entry as the provider that wins the destination now would record it.
      *
      * @param LockEntry $entry Lock entry of the destination.
-     * @param FileMapping|null $winner Mapping of the allowed provider that wins the destination, or `null` when none
-     * ships it.
+     * @param FileMapping|null $winner Mapping of the allowed provider that wins the destination, `null` when none.
      *
-     * @return LockEntry `$entry` itself when no provider ships the destination or the recorded provider wins it;
-     * otherwise the entry with the provider, source, mode and merge strategy of `$winner`.
+     * @return LockEntry `$entry` when no provider ships the destination or the recorded one wins, else the winner's.
      */
     private static function currentOwner(array $entry, FileMapping|null $winner): array
     {
@@ -253,9 +238,9 @@ final class ReapplyService
      * @param LockEntry $entry Lock entry of the destination.
      * @param string $providerRoot Absolute path to the provider root.
      * @param bool $merge Whether the entry is merged with its `append` or `prepend` mode.
-     * @param list<FileMapping> $stack Mappings of the providers whose stubs are merged before the stub of the entry.
+     * @param list<FileMapping> $stack Mappings whose stubs are merged before the stub of the entry.
      *
-     * @return FileMapping Mapping of the entry, without a merge strategy when it is not merged or none is recorded.
+     * @return FileMapping Mapping of the entry.
      */
     private static function mapping(
         string $destination,
@@ -281,7 +266,7 @@ final class ReapplyService
     }
 
     /**
-     * Runs the `append` or `prepend` mode for a lock entry, reports the outcome, and refreshes the entry `stub-hash`.
+     * Runs the `append` or `prepend` mode for a lock entry and refreshes its `stub-hash`.
      *
      * @param FileMapping $mapping Mapping of the entry.
      * @param LockEntry $entry Lock entry of the destination.
@@ -328,15 +313,13 @@ final class ReapplyService
     }
 
     /**
-     * Reapplies one tracked file, or with `$dryRun` prints what reapplying it would change, and reports why a file
-     * is skipped.
+     * Reapplies one tracked file, or with `$dryRun` prints the change, and reports why a file is skipped.
      *
      * @param string $destination Destination path as recorded in `scaffold-lock.json`.
      * @param LockEntry $entry Lock entry of the destination.
      * @param ProjectContext $context Project the entry belongs to.
-     * @param LockProvider|null $providerLock Lock data recorded for the provider of the entry, or `null` when there is
-     * none.
-     * @param ExpectedState $expected Expected mappings, used to detect orphans and providers that failed to load.
+     * @param LockProvider|null $providerLock Lock data recorded for the provider of the entry, or `null`.
+     * @param ExpectedState $expected Expected mappings of the allowed and installed providers.
      * @param FileApplier $applier Applier that validates a mapping and reports the mode warning on stderr.
      * @param ReapplySummary $summary Run counters, updated in place.
      * @param OutputWriter $out Output sink.
@@ -344,8 +327,7 @@ final class ReapplyService
      * @param bool $dryRun Whether to print the change instead of writing it.
      * @param bool $threeWay Whether to merge the provider update into a user-modified `replace` file.
      *
-     * @return LockEntry|null Entry to record after a write or a merge, also when the file was already up to date, or
-     * `null` when the file is skipped, fails or is only previewed.
+     * @return LockEntry|null Entry to record after a write or a merge, `null` when skipped, failed or previewed.
      */
     private function reapplyEntry(
         string $destination,
@@ -387,8 +369,7 @@ final class ReapplyService
             return self::report($out, $summary, Message::REAPPLY_EJECTED->getMessage($destination), 'ejected');
         }
 
-        // While a provider fails to load, a missing mapping is an orphan only when the destination is taken away from
-        // it by the project's `ignore` or by the `remove` of a later provider.
+        // While a provider fails to load, a missing mapping is an orphan only when `ignore` or `remove` takes it.
         if ($expected->mapping($destination) === null && !$expected->shipsUnknown($destination, $entry['provider'])) {
             return self::report($out, $summary, Message::REAPPLY_ORPHANED->getMessage($destination), 'orphaned');
         }
@@ -420,8 +401,7 @@ final class ReapplyService
         try {
             $winner = $expected->mapping($destination);
 
-            // The stubs of the providers the entry stacks on are part of what it ships, as long as the entry is
-            // recorded in the mode it stacks in: a file recorded as `replace` is still copied from its own stub.
+            // The stubs the entry stacks on are part of what it ships while it is recorded in the mode it stacks in.
             $stacked = $winner !== null
                 && $winner->providerName === $entry['provider']
                 && $winner->mode->value === $entry['mode'];
@@ -435,8 +415,7 @@ final class ReapplyService
             $mapping = self::mapping($destination, $entry, $providerRoot, $merge, $stack);
 
             if (!$merge && !$force && is_file($destPath) && Hasher::modified($destPath, $entry)) {
-                // An adopted file was never written by scaffold and a stacked one has no single stub: neither has a
-                // base to merge from.
+                // An adopted file was never written by scaffold and a stacked one has no single stub: no merge base.
                 if ($threeWay && ($entry['adopted'] ?? false) !== true && $mapping->stack === []) {
                     return $this->threeWay($mapping, $entry, $projectRoot, $destPath, $stubPath, $summary, $out, $dryRun);
                 }
@@ -472,8 +451,7 @@ final class ReapplyService
     }
 
     /**
-     * Reports a file on stderr, counts it as an error or as a skip for `$skip`, and returns `null`, the entry a skipped
-     * or failed file records.
+     * Reports a file on stderr and counts it as an error, or as a skip for `$skip`.
      *
      * @param OutputWriter $out Output sink.
      * @param ReapplySummary $summary Run counters, updated in place.
@@ -498,7 +476,7 @@ final class ReapplyService
     }
 
     /**
-     * Returns the preview of a stub write that a dry run skips.
+     * Returns the preview of a stub write.
      *
      * @param FileMapping $mapping Mapping of the entry.
      * @param string $destPath Absolute path to the destination.
@@ -506,7 +484,7 @@ final class ReapplyService
      *
      * @throws RuntimeException when the destination or the stub cannot be read.
      *
-     * @return ApplyPreview Current destination content and the stub content that the write would copy.
+     * @return ApplyPreview Current destination content and the stub content the write would copy.
      */
     private static function stubPreview(FileMapping $mapping, string $destPath, string $stubPath): ApplyPreview
     {
@@ -530,10 +508,7 @@ final class ReapplyService
     }
 
     /**
-     * Merges the provider update into a user-modified file, or with `$dryRun` prints what the merge would change.
-     *
-     * After a merge the lock records the hash of the stub as the content scaffold wrote, so the file stays
-     * user-modified, and {@see BaseStore} keeps the stub as the base of the next merge, once the lock is written.
+     * Merges the provider update into a user-modified file, or with `$dryRun` prints the change.
      *
      * @param FileMapping $mapping Mapping of the entry.
      * @param LockEntry $entry Lock entry of the destination.
@@ -546,8 +521,7 @@ final class ReapplyService
      *
      * @throws RuntimeException when a file cannot be read, written or hashed, or a directory cannot be created.
      *
-     * @return LockEntry|null Entry to record after a merge, or `null` when the stub did not change, the base is not
-     * found, git cannot merge the file, or the merge is only previewed.
+     * @return LockEntry|null Entry to record after a merge, `null` when nothing is merged or it is previewed.
      */
     private function threeWay(
         FileMapping $mapping,
@@ -614,11 +588,10 @@ final class ReapplyService
 
         $stub = Filesystem::read($stubPath, ExceptionMessage::SERVICE_STUB_UNREADABLE->getMessage($stubPath));
 
-        // written in place, so the file keeps its permissions: a new file would get the default ones.
+        // Written in place, so the file keeps its permissions.
         Filesystem::write($destPath, $merged['content'], ExceptionMessage::MODE_WRITE_FAILED->getMessage($destPath));
 
-        // stored once the lock is written: if that fails, the lock and the stored base still describe each other,
-        // and the next run merges again from the same base.
+        // Stored once the lock is written, so a failed lock write leaves the lock and the base consistent.
         $this->bases[$destination] = $stub;
 
         if ($merged['conflicts'] === 0) {
@@ -660,14 +633,14 @@ final class ReapplyService
         ReapplySummary $summary,
         OutputWriter $out,
     ): array {
-        // A stacked entry has no single stub to copy: its mode writes what every provider ships, from nothing.
+        // A stacked entry has no single stub to copy: its mode writes what every provider ships.
         $mode = match (true) {
             $mapping->stack === [] => new ReplaceMode(),
             $mapping->mode === FileMode::Append => new AppendMode(true),
             default => new PrependMode(true),
         };
 
-        // The destination is pristine or forced: passing its current hash lets the stub overwrite it without warning.
+        // Passing the current hash lets the stub overwrite the file without a warning.
         $result = $applier->apply(
             $mapping,
             $projectRoot,

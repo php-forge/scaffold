@@ -22,9 +22,9 @@ use Testo\Test;
 final class GlobTest
 {
     /**
-     * Ensures a lookup prefers an exact key, then the first matching glob, and yields `null` without a match.
-     *
      * @param array<array-key, MergeStrategyKind> $map Values keyed by glob pattern.
+     * @param string $path Relative path to look up.
+     * @param MergeStrategyKind|null $expected Value of the winning pattern, or `null` without a match.
      */
     #[DataProvider(GlobProvider::class . '::lookups')]
     public function lookupReturnsTheValueOfTheWinningPattern(
@@ -40,7 +40,9 @@ final class GlobTest
     }
 
     /**
-     * Ensures a pattern matches a path exactly when the glob semantics say so.
+     * @param string $pattern Glob pattern.
+     * @param string $path Relative path to match.
+     * @param bool $expected Whether the pattern matches the path.
      */
     #[DataProvider(GlobProvider::class . '::matches')]
     public function matchesFollowsTheGlobSemantics(string $pattern, string $path, bool $expected): void
@@ -53,7 +55,8 @@ final class GlobTest
     }
 
     /**
-     * Ensures a pattern compiles to the expected anchored regex.
+     * @param string $pattern Glob pattern.
+     * @param string $expected Expected anchored regular expression.
      */
     #[DataProvider(GlobProvider::class . '::regexes')]
     public function toRegexCompilesTheAnchoredRegex(string $pattern, string $expected): void

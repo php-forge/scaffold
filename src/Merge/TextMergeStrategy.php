@@ -37,7 +37,7 @@ final class TextMergeStrategy extends AbstractLineMergeStrategy
      * @param list<string> $provider Provider lines.
      * @param list<string> $consumer Consumer lines without terminators.
      *
-     * @return MergePlan No insertions, and one block of missing lines, or no block when the consumer has them all.
+     * @return MergePlan No insertions, and one block of the missing lines unless the consumer has them all.
      */
     protected function plan(array $provider, array $consumer): array
     {

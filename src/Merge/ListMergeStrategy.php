@@ -18,11 +18,11 @@ use function trim;
 final class ListMergeStrategy extends AbstractLineMergeStrategy
 {
     /**
-     * Identifies a line by its trimmed text, comments included, as the merge compares entries.
+     * Identifies a line by its trimmed text, comments included.
      *
      * @param list<string> $lines Lines without terminators.
      *
-     * @return array<int, string|null> Trimmed text of each line; `null` for a blank line.
+     * @return array<int, string|null> Trimmed text of each line, `null` for a blank line.
      */
     protected function identify(array $lines): array
     {
@@ -33,12 +33,12 @@ final class ListMergeStrategy extends AbstractLineMergeStrategy
     }
 
     /**
-     * Plans missing entries under the consumer's matching comment header, or as new commented blocks at the end.
+     * Plans the missing entries under the matching comment header of the consumer, else as blocks at the end.
      *
      * @param list<string> $provider Provider lines.
      * @param list<string> $consumer Consumer lines without terminators.
      *
-     * @return MergePlan Lines to insert after a consumer line index and blocks to append; both empty when satisfied.
+     * @return MergePlan Lines to insert after a consumer index and blocks to append.
      */
     protected function plan(array $provider, array $consumer): array
     {
@@ -82,7 +82,7 @@ final class ListMergeStrategy extends AbstractLineMergeStrategy
     }
 
     /**
-     * Keeps a comment line whose block still holds an entry of the consumer, so an entry never loses its header.
+     * Keeps a comment line whose block still holds a consumer entry.
      *
      * @param array<int, string|null> $identities Identity of each consumer line.
      * @param array<int, string|null> $removed Identity of each line the provider alone holds, keyed by index.
@@ -103,8 +103,7 @@ final class ListMergeStrategy extends AbstractLineMergeStrategy
      *
      * @param list<string> $lines Provider lines.
      *
-     * @return list<array{list<string>, list<string>}> `[comments, entries]` pairs; entries are trimmed, and comment
-     * blocks without entries are dropped because they add nothing to the merge.
+     * @return list<array{list<string>, list<string>}> `[comments, entries]` pairs; comment blocks without entries drop.
      */
     private static function groups(array $lines): array
     {
@@ -146,9 +145,9 @@ final class ListMergeStrategy extends AbstractLineMergeStrategy
      * Returns the index of the last line of the consumer block headed by `$comment`.
      *
      * @param list<string> $consumer Consumer lines.
-     * @param string $comment Trimmed first comment line of the provider group, matched byte-exact.
+     * @param string $comment Trimmed first comment line of the provider group.
      *
-     * @return int|null Index of the block's last entry (or last header line), or `null` when the comment is absent.
+     * @return int|null Index of the last entry or header line of the block, `null` when the comment is absent.
      */
     private static function locate(array $consumer, string $comment): int|null
     {
@@ -160,7 +159,7 @@ final class ListMergeStrategy extends AbstractLineMergeStrategy
             $anchor = $index;
             $lastEntry = null;
 
-            // The scan starts at the header itself, a comment line that leaves the anchor on the header.
+            // The scan starts at the header, a comment line, so the anchor is the header until an entry is found.
             foreach (array_slice($consumer, $index, preserve_keys: true) as $next => $nextLine) {
                 $trimmed = trim($nextLine);
 

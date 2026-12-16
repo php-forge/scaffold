@@ -39,8 +39,7 @@ use function strlen;
 use function substr;
 
 /**
- * Applies the files of every allowed and installed provider to the project and records them in `scaffold-lock.json`,
- * without depending on Composer's IO or package classes.
+ * Applies the files of every allowed and installed provider and records them in the lock file.
  *
  * @phpstan-import-type LockEntry from LockFile
  */
@@ -76,21 +75,17 @@ final readonly class ScaffoldRunner
     }
 
     /**
-     * Applies the files of every provider listed in `allowed-packages` and installed, and records them in
-     * `scaffold-lock.json`; a later provider overrides an earlier one per destination, and ejected files stay
-     * untouched.
+     * Applies the files of every allowed and installed provider and records them in the lock file.
      *
      * @param ProjectConfig $config Consumer settings that list the allowed providers in order.
      * @param array<string, ProviderPackage> $providers Installed packages keyed by package name.
      * @param string $projectRoot Absolute path to the project root.
      * @param bool $force Whether to overwrite user-modified and adopted `replace` destinations.
      *
-     * @throws ScaffoldException when the manifest of an allowed and installed provider cannot be loaded, or its selected
-     * layers cannot stack on the mode they inherit; the message is written to stderr first and nothing is applied.
+     * @throws ScaffoldException when a manifest cannot be loaded or merged; nothing is applied.
      * @throws \RuntimeException when the lock file cannot be read or written.
      *
-     * @return ScaffoldSummary Counters of the run; a mapping that fails to apply is reported, counted in
-     * {@see ScaffoldSummary::$errors}, and does not stop the run.
+     * @return ScaffoldSummary Counters of the run; a mapping that fails to apply is counted as an error.
      */
     public function run(
         ProjectConfig $config,
@@ -169,7 +164,7 @@ final readonly class ScaffoldRunner
             try {
                 $merges = MappingMerger::merge($merged, $mappings);
             } catch (RuntimeException $e) {
-                // Layers that cannot stack on the mode they inherit fail their provider, as a manifest that fails to load.
+                // Layers that cannot stack on the inherited mode fail their provider.
                 $this->abort($name, $e);
             }
 
@@ -236,8 +231,7 @@ final readonly class ScaffoldRunner
             $this->lockFile->write($lockData);
         }
 
-        // A file written from its stubs is no longer a merged one. Its stored base goes once the lock is written, and
-        // a base that cannot be removed is only reported: it is housekeeping, and must not fail a Composer run.
+        // A file written from its stubs is no longer a merged one: its stored base goes; a failure is only reported.
         foreach ($rewritten as $destination) {
             try {
                 BaseStore::remove($projectRoot, $destination);
@@ -269,11 +263,10 @@ final readonly class ScaffoldRunner
     }
 
     /**
-     * Reports the provider whose mappings cannot be applied and stops the run, since applying the other providers could
-     * write the wrong owner of a shared destination.
+     * Reports the provider whose manifest cannot be applied and stops the run.
      *
      * @param string $name Provider package name.
-     * @param Throwable $failure Why its manifest failed to load, or its mappings to merge.
+     * @param Throwable $failure Why the manifest failed to load or its mappings to merge.
      *
      * @throws ScaffoldException always, with the reported message.
      */
@@ -305,8 +298,7 @@ final readonly class ScaffoldRunner
      * @param LockEntry|null $existing Current lock entry, or `null` when the destination is untracked.
      * @param string $projectRoot Absolute path to the project root.
      * @param bool $force Whether to overwrite a user-modified or adopted `replace` destination.
-     * @param list<string> $rewritten Destinations written from their stubs so far; the destination is added when it is
-     * written.
+     * @param list<string> $rewritten Destinations written from their stubs so far, to which a written one is added.
      *
      * @throws RuntimeException when a path fails validation or a file cannot be read, written or hashed.
      *
@@ -368,25 +360,21 @@ final readonly class ScaffoldRunner
     }
 
     /**
-     * Returns the order in which the allowed providers are applied: `allowed-packages` order as written when no
-     * provider declares `extends`; otherwise with each provider that declares `extends` moved after the providers it
-     * extends.
+     * Returns the order in which the allowed providers are applied, each after the providers it `extends`.
      *
      * @param ProjectConfig $config Consumer settings that list the allowed providers in order.
      * @param array<string, ProviderManifest> $manifests Manifests that loaded, keyed by provider name.
-     * @param bool $failed Whether a manifest failed to load; the run aborts at that provider, so the order is not
-     * resolved around it.
+     * @param bool $failed Whether a manifest failed to load, which leaves the order as written.
      *
-     * @throws ScaffoldException when a provider extends one without a usable manifest, or closes a cycle; the message
-     * is written to stderr first.
+     * @throws ScaffoldException when a provider extends one without a usable manifest or closes a cycle.
      *
-     * @return list<string> Allowed providers in the order to apply; the ones without a manifest keep their position.
+     * @return list<string> Allowed providers in the order to apply.
      */
     private function applyOrder(ProjectConfig $config, array $manifests, bool $failed): array
     {
         $extends = array_map(static fn(ProviderManifest $manifest): array => $manifest->extends, $manifests);
 
-        // Without `extends` the allowed list is applied exactly as it is written.
+        // Without `extends` the allowed list is applied as written.
         if ($failed || array_filter($extends) === []) {
             return $config->allowedPackages;
         }
@@ -459,11 +447,10 @@ final readonly class ScaffoldRunner
     }
 
     /**
-     * Counts an apply result as written, unchanged or warned; rewriting an existing destination with the content it
-     * already had counts as unchanged.
+     * Counts an apply result as written, unchanged or warned; rewriting the same content counts as unchanged.
      *
      * @param ApplyResult $result Result returned by the mode for the mapping.
-     * @param string|null $previousHash Recorded hash of a destination that existed before the apply, or `null`.
+     * @param string|null $previousHash Recorded hash of a destination that existed before, or `null`.
      */
     private function count(ApplyResult $result, string|null $previousHash): void
     {
@@ -481,15 +468,13 @@ final readonly class ScaffoldRunner
     }
 
     /**
-     * Loads the manifests of the allowed and installed providers and keeps the failure of each one that cannot be
-     * loaded, so the run reports it when it reaches that provider without reading the manifest again.
+     * Loads the manifests of the allowed and installed providers, keeping the failure of each one that cannot load.
      *
      * @param ProjectConfig $config Consumer settings that list the allowed providers in order.
      * @param array<string, ProviderPackage> $providers Installed packages keyed by package name.
      * @param string $projectRoot Absolute path to the project root, whose reserved files no provider may map.
      *
-     * @return array{manifests: array<string, ProviderManifest>, failures: array<string, Throwable>} Manifests and
-     * failures keyed by provider name, in `allowed-packages` order.
+     * @return array{manifests: array<string, ProviderManifest>, failures: array<string, Throwable>} By provider name.
      */
     private function loadManifests(ProjectConfig $config, array $providers, string $projectRoot): array
     {
@@ -537,10 +522,9 @@ final readonly class ScaffoldRunner
     }
 
     /**
-     * Lists on stderr the lock entries that no allowed and installed provider ships anymore, with the `prune` hint;
-     * nothing is deleted.
+     * Lists on stderr the lock entries no allowed and installed provider ships anymore; nothing is deleted.
      *
-     * @param ExpectedState $expected Destinations that the allowed and installed providers ship.
+     * @param ExpectedState $expected Destinations the allowed and installed providers ship.
      * @param array<array-key, LockEntry> $files `files` map of `scaffold-lock.json`.
      */
     private function reportOrphans(ExpectedState $expected, array $files): void
@@ -563,8 +547,7 @@ final readonly class ScaffoldRunner
     /**
      * Writes one notice per pair of providers with the number of files the winner takes from the other.
      *
-     * @param array<array-key, array{string, string}> $overrides Winner and overridden provider of each destination
-     * that is still shipped, keyed by destination.
+     * @param array<array-key, array{string, string}> $overrides Winner and overridden provider by destination.
      */
     private function reportOverrides(array $overrides): void
     {
@@ -594,15 +577,14 @@ final readonly class ScaffoldRunner
     }
 
     /**
-     * Returns whether the provider stub of `$mapping` differs from the `stub-hash` recorded at the last apply; `false`
-     * when no `stub-hash` is recorded.
+     * Returns whether the provider stub of `$mapping` differs from the recorded `stub-hash`.
      *
      * @param FileMapping $mapping File mapping whose provider source is hashed.
      * @param LockEntry|null $existing Current lock entry, or `null` when untracked.
      *
      * @throws \RuntimeException when the provider source cannot be hashed.
      *
-     * @return bool `true` when the recorded `stub-hash` differs from the current source hash, `false` otherwise.
+     * @return bool `true` when the recorded `stub-hash` differs from the current one, `false` when none is recorded.
      */
     private function stubChanged(FileMapping $mapping, array|null $existing): bool
     {
@@ -616,13 +598,12 @@ final readonly class ScaffoldRunner
     }
 
     /**
-     * Converts a canonical absolute path to a project-relative path with forward slashes, comparing the root prefix
-     * case-insensitively on Windows.
+     * Converts a canonical absolute path to a project-relative one with forward slashes.
      *
      * @param string $absolutePath Absolute path to convert.
      * @param string $projectRoot Absolute path to the project root.
      *
-     * @return string Relative path, or the absolute path with forward slashes when it lies outside the project root.
+     * @return string Relative path, or the absolute path when it lies outside the project root.
      */
     private static function toProjectRelative(string $absolutePath, string $projectRoot): string
     {

@@ -6,13 +6,12 @@ namespace PHPForge\Scaffold\Tests\Provider;
 
 use LogicException;
 use PHPForge\Scaffold\Console\Message;
-use PHPForge\Scaffold\Tests\Console\MessageTest;
 
 use function array_keys;
 use function implode;
 
 /**
- * Data provider for {@see MessageTest} test cases.
+ * Data provider for {@see Message} test cases.
  */
 final class ConsoleMessageProvider
 {
@@ -75,6 +74,8 @@ final class ConsoleMessageProvider
     }
 
     /**
+     * Returns the arguments and pinned literal of every message case, keyed by case name.
+     *
      * @return array<string, array{list<int|string>, string}>
      */
     private static function literals(): array

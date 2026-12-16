@@ -44,6 +44,7 @@ final class ProvidersServiceTest
     /**
      * @param array<string, string> $providers Provider versions keyed by name.
      * @param array<string, string> $files Provider names keyed by tracked destination.
+     * @param string $expected Expected table.
      */
     #[DataProvider(ProvidersServiceProvider::class . '::tables')]
     public function rendersTheProvidersTable(array $providers, array $files, string $expected): void

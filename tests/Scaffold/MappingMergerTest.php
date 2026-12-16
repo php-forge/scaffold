@@ -44,10 +44,6 @@ final class MappingMergerTest
         );
     }
 
-    /**
-     * Ensures a provider applied again keeps the mode and merge strategy it inherited in its first turn, without a
-     * second override.
-     */
     public function mappingAppliedAgainKeepsWhatItInherited(): void
     {
         $merged = [];
@@ -71,9 +67,6 @@ final class MappingMergerTest
         );
     }
 
-    /**
-     * Ensures a later mapping of the same provider keeps its own default mode.
-     */
     public function mappingOfTheSameProviderDoesNotInheritItsEarlierMode(): void
     {
         $merged = [];
@@ -89,10 +82,6 @@ final class MappingMergerTest
         );
     }
 
-    /**
-     * Ensures providers that ship a destination in the same `append` or `prepend` mode stack in the order they are
-     * applied, each provider once, and that any other pair of modes is an override without a stack.
-     */
     public function mappingsInTheSameMergeModeStack(): void
     {
         $map = static fn(string $file, string $provider, FileMode $mode, array $stack = []): FileMapping
@@ -134,10 +123,6 @@ final class MappingMergerTest
         );
     }
 
-    /**
-     * Ensures a mapping without a declared mode takes the mode and merge strategy of the mapping of another provider
-     * that it overrides, and keeps what its own manifest declares.
-     */
     public function mappingWithoutADeclaredModeInheritsFromTheProviderItOverrides(): void
     {
         $merged = [];

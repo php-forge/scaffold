@@ -30,8 +30,7 @@ final readonly class Git
      * @param list<string> $arguments Arguments after the executable; no shell interprets them.
      * @param string $directory Working directory of the command.
      *
-     * @return array{code: int, output: string}|null Exit code and standard output of the command, or `null` when git
-     * could not be started.
+     * @return array{code: int, output: string}|null Exit code and standard output, `null` when git cannot start.
      */
     public function run(array $arguments, string $directory): array|null
     {
@@ -39,7 +38,7 @@ final readonly class Git
             [$this->executable, ...$arguments],
             [
                 1 => ['pipe', 'w'],
-                // the diagnostics of git go to the null device: a pipe nobody reads blocks git once it is full.
+                // The diagnostics of git go to the null device: a pipe nobody reads blocks git once it is full.
                 2 => ['file', DIRECTORY_SEPARATOR === '\\' ? 'NUL' : '/dev/null', 'w'],
             ],
             $pipes,

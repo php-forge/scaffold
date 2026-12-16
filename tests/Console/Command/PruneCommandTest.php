@@ -33,9 +33,6 @@ final class PruneCommandTest
      */
     private string $originalCwd = '';
 
-    /**
-     * Ensures `--delete-modified` turns the previewed action of a modified orphan into a deletion.
-     */
     public function deleteModifiedPreviewShowsTheDestructiveAction(): void
     {
         $tester = new CommandTester(new PruneCommand());
@@ -49,9 +46,8 @@ final class PruneCommandTest
     }
 
     /**
-     * Ensures `--force`, `--delete-modified` and `--exit-code` decide the exit code and which orphans are deleted.
-     *
      * @param array<string, bool> $options Command options.
+     * @param int $exitCode Expected exit code.
      * @param array{'old.txt': bool, 'edited.txt': bool} $kept Whether each orphan is kept.
      */
     #[DataProvider(PruneCommandProvider::class . '::options')]

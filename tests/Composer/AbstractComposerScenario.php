@@ -17,10 +17,7 @@ use function str_contains;
 
 /**
  * Provides a temporary consumer project that installs this working tree and the provider fixture with the real
- * `composer` binary.
- *
- * The {@see BeforeTest} hooks create the project; {@see self::writeComposerJson()} and {@see self::composer()} skip
- * the test from its body when Composer is not available.
+ * `composer` binary, skipping the test when Composer is not available.
  *
  * @phpstan-import-type LockEntry from LockFile
  */
@@ -91,6 +88,8 @@ abstract class AbstractComposerScenario
      *
      * @param list<string> $arguments Composer arguments, such as `['install']`.
      * @param string|null $cwd Working directory, or `null` for the project.
+     *
+     * @return ProcessResult Result of the Composer process.
      */
     protected function composer(array $arguments, string|null $cwd = null): ProcessResult
     {
@@ -109,6 +108,10 @@ abstract class AbstractComposerScenario
 
     /**
      * Returns the absolute path of a project file.
+     *
+     * @param string $relative Path relative to the project.
+     *
+     * @return string Absolute path of the file.
      */
     protected function path(string $relative): string
     {
@@ -139,6 +142,8 @@ abstract class AbstractComposerScenario
      *
      * @param list<string> $arguments Command name followed by its arguments and options.
      * @param string $binDir Composer bin directory relative to the project.
+     *
+     * @return ProcessResult Result of the scaffold process.
      */
     protected function scaffold(array $arguments, string $binDir = 'vendor/bin'): ProcessResult
     {
@@ -149,8 +154,7 @@ abstract class AbstractComposerScenario
     }
 
     /**
-     * Writes the project `composer.json` requiring the plugin and the provider fixture, skipping the test when Composer
-     * is not available.
+     * Writes the project `composer.json` that requires the plugin and the provider fixture.
      *
      * @param array<string, mixed> $scaffold Settings merged into `extra.scaffold`.
      * @param array<string, mixed> $config Settings merged into `config`.

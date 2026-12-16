@@ -70,7 +70,7 @@ final class ThreeWayMergerTest
 
     public function everyConflictIsCountedUpToTheLimitOfGit(): void
     {
-        // unchanged lines between the changes keep git from joining neighbouring conflicts into one.
+        // Unchanged lines between the changes keep git from joining neighbouring conflicts into one.
         $lines = static fn(string $value): string => implode(
             '',
             array_map(

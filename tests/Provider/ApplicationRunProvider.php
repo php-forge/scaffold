@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Provider;
 
-use PHPForge\Scaffold\Tests\Console\ApplicationRunTest;
-
 /**
- * Data provider for {@see ApplicationRunTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Console\Application} test cases.
  */
 final class ApplicationRunProvider
 {

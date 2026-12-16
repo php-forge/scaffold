@@ -101,8 +101,7 @@ enum Message: string
     case COMMAND_WORKING_DIR_NOT_FOUND = '[scaffold] Working directory "%s" does not exist.';
 
     /**
-     * Error when a change would take back what a provider contributes while another allowed provider, which may need
-     * it, is not installed or cannot be read.
+     * Error when a change would take back a contribution while another allowed provider is unavailable.
      */
     case CONTRIBUTIONS_PROVIDER_UNREADABLE = '[scaffold] "%s" cannot change while "%s" is allowed but not installed or '
         . 'cannot be read, since it may need what "%s" contributes; run "composer require %s" or repair its manifest, '
@@ -437,8 +436,7 @@ enum Message: string
         . 'provider "%s".';
 
     /**
-     * Error when the layer to drop is the only one the project takes of a provider that ships files only through its
-     * layers.
+     * Error when the layer to drop is the only one the project takes of a layers-only provider.
      */
     case REMOVE_LAYER_LAST = '[scaffold] "%s" ships its files only through layers and "%s" is the only one the project '
         . 'takes; run "vendor/bin/scaffold remove %s --yes" to remove the provider.';
@@ -460,8 +458,7 @@ enum Message: string
     case REMOVE_NOT_ALLOWED = '[scaffold] "%s" is not in extra.scaffold.allowed-packages.';
 
     /**
-     * Notice after the sync for the packages the removed provider required that `composer.json` no longer requires,
-     * which a lock refresh leaves installed.
+     * Notice after the sync for the packages `composer.json` no longer requires once the provider is removed.
      */
     case REMOVE_REQUIREMENTS_RELEASED = '[scaffold] composer.json no longer requires %s; run "composer update %s" so '
         . 'Composer uninstalls what nothing else requires.';
@@ -472,8 +469,7 @@ enum Message: string
     case ROOT_CONFIRMATION_REQUIRED = '[scaffold] Nothing was written. Run with --yes to apply this change.';
 
     /**
-     * Last line of a change that gives a package the project requires another constraint, which the installed version
-     * may not match, naming the update that installs one that does.
+     * Last line of a change that gives a required package another constraint, with the update that applies it.
      */
     case ROOT_REQUIREMENTS_CHANGED = '[scaffold] composer.json requires %s with another constraint; run "composer update '
         . '%s" so Composer installs a version that matches it.';
@@ -484,8 +480,7 @@ enum Message: string
     case ROOT_UPDATED = '[scaffold] Updated %s; run "composer update --lock" so composer.lock matches it.';
 
     /**
-     * Notice after the root `composer.json` was written with packages that are not installed yet, or without packages
-     * that are, so refreshing the lock alone is not the next step.
+     * Notice after the root `composer.json` was written with requirement changes.
      */
     case ROOT_UPDATED_WITH_REQUIREMENTS = '[scaffold] Updated %s.';
 
@@ -582,22 +577,19 @@ enum Message: string
         . 'default path.';
 
     /**
-     * Hint after an error of a selection that lacks a layer of a group its layers require, which names the command that
-     * adds one layer of each such group and the layers each group offers.
+     * Hint that names the `add` command completing a selection that lacks a group its layers require.
      */
     case SCAFFOLD_SELECTION_COMPLETE = '[scaffold] Run "vendor/bin/scaffold add %s %s --yes" with a layer of each group '
         . 'the selection of "%s" requires: %s.';
 
     /**
-     * Hint after an error of a selection of layers the provider cannot honour, which names the command that repairs it.
+     * Hint that names the `remove` command repairing a selection the provider cannot honour.
      */
     case SCAFFOLD_SELECTION_REPAIR = '[scaffold] Run "vendor/bin/scaffold remove %s --layer=%s --yes" to take the layer '
         . '"%s" out of the selection of "%s".';
 
     /**
-     * Hint after a selection a provider cannot honour, when the layer at fault is the only one the project takes of a
-     * provider that ships its files only through layers, so dropping it is refused: it names the `add` that puts one of
-     * the layers listed in its place.
+     * Hint that names the `add` command replacing the only layer a project takes of a layers-only provider.
      */
     case SCAFFOLD_SELECTION_REPLACE = '[scaffold] Run "vendor/bin/scaffold add %s --layer=<name> --yes" with one of %s to '
         . 'take the place of the layer "%s" in the selection of "%s".';
@@ -670,12 +662,11 @@ enum Message: string
     case SYNC_NO_ALLOWED_PACKAGES = '[scaffold] No allowed-packages configured. Nothing to sync.';
 
     /**
-     * Returns `$values` as arguments of a POSIX shell command a message names, separated by a space: each as it is
-     * when the shell would neither split nor expand it, such as a package name, and single quoted otherwise.
+     * Returns `$values` as POSIX shell arguments, single quoting each one the shell would split or expand.
      *
      * @param string ...$values Values of the arguments, such as package, layer or file names.
      *
-     * @return string Arguments to write in the command.
+     * @return string Arguments separated by a space.
      */
     public static function arguments(string ...$values): string
     {
@@ -691,13 +682,12 @@ enum Message: string
     }
 
     /**
-     * Returns the hint that names the command repairing the selection of a provider, when `$failure` comes from a
-     * selection of layers the provider cannot honour.
+     * Returns the hint that names the command repairing a layer selection the provider cannot honour.
      *
      * @param Throwable $failure Error that stopped loading the provider.
      * @param string $package Composer package name of the provider.
      *
-     * @return string|null Hint, or `null` for any other error.
+     * @return string|null Hint, or `null` when `$failure` is not a layer selection error.
      */
     public static function repair(Throwable $failure, string $package): string|null
     {
@@ -705,7 +695,7 @@ enum Message: string
             return null;
         }
 
-        // A selection that lacks a group its layers require keeps them and takes one layer of each such group.
+        // A selection that lacks a required group keeps its layers and takes one layer of each such group.
         if ($failure->groups !== []) {
             $options = [];
 
@@ -721,7 +711,7 @@ enum Message: string
             );
         }
 
-        // Dropping the only layer of a provider that ships its files only through layers is refused: one replaces it.
+        // The only layer of a layers-only provider is replaced, not dropped.
         if ($failure->replacements !== []) {
             return self::SCAFFOLD_SELECTION_REPLACE->getMessage(
                 self::arguments($package),

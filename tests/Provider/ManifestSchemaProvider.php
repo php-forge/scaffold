@@ -7,10 +7,9 @@ namespace PHPForge\Scaffold\Tests\Provider;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Manifest\FileMode;
 use PHPForge\Scaffold\Merge\MergeStrategyKind;
-use PHPForge\Scaffold\Tests\Manifest\ManifestSchemaTest;
 
 /**
- * Data provider for {@see ManifestSchemaTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Manifest\ManifestSchema} test cases.
  */
 final class ManifestSchemaProvider
 {

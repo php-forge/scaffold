@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Services;
 
 /**
- * Represents the state of a scaffold file, tracked in `scaffold-lock.json` or pending, as reported by the `status`
- * command.
+ * Represents the state of a scaffold file as the `status` command reports it.
  */
 enum FileStatus: string
 {
@@ -57,7 +56,7 @@ enum FileStatus: string
     /**
      * Returns the states in the order the summary line lists them.
      *
-     * @return list<self> Every state in summary order, from `synced` to `error`.
+     * @return list<self> Every state, from `synced` to `error`.
      */
     public static function summaryOrder(): array
     {

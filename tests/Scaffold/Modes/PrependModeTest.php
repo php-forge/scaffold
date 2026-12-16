@@ -23,8 +23,6 @@ use function umask;
 /**
  * Unit tests for {@see PrependMode} placing the stub block before the destination content once.
  *
- * The shared mode behavior lives in {@see ModeContractTest}.
- *
  * {@see ModeProvider} for test case data providers.
  */
 #[Test]
@@ -33,10 +31,6 @@ final class PrependModeTest
 {
     use TempDirectoryTrait;
 
-    /**
-     * Ensures a fresh mode ignores what the destination holds and writes only the blocks the providers ship, the last
-     * provider on top, and skips a destination that already is exactly that.
-     */
     public function freshModeWritesOnlyWhatTheProvidersShip(): void
     {
         (new InspectionProject($this->tempDir))
@@ -87,10 +81,6 @@ final class PrependModeTest
         );
     }
 
-    /**
-     * Ensures only a fresh write takes the permissions of the stub, as a copy of the stub does; a merge leaves the
-     * permissions of the destination alone.
-     */
     public function onlyAFreshWriteSyncsTheExecutableBit(): void
     {
         if (DIRECTORY_SEPARATOR === '\\') {
@@ -123,6 +113,11 @@ final class PrependModeTest
         );
     }
 
+    /**
+     * @param string $source Content of the stub.
+     * @param string|null $existing Content of the destination, or `null` when it is missing.
+     * @param string|null $expected Expected content, or `null` when the block is present.
+     */
     #[DataProvider(ModeProvider::class . '::prependBlocks')]
     public function prependReturnsContentOrNullWhenBlockIsPresent(
         string $source,
@@ -155,9 +150,10 @@ final class PrependModeTest
     }
 
     /**
-     * Ensures retracting takes the block of the stub out of the destination, unless a stub that stays prepends it.
-     *
+     * @param string $source Content of the stub.
+     * @param string $existing Content of the destination.
      * @param list<string> $kept Stubs that stay.
+     * @param string $expected Expected remaining content.
      */
     #[DataProvider(ModeProvider::class . '::prependRetractions')]
     public function retractTakesTheBlockOutUnlessAStubThatStaysPrependsIt(

@@ -37,10 +37,6 @@ final class LockFileTest
 {
     use TempDirectoryTrait;
 
-    /**
-     * Ensures the `composer` record is read with objects kept apart from lists and written back unchanged by a write
-     * that does not name it, ahead of the unknown top-level keys.
-     */
     public function composerRecordIsCarriedOverExactlyByAWriteThatDoesNotNameIt(): void
     {
         $lock = new LockFile($this->tempDir);
@@ -141,10 +137,6 @@ final class LockFileTest
         );
     }
 
-    /**
-     * Ensures a write that names the `composer` record replaces it, a later write of the same instance keeps the one
-     * written, and `null` takes it away.
-     */
     public function composerRecordIsReplacedByAWriteThatNamesItAndTakenAwayByNull(): void
     {
         $lock = new LockFile($this->tempDir);
@@ -230,7 +222,7 @@ final class LockFileTest
         Assert::same(
             [$before, $lock->exists()],
             [false, true],
-            "Lock must exist only after 'write()'.",
+            "Existence must flip from 'false' to 'true'.",
         );
     }
 
@@ -319,8 +311,7 @@ final class LockFileTest
     }
 
     /**
-     * @param array{providers: array<mixed>, files: array<mixed>, composer?: array<mixed>} $data Lock as scaffold
-     * writes it.
+     * @param array{providers: array<mixed>, files: array<mixed>, composer?: array<mixed>} $data Lock to read back.
      */
     #[DataProvider(LockFileProvider::class . '::valid')]
     public function readReturnsTheMapsOfEveryLockScaffoldWrites(array $data): void
@@ -380,6 +371,10 @@ final class LockFileTest
         );
     }
 
+    /**
+     * @param string $content Content of the lock file.
+     * @param string $message Expected exception message.
+     */
     #[DataProvider(LockFileProvider::class . '::invalidContents')]
     public function throwRuntimeExceptionWhenLockContentIsInvalid(string $content, string $message): void
     {
@@ -502,10 +497,6 @@ final class LockFileTest
         $lock->write(['providers' => ['p/a' => ['version' => '1.0.0', 'path' => 'vendor/p/a']], 'files' => []]);
     }
 
-    /**
-     * Ensures a write that would record nothing deletes the lock, or writes none, and that the record it took away does
-     * not come back with a later write.
-     */
     public function writeDeletesALockThatWouldRecordNothing(): void
     {
         $lock = new LockFile($this->tempDir);
@@ -647,6 +638,9 @@ final class LockFileTest
         );
     }
 
+    /**
+     * @param bool $readFirst Whether the lock is read before it is written.
+     */
     #[DataSet([true], 'after read')]
     #[DataSet([false], 'without prior read')]
     public function writePreservesUnknownTopLevelKeys(bool $readFirst): void

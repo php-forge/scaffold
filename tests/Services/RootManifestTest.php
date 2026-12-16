@@ -432,6 +432,11 @@ final class RootManifestTest
         );
     }
 
+    /**
+     * Writes the root `composer.json` as it is before the change and reads it back.
+     *
+     * @return RootManifest Manifest read from the temporary project.
+     */
     private function root(): RootManifest
     {
         file_put_contents("{$this->tempDir}/composer.json", self::BEFORE);

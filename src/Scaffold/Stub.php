@@ -15,21 +15,19 @@ use RuntimeException;
 use function array_map;
 
 /**
- * Reads the provider side of a mapping: one stub, or, for an `append` or `prepend` destination that several providers
- * ship, the stub of each provider in the order they are applied.
+ * Reads the provider side of a mapping: its stub, and the stubs of the providers stacked on it.
  */
 final class Stub
 {
     /**
-     * Returns the content an `append` mapping leaves in its destination: every stub merged into `$current` with the
-     * merge strategy of the mapping, the stubs of the stacked providers first.
+     * Returns the content an `append` mapping leaves in its destination, the stacked stubs merged first.
      *
      * @param FileMapping $mapping Mapping to merge.
      * @param string|null $current Destination content, or `null` when the destination does not exist.
      *
      * @throws RuntimeException when a stub cannot be read, or the merge strategy rejects a document.
      *
-     * @return string Destination content after the merge; `$current` itself when it lacks nothing.
+     * @return string Destination content after the merge, `$current` itself when it lacks nothing.
      */
     public static function append(FileMapping $mapping, string|null $current): string
     {
@@ -45,8 +43,7 @@ final class Stub
     }
 
     /**
-     * Returns the hash recorded as `stub-hash`: the hash of the stub, or, for a stacked mapping, the hash of the
-     * content its stubs leave in an empty destination.
+     * Returns the hash recorded as `stub-hash`, of the content the stubs leave in an empty destination when stacked.
      *
      * @param FileMapping $mapping Mapping whose stubs are hashed.
      *
@@ -60,8 +57,7 @@ final class Stub
             return Hasher::hash(PathResolver::source($mapping->providerPath, $mapping->source));
         }
 
-        // What the stubs alone leave in a file: it changes with any of them, and a file that holds nothing else has
-        // this hash, which is how `prune` tells provider content from a file the project added to.
+        // A file that holds only the stubs has this hash, which is how `prune` tells provider content from the rest.
         return Hasher::content(
             $mapping->mode === FileMode::Prepend ? self::prepend($mapping, null) : self::append($mapping, null),
         );
@@ -80,15 +76,14 @@ final class Stub
     }
 
     /**
-     * Returns the content a `prepend` mapping leaves in its destination: the block of every stub that `$current`
-     * lacks placed above it, the stubs of the stacked providers first, so the last provider ends on top.
+     * Returns the content a `prepend` mapping leaves in its destination, the last provider's block on top.
      *
      * @param FileMapping $mapping Mapping to prepend.
      * @param string|null $current Destination content, or `null` when the destination does not exist.
      *
      * @throws RuntimeException when a stub cannot be read.
      *
-     * @return string Destination content after prepending; `$current` itself when it lacks nothing.
+     * @return string Destination content after prepending, `$current` itself when it lacks nothing.
      */
     public static function prepend(FileMapping $mapping, string|null $current): string
     {
@@ -121,7 +116,7 @@ final class Stub
     }
 
     /**
-     * Returns the merge strategy of an `append` mapping: the one the manifest names, or the default for its file.
+     * Returns the merge strategy of an `append` mapping, the one its manifest names or the default for its file.
      *
      * @param FileMapping $mapping Mapping in the `append` mode.
      *

@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Provider;
 
-use PHPForge\Scaffold\Tests\ComposerFreeRuntimeTest;
-
 /**
- * Data provider for {@see ComposerFreeRuntimeTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Console\ComposerIoWriter}, {@see \PHPForge\Scaffold\EventSubscriber},
+ * {@see \PHPForge\Scaffold\Plugin} and {@see \PHPForge\Scaffold\Scaffold\Scaffolder} test cases.
  */
 final class ComposerFreeRuntimeProvider
 {

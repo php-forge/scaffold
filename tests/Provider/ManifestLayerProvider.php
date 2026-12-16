@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Provider;
 
-use PHPForge\Scaffold\Tests\Manifest\ManifestLayerTest;
-
 /**
- * Data provider for {@see ManifestLayerTest} test cases.
- *
- * Provides manifests with layers, the layer a project selects, and the manifest or the error that results.
+ * Data provider for {@see \PHPForge\Scaffold\Manifest\ManifestSchema} and
+ * {@see \PHPForge\Scaffold\Exception\LayerSelectionException} test cases.
  */
 final class ManifestLayerProvider
 {

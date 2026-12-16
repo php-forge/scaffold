@@ -22,9 +22,6 @@ final class InstalledPackagesTest
 {
     use TempDirectoryTrait;
 
-    /**
-     * Ensures the versions and canonical install paths are read from `installed.php` of the vendor directory.
-     */
     public function detectReadsInstalledPhpOfTheVendorDirectory(): void
     {
         (new InspectionProject($this->tempDir))
@@ -57,9 +54,6 @@ final class InstalledPackagesTest
         );
     }
 
-    /**
-     * Ensures the runtime installed data is used when its root is the inspected project.
-     */
     public function detectUsesRuntimeDataWhenItsRootIsTheProject(): void
     {
         $root = dirname(__DIR__, 2);
@@ -80,9 +74,6 @@ final class InstalledPackagesTest
         );
     }
 
-    /**
-     * Ensures another project without `installed.php` yields an unknown list.
-     */
     public function detectYieldsUnknownListForAnotherProjectWithoutInstalledPhp(): void
     {
         $installed = InstalledPackages::detect("{$this->tempDir}/vendor", $this->tempDir);
@@ -101,9 +92,6 @@ final class InstalledPackagesTest
         );
     }
 
-    /**
-     * Ensures replaced packages and metapackages are skipped and later entries are still read.
-     */
     public function fromRawDataSkipsEntriesWithoutInstallPath(): void
     {
         $installed = InstalledPackages::fromRawData(
@@ -139,9 +127,6 @@ final class InstalledPackagesTest
         );
     }
 
-    /**
-     * Ensures raw data without a `versions` map yields an unknown list.
-     */
     public function fromRawDataWithoutVersionsMapIsUnknown(): void
     {
         Assert::false(

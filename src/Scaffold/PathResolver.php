@@ -21,8 +21,7 @@ use function str_starts_with;
 use function stripos;
 
 /**
- * Resolves absolute scaffold paths from roots and relative segments that callers have already validated with
- * {@see \PHPForge\Scaffold\Security\PathValidator}.
+ * Resolves absolute scaffold paths from roots and relative paths already validated by the caller.
  *
  * @phpstan-import-type LockProvider from LockFile
  */
@@ -32,10 +31,9 @@ final class PathResolver
      * Joins a project root with a relative destination path using the platform separator.
      *
      * @param string $projectRoot Absolute path to the project root directory.
-     * @param string $destination Relative path to a destination file or directory inside the project, using forward
-     * slashes as separators.
+     * @param string $destination Relative path to a destination inside the project, with forward slashes.
      *
-     * @return string Absolute path to the destination file or directory inside the project, with platform separators.
+     * @return string Absolute path to the destination, with platform separators.
      */
     public static function destination(string $projectRoot, string $destination): string
     {
@@ -43,7 +41,7 @@ final class PathResolver
     }
 
     /**
-     * Creates the parent directory for the given absolute file path when it does not exist.
+     * Creates the parent directory of an absolute file path when it does not exist.
      *
      * @param string $absoluteFilePath Absolute path to the file whose parent directory is created.
      *
@@ -73,17 +71,14 @@ final class PathResolver
     }
 
     /**
-     * Resolves the absolute root of a provider from its lock-recorded path when that path, relative or absolute, stays
-     * inside the vendor directory, falling back to `<vendorDir>/<providerName>`.
+     * Resolves the root of a provider from its recorded path inside the vendor directory, else `<vendorDir>/<name>`.
      *
      * @param string $vendorDir Absolute path to the Composer vendor directory.
-     * @param string $providerName Composer package name of the provider, used for the fallback root.
+     * @param string $providerName Composer package name of the provider.
      * @param LockProvider|null $providerLock `providers.<name>` entry of `scaffold-lock.json`, or `null` when absent.
-     * @param string $projectRoot Absolute path to the project root that relative recorded paths are joined to; an empty
-     * string leaves them unexpanded.
+     * @param string $projectRoot Absolute path the relative recorded paths are joined to, empty to leave them as is.
      *
-     * @return array{root: string, warning: string|null} Provider root, and a warning when the recorded path resolves
-     * outside the vendor directory.
+     * @return array{root: string, warning: string|null} Provider root, and a warning for a path outside the vendor.
      */
     public static function resolveProviderRoot(
         string $vendorDir,
@@ -127,10 +122,9 @@ final class PathResolver
      * Joins a provider root with a relative source path.
      *
      * @param string $providerPath Absolute path to the provider root directory.
-     * @param string $source Relative path to a source file or directory inside the provider, using forward slashes as
-     * separators.
+     * @param string $source Relative path to a source inside the provider, with forward slashes.
      *
-     * @return string Absolute path to the source file or directory inside the provider.
+     * @return string Absolute path to the source.
      */
     public static function source(string $providerPath, string $source): string
     {
@@ -138,14 +132,12 @@ final class PathResolver
     }
 
     /**
-     * Copies the source permission bits, masked by the current `umask`, onto the destination so executable stubs stay
-     * executable, and reports a failure instead of raising a PHP warning.
+     * Copies the permission bits of the source, masked by the `umask`, onto the destination.
      *
      * @param string $source Absolute path to the source file.
      * @param string $destination Absolute path to the destination file.
      *
-     * @return string|null Warning without the `[scaffold]` prefix when the permissions could not be read or set, or
-     * `null` on success.
+     * @return string|null Warning without the `[scaffold]` prefix when the copy fails, `null` on success.
      */
     public static function syncPermissions(string $source, string $destination): string|null
     {
@@ -163,10 +155,7 @@ final class PathResolver
     }
 
     /**
-     * Returns whether `$path` is `$directory` or lies inside it, treating `/` and `\` as the same separator and
-     * ignoring case when `$caseInsensitive` is `true`.
-     *
-     * A path that `realpath()` could not resolve keeps the separators it was joined with, so on Windows it can mix both.
+     * Returns whether `$path` is `$directory` or lies inside it, treating `/` and `\` as one separator.
      *
      * @param string $path Absolute path to check.
      * @param string $directory Absolute path of the containing directory.

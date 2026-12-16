@@ -7,12 +7,11 @@ namespace PHPForge\Scaffold\Tests\Provider;
 use Exception;
 use JsonException;
 use PHPForge\Scaffold\Exception\Message;
-use PHPForge\Scaffold\Tests\Manifest\ManifestLoaderTest;
 use PHPForge\Scaffold\Tests\Support\PhpMessageHelper;
 use RuntimeException;
 
 /**
- * Data provider for {@see ManifestLoaderTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Manifest\ManifestLoader} test cases.
  */
 final class ManifestLoaderProvider
 {

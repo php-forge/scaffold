@@ -512,6 +512,9 @@ final class PruneServiceTest
         );
     }
 
+    /**
+     * @param bool $force Whether the prune runs with `--force` instead of as a preview.
+     */
     #[DataSet([false], 'preview')]
     #[DataSet([true], 'force')]
     public function lockWithoutOrphansOrStaleProvidersIsNeverRewritten(bool $force): void
@@ -613,8 +616,8 @@ final class PruneServiceTest
     }
 
     /**
-     * Ensures an orphan that two providers wrote together is deleted when it holds only their content, and kept as
-     * `merged` when the project added to it.
+     * @param string $existing Content of `list.txt` before the sync, or '' when the file does not exist.
+     * @param bool $deleted Whether the forced prune deletes `list.txt`.
      */
     #[DataSet(['', true], 'provider content only')]
     #[DataSet(["mine\n", false], 'with a project line')]
@@ -687,7 +690,11 @@ final class PruneServiceTest
     }
 
     /**
-     * Returns the preview table of {@see self::seedOrphans()} followed by `$summary`.
+     * Returns the preview table of {@see self::seedOrphans()} followed by the summary line.
+     *
+     * @param string $summary Summary line that closes the table.
+     *
+     * @return string Expected preview output.
      */
     private static function orphanTable(string $summary): string
     {
@@ -709,6 +716,8 @@ final class PruneServiceTest
 
     /**
      * Builds a project whose lock holds a shipped file, an ejected file and five orphans in every disk state.
+     *
+     * @return InspectionProject Project with the seeded lock.
      */
     private function seedOrphans(): InspectionProject
     {
@@ -734,6 +743,8 @@ final class PruneServiceTest
 
     /**
      * Builds a project whose only entry is shipped, with its lock rewritten as compact JSON.
+     *
+     * @return InspectionProject Project with the rewritten lock.
      */
     private function seedShippedOnly(): InspectionProject
     {

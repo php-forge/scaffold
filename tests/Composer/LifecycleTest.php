@@ -14,14 +14,12 @@ use function file_put_contents;
 use function is_file;
 
 /**
- * Functional tests for `auto: false`, provider bumps, orphans, `prune` and `sync` with the real Composer binary.
+ * Integration tests for the {@see \PHPForge\Scaffold\Plugin} covering `auto: false`, provider bumps, orphans, `prune`
+ * and `sync` with the real Composer binary.
  */
 #[Test]
 final class LifecycleTest extends AbstractComposerScenario
 {
-    /**
-     * Ensures an `auto: false` project is left untouched by Composer and bootstrapped by the `sync` command.
-     */
     public function autoDisabledProjectIsBootstrappedBySync(): void
     {
         $this->writeComposerJson(['auto' => false]);
@@ -98,10 +96,6 @@ final class LifecycleTest extends AbstractComposerScenario
         );
     }
 
-    /**
-     * Ensures an installed provider the project does not allow is added by the `add` command only with `--yes`, and
-     * that `remove --yes` takes it out again and leaves its files as orphans.
-     */
     public function installedProviderIsAddedAndRemovedByTheCli(): void
     {
         $this->writeComposerJson(['allowed-packages' => []]);
@@ -162,9 +156,6 @@ final class LifecycleTest extends AbstractComposerScenario
         );
     }
 
-    /**
-     * Ensures a provider update applies each mode and reports the orphan, which `prune` then removes.
-     */
     public function providerBumpUpdatesEachModeAndPruneRemovesTheOrphan(): void
     {
         $this->writeComposerJson();

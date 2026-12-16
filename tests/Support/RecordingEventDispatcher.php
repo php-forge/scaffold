@@ -21,6 +21,9 @@ final class RecordingEventDispatcher extends EventDispatcher
      */
     public array $calls = [];
 
+    /**
+     * Creates the dispatcher over an empty Composer instance and a silent IO.
+     */
     public function __construct()
     {
         parent::__construct(new Composer(), new NullIO());

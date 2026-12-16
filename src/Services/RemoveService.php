@@ -30,33 +30,23 @@ use function is_string;
 use function json_decode;
 
 /**
- * Removes a provider from a project: takes it out of `extra.scaffold.allowed-packages` and syncs, so its files change
- * owner or become orphans, and its lines leave the `append` and `prepend` files another provider ships. What `add`
- * wrote for it into the root `composer.json` is taken back when the project has not changed it and no other provider
- * contributes it; what stays is named, and so are the packages it no longer requires: uninstalling them is left to
- * Composer. With a layer, only that layer and what it contributes leave, and the provider stays. The plan is shown
- * first and applied with `--yes`.
+ * Removes a provider, or one of its layers, from a project: takes back its `composer.json` contributions and syncs.
  */
 final class RemoveService
 {
     /**
-     * Shows what removing `$package`, or one of its layers, changes in the root `composer.json`, and with `$confirmed`
-     * writes it and syncs the project.
+     * Shows what removing `$package`, or one of its layers, changes, and with `$confirmed` writes it and syncs.
      *
      * @param ProjectContext $context Project the provider is removed from.
      * @param OutputWriter $out Output sink.
      * @param string $package Composer package name of the provider.
      * @param bool $confirmed Whether to write `composer.json` and sync; `false` only shows the plan.
-     * @param bool $decorated Whether to wrap the diff lines in ANSI color escape codes.
-     * @param string $layer Layer of the provider to drop, keeping the provider and its other layers; an empty string
-     * removes the provider.
+     * @param bool $decorated Whether to color the diff lines.
+     * @param string $layer Layer of the provider to drop, empty to remove the provider.
      *
      * @throws RuntimeException when `composer.json` or the lock cannot be read or written.
      *
-     * @return int `1` when the package is not allowed, another allowed provider extends it, the project does not take
-     * the layer, another layer it takes requires the group of the layer, the layer is the only one of a provider that
-     * ships files only through its layers, the provider cannot be loaded with the layers that stay, or the sync fails;
-     * `0` otherwise, also for a plan.
+     * @return int `1` when the removal is refused or the sync fails, else `0`, also for a plan.
      */
     public function run(
         ProjectContext $context,
@@ -109,8 +99,7 @@ final class RemoveService
 
         $keep = $dropped['keep'] ?? [];
 
-        // The layers the project took of the provider go with it, and so does a selection left empty; a dropped layer
-        // leaves the others, one written as its name and several as a list.
+        // The layers of the provider go with it, and a selection left empty; a dropped layer leaves the others.
         if ($scaffold instanceof stdClass && $layers instanceof stdClass) {
             if ($keep === []) {
                 unset($layers->{$package});
@@ -218,8 +207,7 @@ final class RemoveService
         // The lines the provider, or the dropped layer, added to `append` and `prepend` files that stay go.
         $files = ProviderLines::changes($current, $next, $package, $context->projectRoot);
 
-        // The entries taken back, and the ones of the provider that stay in the project, leave the record. A write the
-        // lock cannot follow is undone, or the provider would be unlisted with its entries still recorded and unsynced.
+        // The entries taken back leave the record; a write the lock cannot follow is undone.
         $recorded = $record->toLock();
 
         $commit = RootManifest::recorder($lock, $recorded, $files);
@@ -265,9 +253,7 @@ final class RemoveService
      *   contributions: stdClass,
      *   kept: stdClass,
      *   parts: array<array-key, stdClass>,
-     * }|string The layers the project keeps, in declaration order, what the layer contributes to the root
-     * `composer.json`, what the provider contributes with the layers that are kept, and that split as `add` records it;
-     * or the error that stops the removal.
+     * }|string What the layers that stay and the dropped layer contribute, or the error that stops the removal.
      */
     private static function dropped(
         ProjectContext $context,
@@ -282,7 +268,7 @@ final class RemoveService
         }
 
         try {
-            // The path the lock records finds the provider when the installed packages are unknown, as in `manifests()`.
+            // The path the lock records finds the provider when the installed packages are unknown.
             $recorded = (new LockFile($context->projectRoot))->read()['providers'][$package] ?? null;
 
             $root = $context->providerRoot($package, $recorded)['root'];
@@ -308,8 +294,7 @@ final class RemoveService
                 }
             }
 
-            // Only the selection that stays must load: the one in place may be what the drop repairs, such as two
-            // layers that ship one file, so what the layer contributes is read without expanding it.
+            // Only the selection that stays must load; the one in place may be what the drop repairs.
             $next = $loader->manifestFromPath($package, $root, $keep);
 
             $kept = $loader->contributions($next, $root, $keep);
@@ -318,7 +303,7 @@ final class RemoveService
                 'keep' => $keep,
                 'contributions' => $loader->parts($next, $root, $selected)[$layer] ?? new stdClass(),
                 'kept' => $kept,
-                // Recorded as `add` records the layers that stay: each one for itself when there are several.
+                // Recorded as `add` records the layers that stay.
                 'parts' => count($keep) > 1 ? $loader->parts($next, $root, $keep) : ['' => $kept],
             ];
         } catch (Throwable $e) {
@@ -329,11 +314,10 @@ final class RemoveService
     /**
      * Returns the error for another allowed provider that extends the provider to remove.
      *
-     * @param array<string, array{ProviderManifest, string, list<string>}> $manifests Manifest and root of each provider
-     * that loads, keyed by its name.
+     * @param array<string, array{ProviderManifest, string, list<string>}> $manifests Manifest, root and layers by name.
      * @param string $package Composer package name of the provider to remove.
      *
-     * @return string|null Error that names the first such provider, or `null` when none extends it.
+     * @return string|null Error that names the first such provider, `null` when none extends it.
      */
     private static function extended(array $manifests, string $package): string|null
     {
@@ -351,7 +335,7 @@ final class RemoveService
      *
      * @param mixed $document Decoded `composer.json`.
      *
-     * @return array<string, string> Signature of the constraint, keyed by package name, `require` first.
+     * @return array<string, string> Signature of the constraint by package name, `require` first.
      */
     private static function required(mixed $document): array
     {

@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Provider;
 
 use Composer\Script\ScriptEvents;
-use PHPForge\Scaffold\Tests\Functional\PostCreateProjectTest;
 
 /**
- * Data provider for {@see PostCreateProjectTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\EventSubscriber} test cases.
  */
 final class PostCreateProjectProvider
 {

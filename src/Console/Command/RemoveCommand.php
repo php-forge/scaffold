@@ -11,8 +11,7 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\{InputArgument, InputInterface, InputOption};
 
 /**
- * Removes a provider from the project, or one layer of it: takes it out of `extra.scaffold.allowed-packages`, or the
- * layer out of `extra.scaffold.layer`, and syncs, so the files that go change owner or become orphans.
+ * Removes a provider from the project, or one layer of it, and syncs.
  */
 #[AsCommand(
     name: 'remove',
@@ -52,7 +51,7 @@ final class RemoveCommand extends AbstractScaffoldCommand
      * @param SymfonyOutputWriter $out Output sink that receives the plan, the sync report and the error messages.
      * @param string $projectRoot Absolute path of the project root.
      *
-     * @return int `1` when `--layer` is given without a name; the exit code of {@see RemoveService::run()} otherwise.
+     * @return int `1` when `--layer` is given without a name, else the exit code of {@see RemoveService::run()}.
      */
     protected function handle(InputInterface $input, SymfonyOutputWriter $out, string $projectRoot): int
     {

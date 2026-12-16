@@ -16,7 +16,7 @@ use Testo\Test;
 use function file_get_contents;
 
 /**
- * Unit tests for {@see EjectService} covering dry-run, confirmed ejection, and untracked-file error paths.
+ * Unit tests for {@see EjectService} marking a tracked file as ejected in `scaffold-lock.json`.
  */
 #[Test]
 #[Covers(EjectService::class)]
@@ -24,6 +24,9 @@ final class EjectServiceTest
 {
     use TempDirectoryTrait;
 
+    /**
+     * @param bool $confirmed Whether the ejection is confirmed, or only previewed.
+     */
     #[DataSet([false], 'preview')]
     #[DataSet([true], 'confirmed')]
     public function alreadyEjectedEntryReportsOnlyItsState(bool $confirmed): void

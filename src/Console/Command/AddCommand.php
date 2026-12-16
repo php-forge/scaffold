@@ -11,8 +11,7 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\{InputArgument, InputInterface, InputOption};
 
 /**
- * Adds an installed provider to the project: lists it in `extra.scaffold.allowed-packages`, merges what it contributes
- * to the root `composer.json`, and scaffolds its files.
+ * Adds an installed provider to the project: allows it, merges its `composer.json` contributions and scaffolds it.
  */
 #[AsCommand(
     name: 'add',

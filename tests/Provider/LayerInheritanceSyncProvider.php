@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Provider;
 
-use PHPForge\Scaffold\Tests\Services\LayerInheritanceSyncTest;
-
 /**
- * Data provider for {@see LayerInheritanceSyncTest} test cases.
- *
- * Provides selections of layers that inherit a mode, and the `add` and `remove` calls that change them.
+ * Data provider for {@see \PHPForge\Scaffold\Services\AddService} and {@see \PHPForge\Scaffold\Services\RemoveService}
+ * test cases.
  */
 final class LayerInheritanceSyncProvider
 {

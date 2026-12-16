@@ -30,10 +30,6 @@ final class ProviderLinesTest
 {
     use TempDirectoryTrait;
 
-    /**
-     * Ensures a JSON file ends as one merge of the stubs that stay: a value of the provider that a stub that stays gives
-     * another value takes that value.
-     */
     public function changesOfAJsonFileEndAsOneMergeOfTheStubsThatStay(): void
     {
         $root = $this->tempDir;
@@ -101,11 +97,6 @@ final class ProviderLinesTest
         );
     }
 
-    /**
-     * Ensures only the existing, tracked and not ejected `append` and `prepend` files of the provider that it still
-     * ships change: its old lines go, what stays is kept, and its stubs of the next state merge again when the mode
-     * stays the same.
-     */
     public function changesTakeTheOldLinesOutAndMergeTheNewStubsAgain(): void
     {
         $root = $this->tempDir;
@@ -300,8 +291,9 @@ final class ProviderLinesTest
     }
 
     /**
-     * Ensures a destination or a stub that escapes its root through a symbolic link stops the change before any file
-     * outside the project or the provider is read.
+     * @param string $link Symbolic link replaced by an escape, relative to the project root.
+     * @param string $context Path context the exception names, 'Destination' or 'Source'.
+     * @param string $path Path the exception names.
      */
     #[DataSet(['.gitignore', 'Destination', '.gitignore'], 'destination')]
     #[DataSet(['vendor/p/a/old.txt', 'Source', 'old.txt'], 'stub of the current state')]

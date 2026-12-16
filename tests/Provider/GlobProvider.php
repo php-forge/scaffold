@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Provider;
 
 use PHPForge\Scaffold\Merge\MergeStrategyKind;
-use PHPForge\Scaffold\Tests\Manifest\GlobTest;
 
 /**
- * Data provider for {@see GlobTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Manifest\Glob} test cases.
  */
 final class GlobProvider
 {

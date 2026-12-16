@@ -17,8 +17,7 @@ use function str_starts_with;
 final class VendorDirResolver
 {
     /**
-     * Returns the file name of the project manifest: the `COMPOSER` environment variable when set, otherwise
-     * `composer.json`.
+     * Returns the file name of the project manifest: `COMPOSER` when set, else `composer.json`.
      *
      * @return string Manifest file name, relative to the project root unless the `COMPOSER` value is absolute.
      */
@@ -65,13 +64,12 @@ final class VendorDirResolver
     }
 
     /**
-     * Returns `$path` as an absolute path without trailing separators, joining relative and drive-relative paths (such
-     * as `C:vendor`) to `$projectRoot` and keeping the separator of a drive root (such as `C:\`).
+     * Returns `$path` as an absolute path without trailing separators, joining a relative path to `$projectRoot`.
      *
      * @param string $path Absolute or relative filesystem path.
      * @param string $projectRoot Absolute path used as the base for relative `$path` values.
      *
-     * @return string Absolute path; a drive root keeps its trailing separator, every other path has it stripped.
+     * @return string Absolute path; only a drive root keeps its trailing separator.
      */
     private static function absolutize(string $path, string $projectRoot): string
     {

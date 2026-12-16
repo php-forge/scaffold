@@ -29,32 +29,23 @@ use function json_encode;
 use function sort;
 
 /**
- * Adds an installed provider to a project: lists it in `extra.scaffold.allowed-packages`, merges what its manifest
- * contributes to the root `composer.json`, and scaffolds its files. The plan is shown first and applied with `--yes`.
- * Packages the provider requires are written to `composer.json` and named; installing them is left to Composer. What
- * the merge writes is recorded in `scaffold-lock.json`, so `remove` can take it back.
+ * Adds an installed provider to a project: allows it, merges its `composer.json` contributions and scaffolds its files.
  */
 final class AddService
 {
     /**
-     * Shows what adding `$package` changes in the root `composer.json`, and with `$confirmed` writes it and syncs the
-     * project.
+     * Shows what adding `$package` changes in the root `composer.json`, and with `$confirmed` writes it and syncs.
      *
      * @param ProjectContext $context Project the provider is added to.
      * @param OutputWriter $out Output sink.
      * @param string $package Composer package name of the provider.
      * @param bool $confirmed Whether to write `composer.json` and sync; `false` only shows the plan.
-     * @param bool $decorated Whether to wrap the diff lines in ANSI color escape codes.
-     * @param list<string> $layers Layers of the provider to take, added to the ones the project already selects, each in
-     * place of the one the project takes in its group, and recorded in `extra.scaffold.layer`; empty names are ignored,
-     * and none keeps the selection of the project.
+     * @param bool $decorated Whether to color the diff lines.
+     * @param list<string> $layers Layers to take, each replacing the selected one of its group.
      *
-     * @throws RuntimeException when `composer.json` cannot be read, merged or written, or the lock cannot be read or
-     * written.
+     * @throws RuntimeException when `composer.json` or the lock cannot be read, merged or written.
      *
-     * @return int `1` when the package is not installed, is not a provider, has an invalid manifest, no such layer or a
-     * selection it cannot honour, extends a provider that is not allowed, cannot be listed, the change would break a
-     * provider, or the sync fails; `0` otherwise, also for a plan.
+     * @return int `1` when the addition is refused or the sync fails, else `0`, also for a plan.
      */
     public function run(
         ProjectContext $context,
@@ -75,8 +66,7 @@ final class AddService
         $layers = array_filter($layers, static fn(string $layer): bool => $layer !== '');
         $selected = $context->config->layers($package);
 
-        // A selection left behind for a provider that is not allowed is in use by nothing, and `remove` refuses a
-        // provider that is not allowed, so it gives way to the layers asked for.
+        // A selection left behind for a provider that is not allowed gives way to the layers asked for.
         $allowed = $context->config->isAllowed($package);
 
         $loader = new ManifestLoader(new ManifestSchema(), new ManifestExpander());
@@ -85,8 +75,7 @@ final class AddService
             $providerRoot = $context->providerRoot($package)['root'];
             $catalog = $loader->layersFromPath($package, $providerRoot);
 
-            // A layer asked for takes the place of the one the project takes in its group, in one step; a layer the
-            // provider no longer declares gives way too, as it could never be applied.
+            // A layer asked for replaces the selected one of its group, and a layer no longer declared gives way too.
             $groups = array_map($catalog->group(...), $layers);
 
             $kept = array_filter(
@@ -100,7 +89,7 @@ final class AddService
             $manifest = $loader->manifestFromPath($package, $providerRoot, $selection);
             $theirs = $loader->contributions($manifest, $providerRoot, $selection);
 
-            // With several layers, what each one contributes is recorded for it, so dropping it takes back only that.
+            // With several layers, each records what it contributes, so dropping one takes back only that.
             $parts = count($selection) > 1 ? $loader->parts($manifest, $providerRoot, $selection) : ['' => $theirs];
         } catch (Throwable $e) {
             $out->writeStderr(
@@ -140,8 +129,7 @@ final class AddService
 
         $named = [];
 
-        // What the merge writes is recorded, so `remove` can take back what the project leaves unchanged. A selection
-        // that changes takes the provider back first, so the project ends as a fresh `add` of the new selection.
+        // A selection that changes takes the provider back first, so the project ends as a fresh `add` of it.
         $changes = $allowed && $ours instanceof stdClass && !self::selects($selected, $selection);
 
         if ($changes) {
@@ -192,12 +180,11 @@ final class AddService
 
         $scaffold = JsonMergeStrategy::at($document, 'extra', 'scaffold');
 
-        // The selection is written, not merged: a merge keeps what the project holds, and the layers asked for replace
-        // it.
+        // The selection is written, not merged, so the layers asked for replace what the project holds.
         if (
             $selection !== []
             && $scaffold instanceof stdClass
-            // a selection of these very layers is left as it is written, order and formatting included.
+            // A selection of these very layers is left as written, order and formatting included.
             && !self::selects(JsonMergeStrategy::at($scaffold, 'layer', $package), $selection)
         ) {
             $written = JsonMergeStrategy::at($scaffold, 'layer');
@@ -270,8 +257,7 @@ final class AddService
         $released = self::required($document, $before);
         $changed = ProviderContributions::changed($before, $document);
 
-        // A write the lock cannot record is undone, or a later `add` would find nothing to add and the record would stay
-        // lost.
+        // A write the lock cannot record is undone, or a later `add` would find nothing to add.
         $recorded = $record->toLock();
 
         $commit = RootManifest::recorder($lock, $recorded, $files);
@@ -319,12 +305,11 @@ final class AddService
     }
 
     /**
-     * Returns the paths where the project already holds a value other than the one the provider contributes, so the
-     * project value stays.
+     * Returns the paths where the project holds a value other than the one the provider contributes.
      *
      * @param mixed $ours Decoded value of the project.
      * @param mixed $theirs Decoded value the provider contributes.
-     * @param string $path Dotted path of both values; empty for the document.
+     * @param string $path Dotted path of both values, empty for the document.
      *
      * @return list<string> Dotted paths, in the order the provider declares them.
      */
@@ -389,10 +374,10 @@ final class AddService
     /**
      * Returns whether a selection, as `extra.scaffold.layer` holds it, selects exactly `$layers`.
      *
-     * @param mixed $written Decoded selection of the provider: a name, a list of names, or `null` when there is none.
+     * @param mixed $written Decoded selection of the provider, a name, a list of names or `null`.
      * @param list<string> $layers Layer names.
      *
-     * @return bool `true` when the selection names the same layers, in any order; `false` otherwise.
+     * @return bool `true` when the selection names the same layers in any order, `false` otherwise.
      */
     private static function selects(mixed $written, array $layers): bool
     {

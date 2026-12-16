@@ -28,24 +28,20 @@ final readonly class PrependMode implements ModeInterface
     /**
      * Creates the mode.
      *
-     * @param bool $fresh Whether to ignore what the destination holds and write only what the providers ship, as a
-     * forced reapply does.
+     * @param bool $fresh Whether to ignore the destination content and write only what the providers ship.
      */
     public function __construct(private bool $fresh = false) {}
 
     /**
-     * Prepends the source block, terminated with the destination end-of-line sequence, when the destination lacks it
-     * as a contiguous run of lines.
+     * Prepends the source block when the destination lacks it as a contiguous run of lines.
      *
      * @param FileMapping $mapping File mapping to apply.
      * @param string $projectRoot Absolute path to the project root.
-     * @param string|null $hashAtScaffold Hash recorded in the lock file, or `null` when the destination is untracked;
-     * this mode ignores it.
+     * @param string|null $hashAtScaffold Hash recorded in the lock file, which this mode ignores.
      *
      * @throws RuntimeException when a file cannot be read, written or hashed, or a directory cannot be created.
      *
-     * @return ApplyResult `Written` with the new hash when the block is prepended, `Skipped` with the current hash
-     * when the destination already contains it.
+     * @return ApplyResult `Written` with the new hash when the block is prepended, else `Skipped`.
      */
     public function apply(
         FileMapping $mapping,
@@ -67,7 +63,7 @@ final readonly class PrependMode implements ModeInterface
         PathResolver::ensureDirectory($destination);
         Filesystem::write($destination, $content, Message::MODE_WRITE_FAILED->getMessage($destination));
 
-        // A fresh write stands for a copy of the stub, so it takes the permissions of the stub as a copy does.
+        // A fresh write stands for a copy of the stub, so it takes the permissions of the stub.
         $warning = $this->fresh
             ? PathResolver::syncPermissions(
                 PathResolver::source($mapping->providerPath, $mapping->source),
@@ -79,13 +75,12 @@ final readonly class PrependMode implements ModeInterface
     }
 
     /**
-     * Returns the destination content after prepending the source block, terminated with the destination end-of-line
-     * sequence, or `null` when the destination already contains the block as a contiguous run of lines.
+     * Returns the destination content after prepending the source block, with the destination end-of-line sequence.
      *
      * @param string $source Provider content.
      * @param string|null $existing Destination content, or `null` when the destination does not exist.
      *
-     * @return string|null Content to write, or `null` when the destination already contains the block.
+     * @return string|null Content to write, `null` when the destination already contains the block.
      */
     public static function prepend(string $source, string|null $existing): string|null
     {
@@ -109,15 +104,13 @@ final readonly class PrependMode implements ModeInterface
     }
 
     /**
-     * Takes the block of `$source` out of `$existing`, unless one of `$kept` prepends the same block; a run of it that
-     * shares a line with the block of one of `$kept` is left where it is.
+     * Takes the block of `$source` out of `$existing`, unless a stub in `$kept` prepends the same block.
      *
      * @param string $source Stub whose block is taken out.
      * @param string $existing Destination content.
      * @param list<string> $kept Stubs that stay.
      *
-     * @return string Destination content without the first run of the block; `$existing` itself when it holds none,
-     * or a stub that stays prepends it too.
+     * @return string Destination content without the first run of the block, `$existing` itself when it holds none.
      */
     public static function retract(string $source, string $existing, array $kept): string
     {

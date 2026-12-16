@@ -16,15 +16,11 @@ use function rtrim;
 final class ProjectRootFinder
 {
     /**
-     * Returns the nearest directory, starting at `$directory` and walking up, that contains the Composer manifest
-     * named by {@see VendorDirResolver::manifestName()}.
-     *
-     * An absolute manifest path is not searched for: its directory is the project root, as for the Composer plugin.
+     * Returns the nearest directory, from `$directory` upward, that holds the manifest named by `manifestName()`.
      *
      * @param string $directory Absolute path of the directory where the search starts.
      *
-     * @return string|null Absolute path of the project root, or `null` when the filesystem root is reached first or the
-     * absolute manifest does not exist.
+     * @return string|null Absolute path of the project root, or `null` when no manifest is found.
      */
     public static function find(string $directory): string|null
     {
@@ -40,8 +36,7 @@ final class ProjectRootFinder
             $current = DIRECTORY_SEPARATOR;
         }
 
-        // The loop ends on the directory that holds the manifest, so the method ends on a line that is reached: an
-        // endless loop left its closing brace unreached, which some PHP versions report as an uncovered line.
+        // The loop ends on the directory that holds the manifest, so the method ends on a reached line.
         while (!is_file($current . DIRECTORY_SEPARATOR . $manifest)) {
             $parent = dirname($current);
 

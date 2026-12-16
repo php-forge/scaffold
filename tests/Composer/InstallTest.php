@@ -12,15 +12,12 @@ use Testo\Test;
 use function file_get_contents;
 
 /**
- * Functional tests that run `composer install` with the real Composer binary and the plugin installed from this
- * working tree.
+ * Integration tests for the {@see \PHPForge\Scaffold\Plugin} running `composer install` with the real Composer binary
+ * and the plugin installed from this working tree.
  */
 #[Test]
 final class InstallTest extends AbstractComposerScenario
 {
-    /**
-     * Ensures a custom `vendor-dir` is honored by the Composer run and by the installed `vendor/bin/scaffold`.
-     */
     public function customVendorDirIsResolvedByComposerAndTheCli(): void
     {
         $this->writeComposerJson(config: ['vendor-dir' => 'lib/vendor']);
@@ -60,9 +57,6 @@ final class InstallTest extends AbstractComposerScenario
         );
     }
 
-    /**
-     * Ensures the first install applies every mode and records the provider, and a second install is a silent no-op.
-     */
     public function firstInstallScaffoldsEveryModeAndSecondInstallIsNoop(): void
     {
         $this->writeComposerJson();
@@ -125,9 +119,6 @@ final class InstallTest extends AbstractComposerScenario
         );
     }
 
-    /**
-     * Ensures `--no-plugins` writes nothing and the next plain install catches up.
-     */
     public function noPluginsSkipsScaffoldingUntilThePlainInstall(): void
     {
         $this->writeComposerJson();

@@ -276,9 +276,6 @@ final class SyncServiceTest
         );
     }
 
-    /**
-     * Ensures a dry run reports a destination that leaves the project root through a symbolic link, and writes nothing.
-     */
     public function dryRunReportsEscapingDestinations(): void
     {
         $project = $this->seedProject()->provider('p/a', ['out/a.txt' => "a\n"]);
@@ -336,9 +333,6 @@ final class SyncServiceTest
         );
     }
 
-    /**
-     * Ensures a dry run reports a stub that escapes its provider when it belongs to the provider a file stacks on.
-     */
     public function dryRunReportsEscapingStubsOfAStackedProvider(): void
     {
         $project = $this->seedProject(['p/base', 'p/a'])
@@ -369,7 +363,9 @@ final class SyncServiceTest
     }
 
     /**
-     * Ensures a provider that maps a reserved file fails to load, in a dry run as in a run, and nothing is written.
+     * @param string $destination Reserved destination the provider maps.
+     * @param Message $reason Message that names why the destination is reserved.
+     * @param bool $dryRun Whether the sync only previews the changes.
      */
     #[DataSet(['scaffold-lock.json', Message::PATH_RESERVED, true], 'lock file, dry run')]
     #[DataSet(['composer.json', Message::PATH_RESERVED_MANIFEST, false], 'root manifest')]
@@ -628,6 +624,8 @@ final class SyncServiceTest
      * Builds a project with `auto: false` and provider `p/a` shipping a replace and an append file.
      *
      * @param list<string> $allowed Providers allowed to write files.
+     *
+     * @return InspectionProject Project with the seeded provider.
      */
     private function seedProject(array $allowed = ['p/a']): InspectionProject
     {

@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Provider;
 
 use PHPForge\Scaffold\Exception\Message;
-use PHPForge\Scaffold\Tests\Security\PathValidatorTest;
 
 /**
- * Data provider for {@see PathValidatorTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Security\PathValidator} test cases.
  */
 final class PathValidatorProvider
 {

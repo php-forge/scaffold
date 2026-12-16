@@ -13,11 +13,9 @@ final readonly class ProviderPackage
      * Creates an installed provider descriptor.
      *
      * @param string $name Composer package name.
-     * @param string $prettyVersion Installed version recorded in `scaffold-lock.json`.
-     * @param string|null $installPath Absolute install path, or `null` for a package without files, such as a
-     * metapackage.
-     * @param array<mixed>|null $extra `extra` section of the package, or `null` to read it from the `composer.json` at
-     * `$installPath`.
+     * @param string $prettyVersion Installed version of the package.
+     * @param string|null $installPath Absolute install path, or `null` for a package without files.
+     * @param array<mixed>|null $extra `extra` section of the package, or `null` to read it from `$installPath`.
      */
     public function __construct(
         public string $name,

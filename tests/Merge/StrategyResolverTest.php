@@ -21,8 +21,7 @@ use Testo\Test;
 final class StrategyResolverTest
 {
     /**
-     * Ensures every kind maps to the strategy that implements it.
-     *
+     * @param MergeStrategyKind $kind Kind of the strategy.
      * @param class-string<MergeStrategy> $class Expected strategy class.
      */
     #[DataProvider(StrategyResolverProvider::class . '::kinds')]
@@ -36,8 +35,7 @@ final class StrategyResolverTest
     }
 
     /**
-     * Ensures the default strategy follows the destination basename.
-     *
+     * @param string $destination Destination path.
      * @param class-string<MergeStrategy> $class Expected strategy class.
      */
     #[DataProvider(StrategyResolverProvider::class . '::destinations')]

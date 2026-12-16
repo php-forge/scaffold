@@ -18,29 +18,21 @@ use function array_values;
 use function is_file;
 
 /**
- * Computes what the files a provider adds to in the `append` or `prepend` mode hold once its selection of layers
- * changes or the provider goes: the lines of its stubs that nothing that stays ships go, and the stubs that stay merge
- * again in the order they are applied, as if the project had taken the new selection in one step.
+ * Computes what the `append` and `prepend` files of a provider hold once its layer selection changes or it goes.
  */
 final class ProviderLines
 {
     /**
-     * Returns the content of each file the provider adds to now, after its lines are taken out and its stubs of the
-     * next state are merged again.
-     *
-     * A line that another provider ships stays where it is; a line the project wrote itself stays too, unless it is a
-     * line of the stubs of the provider, which cannot be told apart.
+     * Returns the content of each file the provider adds to, after its lines are taken out and the next stubs merged.
      *
      * @param ExpectedState $current Mappings the project expects now.
      * @param ExpectedState $next Mappings the project expects after the change.
-     * @param string $provider Composer package name of the provider whose selection changes, or that goes.
+     * @param string $provider Composer package name of the provider whose selection changes or that goes.
      * @param string $projectRoot Absolute path to the project root.
      *
-     * @throws RuntimeException when a file or a stub cannot be read, fails path validation, or a merge strategy rejects
-     * a document.
+     * @throws RuntimeException when a file or stub is unreadable or invalid, or a merge strategy rejects a document.
      *
-     * @return array<array-key, array{string, string}> Content now and content after the change, keyed by the
-     * destination of each file that changes, as `scaffold-lock.json` records it.
+     * @return array<array-key, array{string, string}> Content before and after the change, by destination.
      */
     public static function changes(
         ExpectedState $current,
@@ -64,7 +56,7 @@ final class ProviderLines
 
             $entry = $tracked[$destination] ?? null;
 
-            // Scaffold wrote the lines of a file it tracks and manages; an ejected or untracked file holds the project's.
+            // Scaffold wrote the lines of a tracked, managed file; an ejected or untracked one holds the project's.
             $skipped = $own === []
                 || ($mapping->mode !== FileMode::Append && $mapping->mode !== FileMode::Prepend)
                 || $entry === null
@@ -77,12 +69,12 @@ final class ProviderLines
 
             $after = $next->mapping((string) $destination);
 
-            // A file no provider ships anymore is an orphan, which `prune` deletes whole when it holds nothing else.
+            // A file no provider ships anymore is an orphan, left to `prune`.
             if ($after === null) {
                 continue;
             }
 
-            // Nothing is read or written through a path that escapes its root, as a run would not.
+            // No path that escapes its root is read or written, as in a run.
             $validator->validateDestination((string) $destination, $projectRoot);
             $validator->validateStubs($mapping);
             $validator->validateStubs($after);

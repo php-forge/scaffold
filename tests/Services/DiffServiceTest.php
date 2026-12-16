@@ -29,6 +29,8 @@ use function unlink;
 
 /**
  * Unit tests for {@see DiffService} rendering what applying the provider would change, per mode.
+ *
+ * {@see StatusServiceProvider} for test case data providers.
  */
 #[Test]
 #[Covers(DiffService::class)]
@@ -291,10 +293,9 @@ final class DiffServiceTest
     }
 
     /**
-     * Ensures the exit code with `--exit-code` is the one `status --exit-code` returns, state by state.
-     *
      * @param Closure(InspectionProject): void $arrange Arranges the project.
      * @param array<string, string> $states States `status` reports, keyed by destination.
+     * @param int $exitCode Expected exit code.
      */
     #[DataProvider(StatusServiceProvider::class . '::states')]
     public function exitCodeAgreesWithStatusForEveryState(Closure $arrange, array $states, int $exitCode): void
@@ -466,9 +467,6 @@ final class DiffServiceTest
         );
     }
 
-    /**
-     * Ensures rendering a preview tells whether applying it would create or change the file, line endings included.
-     */
     public function renderPreviewReturnsWhetherApplyingWouldChangeTheFile(): void
     {
         $mapping = new FileMapping('a.txt', 'stubs/a.txt', FileMode::Replace, 'p/a', "{$this->tempDir}/vendor/p/a");
@@ -520,10 +518,6 @@ final class DiffServiceTest
         );
     }
 
-    /**
-     * Ensures the diff of a file two providers contribute to shows what both add, and that a stub of the provider it
-     * stacks on that escapes its provider is an error.
-     */
     public function stackedFileIsDiffedAgainstEveryStub(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -677,6 +671,8 @@ final class DiffServiceTest
 
     /**
      * Returns the builder of the temporary project, with `p/a` and `php-forge/baseline` allowed.
+     *
+     * @return InspectionProject Builder of the project.
      */
     private function project(): InspectionProject
     {
@@ -686,7 +682,9 @@ final class DiffServiceTest
     /**
      * Returns the pattern of the only stderr line reporting that `$destination`, a directory, cannot be read.
      *
-     * The PHP notice depends on the filesystem and the platform, so only its function name is matched.
+     * @param string $destination Destination path, relative to the project root.
+     *
+     * @return string Regular expression matching the stderr line.
      */
     private function readFailurePattern(string $destination): string
     {
@@ -696,11 +694,18 @@ final class DiffServiceTest
             . ' Reason: file_get_contents(',
         );
 
+        // The PHP notice depends on the filesystem and the platform, so only its function name is matched.
         return '/\A' . preg_quote($prefix, '/') . '.+\R\z/';
     }
 
     /**
      * Tracks an `append` file built from the owner's merge evidence fixtures.
+     *
+     * @param string $destination Destination path, relative to the project root.
+     * @param string $provider Fixture name of the provider stub.
+     * @param string $consumer Fixture name of the consumer file.
+     *
+     * @return InspectionProject Builder of the project.
      */
     private function seedEvidence(string $destination, string $provider, string $consumer): InspectionProject
     {

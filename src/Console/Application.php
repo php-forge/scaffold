@@ -22,8 +22,7 @@ use Symfony\Component\Console\Application as SymfonyApplication;
 use Symfony\Component\Console\Input\{InputDefinition, InputOption};
 
 /**
- * Runs the `status`, `providers`, `diff`, `eject`, `reapply`, `prune` and `sync` commands as the
- * `vendor/bin/scaffold` console application.
+ * Runs the scaffold commands as the `vendor/bin/scaffold` console application.
  */
 final class Application extends SymfonyApplication
 {
@@ -59,12 +58,11 @@ final class Application extends SymfonyApplication
     }
 
     /**
-     * Returns the installed version of `$package` from Composer's runtime metadata, or {@see self::FALLBACK_VERSION}
-     * when the metadata does not list it.
+     * Returns the installed version of `$package` from Composer's runtime metadata.
      *
-     * @param string $package Composer package name to query; defaults to this application's package.
+     * @param string $package Composer package name to query, this application's package by default.
      *
-     * @return string Installed pretty version (for example, `1.2.0` or `dev-main`), or the fallback version.
+     * @return string Installed pretty version, or {@see self::FALLBACK_VERSION} when the metadata does not list it.
      */
     public static function resolveVersion(string $package = self::NAME): string
     {
@@ -78,7 +76,7 @@ final class Application extends SymfonyApplication
     /**
      * Returns the default input definition with the global `--working-dir` (`-d`) option added.
      *
-     * @return InputDefinition Symfony's default definition extended with `--working-dir`.
+     * @return InputDefinition Symfony's default definition with `--working-dir`.
      */
     #[Override]
     protected function getDefaultInputDefinition(): InputDefinition

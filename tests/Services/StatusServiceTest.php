@@ -119,10 +119,6 @@ final class StatusServiceTest
         );
     }
 
-    /**
-     * Ensures a file recorded for a provider that failed to load names no next provider, although a loaded provider
-     * ships the same destination: the failed provider keeps its files.
-     */
     public function fileOfAFailedProviderNamesNoNextProvider(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -144,10 +140,6 @@ final class StatusServiceTest
         );
     }
 
-    /**
-     * Ensures a tracked file that another provider ships now names that provider, in the table and in the JSON
-     * document; a file that keeps its owner and an ejected file, which no run writes, do not.
-     */
     public function fileThatChangesOwnerNamesTheNextProvider(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -191,10 +183,6 @@ final class StatusServiceTest
         );
     }
 
-    /**
-     * Ensures an entry of a provider that failed to load is an orphan when the project ignores its destination, and
-     * an error otherwise.
-     */
     public function ignoredEntryOfAFailedProviderIsAnOrphan(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -372,6 +360,7 @@ final class StatusServiceTest
     /**
      * @param Closure(InspectionProject): void $arrange Arranges the project.
      * @param array<string, string> $expected Expected states keyed by destination.
+     * @param int $exitCode Expected exit code with `--exit-code`.
      */
     #[DataProvider(StatusServiceProvider::class . '::states')]
     public function reportsTheStateOfEveryFile(Closure $arrange, array $expected, int $exitCode): void
@@ -500,10 +489,6 @@ final class StatusServiceTest
         );
     }
 
-    /**
-     * Ensures a file two providers contribute to is `synced` while it holds every stub, `outdated` when the stub of
-     * the provider it stacks on gains a line, and an `error` when that stub escapes its provider.
-     */
     public function stackedFileFollowsTheStubOfEveryProvider(): void
     {
         $project = (new InspectionProject($this->tempDir))
@@ -608,7 +593,9 @@ final class StatusServiceTest
     /**
      * Returns the `files` section of a JSON status report.
      *
-     * @return array<array-key, mixed>
+     * @param string $json JSON status report.
+     *
+     * @return array<array-key, mixed> Decoded `files` section, or an empty array when it is missing.
      */
     private static function files(string $json): array
     {
@@ -619,6 +606,8 @@ final class StatusServiceTest
 
     /**
      * Returns the builder of the temporary project, with `p/a` and `other/pkg` allowed.
+     *
+     * @return InspectionProject Builder of the temporary project.
      */
     private function project(): InspectionProject
     {
@@ -627,6 +616,8 @@ final class StatusServiceTest
 
     /**
      * Returns the state of every file of the JSON status report, keyed by destination.
+     *
+     * @param InspectionProject $project Project to report on.
      *
      * @return array<string, string> States keyed by destination.
      */

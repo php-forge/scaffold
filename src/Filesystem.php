@@ -177,8 +177,7 @@ final class Filesystem
     }
 
     /**
-     * Writes content to a temporary file next to `$path` and renames it over `$path`, removing the temporary file
-     * when the rename fails.
+     * Writes content to a temporary file next to `$path` and renames it over `$path`.
      *
      * @param string $path Absolute path to the file.
      * @param string $content Content to write.

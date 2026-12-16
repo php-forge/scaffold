@@ -44,9 +44,6 @@ final class StatusCommandTest
         }
     }
 
-    /**
-     * Ensures a removed current working directory fails with the unresolvable working directory error.
-     */
     public function returnsFailureWhenTheWorkingDirectoryIsGone(): void
     {
         if (DIRECTORY_SEPARATOR === '\\') {

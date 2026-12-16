@@ -15,14 +15,12 @@ use PHPForge\Scaffold\Scaffold\Modes\{
     PreserveMode,
     ReplaceMode,
 };
-use PHPForge\Scaffold\Tests\Scaffold\Modes\{ModeContractTest, PrependModeTest, PreserveModeTest, ReplaceModeTest};
 use PHPForge\Scaffold\Tests\Support\PhpMessageHelper;
 
 use function hash;
 
 /**
- * Data provider for {@see ModeContractTest}, {@see PrependModeTest}, {@see PreserveModeTest} and
- * {@see ReplaceModeTest} test cases.
+ * Data provider for {@see AppendMode}, {@see PrependMode}, {@see PreserveMode} and {@see ReplaceMode} test cases.
  */
 final class ModeProvider
 {
@@ -381,7 +379,7 @@ final class ModeProvider
     }
 
     /**
-     * Returns the lock hash of `$content` in the `sha256:<hex>` format of {@see \PHPForge\Scaffold\Scaffold\Lock\Hasher}.
+     * Returns the `sha256:<hex>` lock hash of `$content` as {@see \PHPForge\Scaffold\Scaffold\Lock\Hasher} writes it.
      *
      * @param string $content File content.
      *

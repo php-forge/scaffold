@@ -30,10 +30,6 @@ use function json_encode;
 #[Covers(ContributionRecord::class)]
 final class ContributionRecordTest
 {
-    /**
-     * Ensures a record the lock holds is read with every value kept as it is written: an object stays an object, also
-     * when it is empty or has numeric keys, and a float keeps its fraction.
-     */
     public function fromLockKeepsEveryEntryAsItIsWritten(): void
     {
         $lock = <<<JSON
@@ -58,9 +54,7 @@ final class ContributionRecordTest
     }
 
     /**
-     * Ensures the values the project still holds as the provider contributes them are named, unless the record holds
-     * them, whatever the kind of the entry that has the same path and value.
-     *
+     * @param string $lock Recorded contributions of the lock as JSON.
      * @param list<string> $expected Dotted paths expected to be named.
      */
     #[DataProvider(ContributionRecordProvider::class . '::held')]
@@ -94,8 +88,9 @@ final class ContributionRecordTest
     }
 
     /**
-     * Ensures the record holds what the merge writes: the values at keys the project lacks, as the values inside them,
-     * the list items the project lacks, and the containers the merge creates.
+     * @param string $ours Document of the project as JSON.
+     * @param string $theirs Contributions of the provider as JSON.
+     * @param string|null $expected Expected record as JSON, or `null` when nothing is recorded.
      */
     #[DataProvider(ContributionRecordProvider::class . '::recorded')]
     public function recordHoldsWhatTheMergeWrites(string $ours, string $theirs, string|null $expected): void
@@ -115,9 +110,6 @@ final class ContributionRecordTest
         );
     }
 
-    /**
-     * Ensures a contribution recorded again adds only a provider the entry lacks, and a created container once.
-     */
     public function recordingAgainAddsOnlyAProviderTheEntryLacks(): void
     {
         $theirs = self::decode('{"scripts": {"a": ["x"], "b": "y"}}');
@@ -148,10 +140,12 @@ final class ContributionRecordTest
     }
 
     /**
-     * Ensures taking back follows what the project changed and what the other providers record or contribute.
-     *
+     * @param string $lock Recorded contributions of the lock as JSON.
+     * @param string $document Document of the project as JSON.
      * @param array<string, string> $remaining Contributions of the remaining providers as JSON, keyed by name.
+     * @param string $expected Expected document as JSON.
      * @param list<string> $named Dotted paths expected to be named.
+     * @param string|null $left Expected record as JSON, or `null` when nothing stays recorded.
      */
     #[DataProvider(ContributionRecordProvider::class . '::takenBack')]
     public function takeBackFollowsTheProjectAndTheOtherProviders(
@@ -199,8 +193,8 @@ final class ContributionRecordTest
     }
 
     /**
-     * Ensures taking back what was recorded for a merge, with nothing changed since, gives the project back the
-     * document it had before the merge, and leaves nothing recorded.
+     * @param string $ours Document of the project as JSON.
+     * @param string $theirs Contributions of the provider as JSON.
      */
     #[DataProvider(ContributionRecordProvider::class . '::roundTrips')]
     public function takeBackRestoresTheDocumentTheProjectHadBeforeTheMerge(string $ours, string $theirs): void
@@ -235,6 +229,10 @@ final class ContributionRecordTest
 
     /**
      * Returns a JSON document decoded with objects kept apart from lists.
+     *
+     * @param string $json JSON document.
+     *
+     * @return mixed Decoded document.
      */
     private static function decode(string $json): mixed
     {
@@ -243,6 +241,10 @@ final class ContributionRecordTest
 
     /**
      * Returns a decoded value encoded on one line, with slashes and fractions as written.
+     *
+     * @param mixed $value Decoded value.
+     *
+     * @return string Encoded value.
      */
     private static function encode(mixed $value): string
     {
@@ -251,6 +253,10 @@ final class ContributionRecordTest
 
     /**
      * Returns a JSON document encoded on one line, to compare it with {@see self::encode()}.
+     *
+     * @param string $json JSON document.
+     *
+     * @return string Normalized document.
      */
     private static function normalize(string $json): string
     {
@@ -259,6 +265,8 @@ final class ContributionRecordTest
 
     /**
      * Returns the `composer` record of a lock, decoded as {@see LockFile::composer()} returns it.
+     *
+     * @param string $json Record as JSON.
      *
      * @return LockRecord|null
      */

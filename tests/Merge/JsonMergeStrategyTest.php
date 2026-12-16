@@ -26,7 +26,9 @@ use Testo\Test;
 final class JsonMergeStrategyTest
 {
     /**
-     * Ensures the merge yields the expected bytes and flag, and that a second merge changes nothing.
+     * @param string $provider Content of the provider document.
+     * @param string $consumer Content of the consumer document.
+     * @param string $expected Expected merged content.
      */
     #[DataProvider(JsonMergeStrategyProvider::class . '::cases')]
     public function mergeYieldsExpectedContent(string $provider, string $consumer, string $expected): void
@@ -44,10 +46,10 @@ final class JsonMergeStrategyTest
     }
 
     /**
-     * Ensures removing takes out the keys and list items only the provider ships where the consumer holds its values,
-     * and an object left empty by that.
-     *
+     * @param string $provider Content of the provider document.
+     * @param string $consumer Content of the consumer document.
      * @param list<string> $kept Documents whose entries stay.
+     * @param string $expected Expected remaining document.
      */
     #[DataProvider(JsonMergeStrategyProvider::class . '::removeCases')]
     public function removeTakesOutTheEntriesOnlyTheProviderShips(
@@ -64,7 +66,9 @@ final class JsonMergeStrategyTest
     }
 
     /**
-     * Ensures a document that is not valid JSON is rejected with the side it comes from.
+     * @param string $provider Content of the provider document.
+     * @param string $consumer Content of the consumer document.
+     * @param Message $message Expected exception message case.
      */
     #[DataProvider(JsonMergeStrategyProvider::class . '::invalidDocuments')]
     public function throwRuntimeExceptionWhenADocumentIsNotValidJson(
@@ -86,7 +90,8 @@ final class JsonMergeStrategyTest
     }
 
     /**
-     * Ensures a merge that has to write the file again is rejected when a number would not survive it.
+     * @param string $provider Content of the provider document.
+     * @param string $consumer Content of the consumer document.
      */
     #[DataProvider(JsonMergeStrategyProvider::class . '::unsupportedNumbers')]
     public function throwRuntimeExceptionWhenANumberWouldChange(string $provider, string $consumer): void

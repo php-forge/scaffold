@@ -28,6 +28,8 @@ final readonly class FakeProjectBuilder
     private string $vendorDir;
 
     /**
+     * Creates the project root and the vendor directory under `$tempBase`.
+     *
      * @param string $tempBase Absolute path of the temporary directory of the test.
      */
     public function __construct(string $tempBase)
@@ -77,6 +79,8 @@ final readonly class FakeProjectBuilder
 
     /**
      * Returns the absolute path to the fake project root.
+     *
+     * @return string Absolute path of the project root.
      */
     public function getProjectRoot(): string
     {
@@ -85,6 +89,8 @@ final readonly class FakeProjectBuilder
 
     /**
      * Returns the absolute path to the fake vendor directory.
+     *
+     * @return string Absolute path of the vendor directory.
      */
     public function getVendorDir(): string
     {
@@ -93,6 +99,8 @@ final readonly class FakeProjectBuilder
 
     /**
      * Creates `$path` when it does not exist.
+     *
+     * @param string $path Absolute path of the directory.
      *
      * @throws RuntimeException if the directory cannot be created.
      */
@@ -105,6 +113,9 @@ final readonly class FakeProjectBuilder
 
     /**
      * Writes `$content` to `$path`, creating the parent directory.
+     *
+     * @param string $path Absolute path of the file.
+     * @param string $content File content to write.
      *
      * @throws RuntimeException if the file cannot be written.
      */

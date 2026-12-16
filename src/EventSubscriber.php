@@ -24,8 +24,7 @@ use function dirname;
 final class EventSubscriber implements EventSubscriberInterface
 {
     /**
-     * Whether `post-install-cmd` or `post-update-cmd` fired in this process, so `post-create-project-cmd` does not run
-     * the workflow again.
+     * Whether `post-install-cmd` or `post-update-cmd` already ran the workflow in this process.
      */
     private static bool $scaffoldRan = false;
 
@@ -44,8 +43,7 @@ final class EventSubscriber implements EventSubscriberInterface
     }
 
     /**
-     * Runs the scaffold workflow for `post-create-project-cmd`, unless `post-install-cmd` or `post-update-cmd` already
-     * fired in this process.
+     * Runs the scaffold workflow for `post-create-project-cmd`, unless an install or update already ran it.
      *
      * @param Event $event The Composer event object.
      */
@@ -83,14 +81,11 @@ final class EventSubscriber implements EventSubscriberInterface
     }
 
     /**
-     * Runs the scaffold workflow for the root package unless `extra.scaffold.auto` is `false`, ends with a summary line
-     * when a file was written or something needs attention, and fails the Composer command on errors.
+     * Runs the scaffold workflow for the root package unless `extra.scaffold.auto` is `false`.
      *
      * @param Event $event Composer script event that provides the Composer instance and IO.
      *
-     * @throws ScaffoldException after the messages and the summary line are written, when `extra.scaffold` is malformed,
-     * the lock file cannot be read or written, the manifest of an allowed provider cannot be loaded, or a file fails to
-     * apply.
+     * @throws ScaffoldException when the workflow fails, after its messages and the summary line are written.
      */
     private function runScaffold(Event $event): void
     {

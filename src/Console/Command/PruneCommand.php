@@ -11,8 +11,7 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\{InputInterface, InputOption};
 
 /**
- * Lists the files that no allowed provider ships anymore and, with `--force`, removes them from the lock and deletes
- * the ones that hold only provider content.
+ * Lists the files no allowed provider ships anymore and, with `--force`, removes them.
  */
 #[AsCommand(
     name: 'prune',

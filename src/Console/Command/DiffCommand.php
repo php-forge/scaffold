@@ -14,7 +14,7 @@ use Symfony\Component\Console\Input\{InputArgument, InputInterface, InputOption}
 use function is_string;
 
 /**
- * Shows what applying the provider would change in a tracked file, or in every tracked file, as a unified diff.
+ * Shows what applying the provider would change in one or every tracked file, as a unified diff.
  */
 #[AsCommand(
     name: 'diff',

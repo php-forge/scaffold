@@ -12,23 +12,19 @@ use function array_filter;
 use function array_slice;
 
 /**
- * Merges provider file mappings by destination: a later provider overrides an earlier one for the same destination, or
- * stacks on it when both ship the destination in the same `append` or `prepend` mode.
+ * Merges provider file mappings by destination, a later provider overriding or stacking on an earlier one.
  */
 final class MappingMerger
 {
     /**
-     * Adds `$mappings` to `$merged`, replacing the mapping already recorded for the same destination.
+     * Adds `$mappings` to `$merged`; the same destination is overridden, or stacked in `append` or `prepend` mode.
      *
-     * @param array<array-key, FileMapping> $merged Mappings keyed by destination, updated in place; integer-like
-     * destinations (`"123"`) become integer keys.
+     * @param array<array-key, FileMapping> $merged Mappings keyed by destination, updated in place.
      * @param list<FileMapping> $mappings Mappings of the next provider, in manifest order.
      *
-     * @throws RuntimeException when selected layers of the provider ship one destination without naming its mode, and
-     * the mode it inherits is neither `append` nor `prepend`.
+     * @throws RuntimeException when layers ship one destination in an inherited mode that is not `append` or `prepend`.
      *
-     * @return list<array{FileMapping, FileMapping}> Overrides across providers, as pairs of the new mapping and the
-     * mapping it replaced; a mapping that stacks on the earlier one overrides nothing.
+     * @return list<array{FileMapping, FileMapping}> Pairs of the new mapping and the one it overrides across providers.
      */
     public static function merge(array &$merged, array $mappings): array
     {
@@ -39,8 +35,7 @@ final class MappingMerger
 
             $sameProvider = $previous?->providerName === $mapping->providerName;
 
-            // A provider that overrides a destination without naming a mode keeps the mode it finds there; one that
-            // maps the destination again keeps the mode it inherited the first time.
+            // A provider that overrides a destination without naming a mode keeps the mode it finds there.
             if ($previous !== null && !$mapping->modeDeclared && (!$sameProvider || !$previous->modeDeclared)) {
                 $mapping = new FileMapping(
                     $mapping->destination,
@@ -55,8 +50,7 @@ final class MappingMerger
                 );
             }
 
-            // Selected layers that ship one destination without naming its mode stack only on an inherited `append` or
-            // `prepend`; in any other mode the last one would hide the others.
+            // Layers that ship one destination stack only in an inherited `append` or `prepend`.
             if ($mapping->layers !== [] && $mapping->mode !== FileMode::Append && $mapping->mode !== FileMode::Prepend) {
                 throw new RuntimeException(
                     Message::MANIFEST_LAYER_COLLISION->getMessage(
@@ -73,8 +67,7 @@ final class MappingMerger
                 && ($mapping->mode === FileMode::Append || $mapping->mode === FileMode::Prepend);
 
             if ($previous !== null && $stacks) {
-                // Both providers add to the file: the earlier stubs are merged first, each provider once, and the
-                // stubs of the earlier layers of this provider just before its own.
+                // Both add to the file: the earlier stubs come first, each provider once.
                 $mapping = new FileMapping(
                     $mapping->destination,
                     $mapping->source,
@@ -102,8 +95,7 @@ final class MappingMerger
     }
 
     /**
-     * Takes away from `$merged` the destinations that match `$patterns`, so the provider applied next can drop files
-     * of the providers applied before it.
+     * Takes away from `$merged` the destinations that match `$patterns`.
      *
      * @param array<array-key, FileMapping> $merged Mappings keyed by destination, updated in place.
      * @param list<string> $patterns Destination paths or glob patterns to take away.

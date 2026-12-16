@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Tests\Provider;
 
-use PHPForge\Scaffold\Tests\Config\VendorDirResolverTest;
-
 /**
- * Data provider for {@see VendorDirResolverTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Config\VendorDirResolver} and
+ * {@see \PHPForge\Scaffold\Config\ProjectContext} test cases.
  */
 final class VendorDirResolverProvider
 {

@@ -17,6 +17,9 @@ final class GitProject
     /**
      * Stages and commits everything under `$directory`.
      *
+     * @param string $directory Absolute path of the repository.
+     * @param string $message Commit message.
+     *
      * @throws RuntimeException when git fails.
      */
     public static function commit(string $directory, string $message = 'commit'): void
@@ -40,6 +43,8 @@ final class GitProject
 
     /**
      * Creates an empty repository in `$directory` that keeps the bytes of its files as they are.
+     *
+     * @param string $directory Absolute path of the repository.
      *
      * @throws RuntimeException when git fails.
      */
@@ -65,6 +70,8 @@ final class GitProject
     /**
      * Stages everything under `$directory` without committing it.
      *
+     * @param string $directory Absolute path of the repository.
+     *
      * @throws RuntimeException when git fails.
      */
     public static function stage(string $directory): void
@@ -82,6 +89,7 @@ final class GitProject
      * Runs a git command that must succeed.
      *
      * @param list<string> $arguments Arguments after the executable.
+     * @param string $directory Absolute path of the repository.
      *
      * @throws RuntimeException when git cannot be started or ends with an error.
      */

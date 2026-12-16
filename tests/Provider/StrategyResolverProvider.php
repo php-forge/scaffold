@@ -12,10 +12,9 @@ use PHPForge\Scaffold\Merge\{
     MergeStrategyKind,
     TextMergeStrategy,
 };
-use PHPForge\Scaffold\Tests\Merge\StrategyResolverTest;
 
 /**
- * Data provider for {@see StrategyResolverTest} test cases.
+ * Data provider for {@see \PHPForge\Scaffold\Merge\StrategyResolver} test cases.
  */
 final class StrategyResolverProvider
 {
