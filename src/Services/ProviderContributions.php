@@ -11,7 +11,9 @@ use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use stdClass;
 use Throwable;
 
+use function array_filter;
 use function array_key_exists;
+use function array_search;
 use function get_object_vars;
 
 /**
@@ -148,17 +150,10 @@ final class ProviderContributions
      */
     public static function readable(array $remaining): array|string
     {
-        $readable = [];
+        $unreadable = array_search(null, $remaining, true);
 
-        foreach ($remaining as $name => $contributions) {
-            if ($contributions === null) {
-                return $name;
-            }
-
-            $readable[$name] = $contributions;
-        }
-
-        return $readable;
+        // No value is `null` here, and an object is never falsy, so the filter keeps every one.
+        return $unreadable === false ? array_filter($remaining) : $unreadable;
     }
 
     /**

@@ -15,6 +15,7 @@ use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
 use function array_column;
+use function array_count_values;
 use function count;
 use function dirname;
 use function file_exists;
@@ -217,13 +218,7 @@ final class PruneService
      */
     private static function count(array $rows): array
     {
-        $kept = 0;
-
-        foreach ($rows as $row) {
-            if ($row['action'] === 'keep') {
-                $kept++;
-            }
-        }
+        $kept = array_count_values(array_column($rows, 'action'))['keep'] ?? 0;
 
         return [
             'removed' => count($rows) - $kept,

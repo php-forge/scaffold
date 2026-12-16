@@ -277,11 +277,11 @@ final class ManifestSchema
 
         return [
             'copy' => $this->validateCopy($raw),
-            'exclude' => $this->validateExclude($raw),
+            'exclude' => $this->validatePatterns($raw, 'exclude', Message::MANIFEST_EXCLUDE_NOT_ARRAY, false),
             'modes' => $this->validateEnumMap($raw, 'modes', FileMode::class, 'mode', false),
             'merge' => $this->validateEnumMap($raw, 'merge', MergeStrategyKind::class, 'strategy', true),
             'extends' => $this->validateExtends($raw),
-            'remove' => $this->validateRemove($raw),
+            'remove' => $this->validatePatterns($raw, 'remove', Message::MANIFEST_REMOVE_NOT_LIST, true),
             'composer' => $this->validateComposer($raw),
         ];
     }
@@ -900,38 +900,6 @@ final class ManifestSchema
     }
 
     /**
-     * Validates the optional `exclude` key.
-     *
-     * @param array<mixed> $raw Raw manifest array.
-     *
-     * @throws RuntimeException when `exclude` is not an array or holds an unsafe pattern.
-     *
-     * @return list<string> List of non-empty, relative, non-traversal patterns.
-     */
-    private function validateExclude(array $raw): array
-    {
-        if (!array_key_exists('exclude', $raw)) {
-            return [];
-        }
-
-        if (!is_array($raw['exclude'])) {
-            throw new RuntimeException(
-                Message::MANIFEST_EXCLUDE_NOT_ARRAY->getMessage(),
-            );
-        }
-
-        $patterns = [];
-
-        foreach ($raw['exclude'] as $pattern) {
-            $this->assertSafeRelativePath($pattern, 'exclude');
-
-            $patterns[] = PathValidator::normalize($pattern);
-        }
-
-        return $patterns;
-    }
-
-    /**
      * Validates the optional `extends` key: the provider package names this provider layers on.
      *
      * @param array<mixed> $raw Raw manifest array.
@@ -987,36 +955,39 @@ final class ManifestSchema
     }
 
     /**
-     * Validates the optional `remove` key: destinations this provider takes away from the providers applied before it.
+     * Validates the optional `exclude` or `remove` key: safe patterns, `remove` also as a list.
      *
      * @param array<mixed> $raw Raw manifest array.
+     * @param string $key Manifest key to validate (`exclude` or `remove`).
+     * @param Message $invalid Error when the key is not an array, or with `$list` not a list.
+     * @param bool $list Whether the key must be a list.
      *
-     * @throws RuntimeException when `remove` is not a list or holds an unsafe pattern.
+     * @throws RuntimeException when the key is not an array or list, or holds an unsafe pattern.
      *
-     * @return list<string> Non-empty, relative, non-traversal destination paths or patterns with forward slashes.
+     * @return list<string> Non-empty, relative, non-traversal paths or patterns with forward slashes.
      */
-    private function validateRemove(array $raw): array
+    private function validatePatterns(array $raw, string $key, Message $invalid, bool $list): array
     {
-        if (!array_key_exists('remove', $raw)) {
+        if (!array_key_exists($key, $raw)) {
             return [];
         }
 
-        $remove = $raw['remove'];
+        $patterns = $raw[$key];
 
-        if (!is_array($remove) || !array_is_list($remove)) {
+        if (!is_array($patterns) || ($list && !array_is_list($patterns))) {
             throw new RuntimeException(
-                Message::MANIFEST_REMOVE_NOT_LIST->getMessage(),
+                $invalid->getMessage(),
             );
         }
 
-        $patterns = [];
+        $normalized = [];
 
-        foreach ($remove as $pattern) {
-            $this->assertSafeRelativePath($pattern, 'remove');
+        foreach ($patterns as $pattern) {
+            $this->assertSafeRelativePath($pattern, $key);
 
-            $patterns[] = PathValidator::normalize($pattern);
+            $normalized[] = PathValidator::normalize($pattern);
         }
 
-        return $patterns;
+        return $normalized;
     }
 }

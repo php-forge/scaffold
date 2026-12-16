@@ -323,7 +323,18 @@ final class ContributionRecord
             }
         }
 
-        $this->keep($entries);
+        $this->entries = $entries;
+
+        // A container that holds no entry anymore is the project's.
+        $this->created = array_values(
+            array_filter(
+                $this->created,
+                static fn(array $container): bool => array_filter(
+                    $entries,
+                    static fn(array $entry): bool => array_slice($entry['path'], 0, count($container)) === $container,
+                ) !== [],
+            ),
+        );
 
         return $named;
     }
@@ -339,19 +350,16 @@ final class ContributionRecord
             return null;
         }
 
-        $entries = [];
-
-        foreach ($this->entries as $entry) {
-            $entries[] = (object) [
-                'path' => $entry['path'],
-                $entry['item'] ? 'item' : 'value' => $entry['value'],
-                'providers' => $entry['providers'],
-            ];
-        }
-
         return (object) [
             'created' => $this->created,
-            'entries' => $entries,
+            'entries' => array_map(
+                static fn(array $entry): stdClass => (object) [
+                    'path' => $entry['path'],
+                    $entry['item'] ? 'item' : 'value' => $entry['value'],
+                    'providers' => $entry['providers'],
+                ],
+                $this->entries,
+            ),
         ];
     }
 
@@ -381,54 +389,6 @@ final class ContributionRecord
             'value' => $value,
             'providers' => [$provider],
         ];
-    }
-
-    /**
-     * Returns whether `$contributions` contribute an entry: the same item in the same list, or any value at the same
-     * key. A package is required once, so contributions that ask for it in the other requirement section contribute it
-     * too.
-     *
-     * @param mixed $contributions Decoded contributions, keyed by section; `null` contributes nothing.
-     * @param Entry $entry Recorded entry.
-     *
-     * @return bool `true` when the contributions hold the entry, `false` otherwise.
-     */
-    private static function contributes(mixed $contributions, array $entry): bool
-    {
-        $path = $entry['path'];
-        $other = self::REQUIREMENTS[$path[0]] ?? null;
-
-        if ($entry['item']) {
-            $held = JsonMergeStrategy::at($contributions, ...$path);
-
-            return is_array($held) && in_array(
-                JsonMergeStrategy::signature($entry['value']),
-                array_map(JsonMergeStrategy::signature(...), $held),
-                true,
-            );
-        }
-
-        return self::exists($contributions, $path)
-            || ($other !== null && self::exists($contributions, [$other, ...array_slice($path, 1)]));
-    }
-
-    /**
-     * Returns the first provider of `$remaining` that contributes an entry.
-     *
-     * @param Entry $entry Recorded entry.
-     * @param array<string, stdClass> $remaining Contributions keyed by provider name.
-     *
-     * @return list<string> Name of that provider; empty when none does.
-     */
-    private static function contributor(array $entry, array $remaining): array
-    {
-        foreach ($remaining as $name => $contributions) {
-            if (self::contributes($contributions, $entry)) {
-                return [$name];
-            }
-        }
-
-        return [];
     }
 
     /**
@@ -485,27 +445,6 @@ final class ContributionRecord
     }
 
     /**
-     * Replaces the entries of the record, and forgets the containers that hold none of them anymore.
-     *
-     * @param list<Entry> $entries Entries that stay recorded.
-     */
-    private function keep(array $entries): void
-    {
-        $this->entries = $entries;
-
-        // A container that holds no entry anymore is the project's.
-        $this->created = array_values(
-            array_filter(
-                $this->created,
-                static fn(array $container): bool => array_filter(
-                    $entries,
-                    static fn(array $entry): bool => self::within($entry['path'], $container),
-                ) !== [],
-            ),
-        );
-    }
-
-    /**
      * Returns whether the entry records `$value` at `$path`.
      *
      * @param Entry $entry Recorded entry.
@@ -558,7 +497,7 @@ final class ContributionRecord
 
     /**
      * Returns the providers of `$remaining` that keep an entry: the names it records of them, or else the first one
-     * that contributes it.
+     * that contributes it, as the same item in the same list or as any value at the same key.
      *
      * @param Entry $entry Entry of the provider that is taken back.
      * @param array<string, stdClass> $remaining Contributions of the providers the project still allows, keyed by
@@ -575,9 +514,31 @@ final class ContributionRecord
             ),
         );
 
-        return $recorded !== []
-            ? $recorded
-            : self::contributor($entry, $remaining);
+        if ($recorded !== []) {
+            return $recorded;
+        }
+
+        $path = $entry['path'];
+
+        $other = self::REQUIREMENTS[$path[0]] ?? null;
+
+        $signature = JsonMergeStrategy::signature($entry['value']);
+
+        foreach ($remaining as $name => $contributions) {
+            $held = JsonMergeStrategy::at($contributions, ...$path);
+
+            // A package is required once, so contributions that ask for it in the other requirement section hold it.
+            $found = $entry['item']
+                ? is_array($held) && in_array($signature, array_map(JsonMergeStrategy::signature(...), $held), true)
+                : self::exists($contributions, $path)
+                    || ($other !== null && self::exists($contributions, [$other, ...array_slice($path, 1)]));
+
+            if ($found) {
+                return [$name];
+            }
+        }
+
+        return [];
     }
 
     /**
@@ -673,19 +634,6 @@ final class ContributionRecord
         }
 
         return false;
-    }
-
-    /**
-     * Returns whether `$path` is `$container` or leads through it.
-     *
-     * @param list<string> $path Keys of a value.
-     * @param list<string> $container Keys of a container.
-     *
-     * @return bool `true` when `$container` starts `$path`, `false` otherwise.
-     */
-    private static function within(array $path, array $container): bool
-    {
-        return array_slice($path, 0, count($container)) === $container;
     }
 
     /**
