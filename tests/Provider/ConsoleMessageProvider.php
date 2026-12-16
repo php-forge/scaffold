@@ -603,6 +603,13 @@ final class ConsoleMessageProvider
                 '[scaffold] 2 files have provider updates you have not taken (conflict); run "vendor/bin/scaffold '
                 . 'diff --all".',
             ],
+            'SCAFFOLD_LAYER_CONFLICT' => [
+                [
+                    'p/a',
+                    'Reason.',
+                ],
+                '[scaffold] Selected layers of "p/a": Reason.',
+            ],
             'SCAFFOLD_NO_ALLOWED_PACKAGES' => [
                 [],
                 '[scaffold] No allowed-packages configured. Skipping scaffold.',

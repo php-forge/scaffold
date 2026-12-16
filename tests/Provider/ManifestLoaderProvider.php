@@ -67,4 +67,30 @@ final class ManifestLoaderProvider
         yield 'not a string' => [42, Message::MANIFEST_REFERENCE_EMPTY];
         yield 'traversal' => ['../escape.json', Message::MANIFEST_REFERENCE_NOT_RELATIVE];
     }
+
+    /**
+     * @return iterable<string, array{array<string, list<string>>, string}>
+     */
+    public static function layerConflicts(): iterable
+    {
+        yield 'neither layer required' => [
+            [],
+            'b',
+        ];
+        yield 'earlier layer requiring the group of the later one' => [
+            ['a' => ['g2']],
+            'a',
+        ];
+        yield 'later layer requiring the group of the earlier one' => [
+            ['b' => ['g1']],
+            'b',
+        ];
+        yield 'layers requiring the group of each other' => [
+            [
+                'a' => ['g2'],
+                'b' => ['g1'],
+            ],
+            '',
+        ];
+    }
 }

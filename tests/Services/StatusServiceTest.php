@@ -24,6 +24,7 @@ use function array_map;
 use function implode;
 use function is_array;
 use function json_decode;
+use function preg_match;
 use function str_repeat;
 use function symlink;
 use function unlink;
@@ -281,6 +282,51 @@ final class StatusServiceTest
             }
             JSON . PHP_EOL,
             "Empty 'files' and 'providers' must encode as objects.",
+        );
+    }
+
+    /**
+     * @param array<string, list<string>> $requires Groups each layer requires, keyed by layer name.
+     * @param string $layer Layer the notice names to take out.
+     */
+    #[DataProvider(StatusServiceProvider::class . '::layerConflicts')]
+    public function layerConflictIsANoticeUntilTheRemoveItNamesRepairsIt(array $requires, string $layer): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/c'], layers: ['p/c' => ['a', 'b']])
+            ->layered('{"config": {"foo": "bar"}}', '{"config": {"other": true}}', $requires);
+
+        $project->change(new BufferedOutputWriter(), 'add', 'p/c');
+        // A release of the provider makes the layer `b` give `config.foo` another value.
+        $project->layered('{"config": {"foo": "bar"}}', '{"config": {"foo": {"x": true}}}', $requires);
+
+        $before = new BufferedOutputWriter();
+        $after = new BufferedOutputWriter();
+
+        $exitCode = (new StatusService())->run($project->context(), $before, exitCode: true);
+
+        preg_match('/--layer=(\S+) --yes/', $before->stderrBuffer, $named);
+
+        Assert::same(
+            [
+                $exitCode,
+                $before->stderrBuffer,
+                $project->change(new BufferedOutputWriter(), 'remove', 'p/c', [$named[1] ?? '']),
+                (new StatusService())->run($project->context(), $after),
+                $after->stderrBuffer,
+            ],
+            [
+                0,
+                ConsoleMessage::SCAFFOLD_LAYER_CONFLICT->getMessage(
+                    'p/c',
+                    Message::MANIFEST_LAYER_COMPOSER_CONFLICT->getMessage('a', 'b', 'config.foo'),
+                ) . PHP_EOL
+                . ConsoleMessage::SCAFFOLD_SELECTION_REPAIR->getMessage('p/c', $layer, $layer, 'p/c') . PHP_EOL,
+                0,
+                0,
+                '',
+            ],
+            "Exit codes must stay '0' and the remove the notice names must leave no notice.",
         );
     }
 

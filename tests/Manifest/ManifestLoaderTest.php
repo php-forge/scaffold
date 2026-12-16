@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Manifest;
 
 use Exception;
-use PHPForge\Scaffold\Exception\Message;
+use PHPForge\Scaffold\Exception\{LayerSelectionException, Message};
 use PHPForge\Scaffold\Manifest\{
     FileMapping,
     FileMode,
@@ -15,8 +15,7 @@ use PHPForge\Scaffold\Manifest\{
     ProviderManifest,
 };
 use PHPForge\Scaffold\Tests\Provider\ManifestLoaderProvider;
-use PHPForge\Scaffold\Tests\Support\PhpMessageHelper;
-use PHPForge\Scaffold\Tests\Support\TempDirectoryTrait;
+use PHPForge\Scaffold\Tests\Support\{InspectionProject, PhpMessageHelper, TempDirectoryTrait};
 use RuntimeException;
 use Testo\Assert;
 use Testo\Codecov\Covers;
@@ -40,6 +39,38 @@ use function json_encode;
 final class ManifestLoaderTest
 {
     use TempDirectoryTrait;
+
+    /**
+     * @param array<string, list<string>> $requires Groups each layer requires, keyed by layer name.
+     * @param string $layer Layer the error names to drop, empty for none.
+     */
+    #[DataProvider(ManifestLoaderProvider::class . '::layerConflicts')]
+    public function conflictingLayersNameTheLayerRemoveCanDrop(array $requires, string $layer): void
+    {
+        (new InspectionProject($this->tempDir))
+            ->layered('{"config": {"foo": "bar"}}', '{"config": {"foo": {"x": true}}}', $requires);
+
+        $path = "{$this->tempDir}/vendor/p/c";
+
+        $loader = new ManifestLoader(new ManifestSchema(), new ManifestExpander());
+
+        $failure = null;
+
+        try {
+            $loader->contributions($loader->manifestFromPath('p/c', $path, ['a', 'b']), $path, ['a', 'b']);
+        } catch (RuntimeException $e) {
+            $failure = $e;
+        }
+
+        Assert::same(
+            [
+                $failure?->getMessage(),
+                $failure instanceof LayerSelectionException ? $failure->layer : '',
+            ],
+            [Message::MANIFEST_LAYER_COMPOSER_CONFLICT->getMessage('a', 'b', 'config.foo'), $layer],
+            "The layer to drop must be one no other selected layer requires, the second preferred, or ''.",
+        );
+    }
 
     /**
      * @param bool $external Whether the manifest is the external file instead of the inline block.

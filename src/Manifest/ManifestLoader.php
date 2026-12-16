@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Manifest;
 
-use PHPForge\Scaffold\Exception\Message;
+use PHPForge\Scaffold\Exception\{LayerSelectionException, Message};
 use PHPForge\Scaffold\Filesystem;
 use PHPForge\Scaffold\Merge\JsonMergeStrategy;
 use PHPForge\Scaffold\Security\PathValidator;
@@ -12,6 +12,7 @@ use RuntimeException;
 use stdClass;
 
 use function array_column;
+use function array_filter;
 use function array_flip;
 use function array_intersect_key;
 use function array_key_exists;
@@ -47,7 +48,8 @@ final readonly class ManifestLoader
      * @param string $packagePath Absolute path to the provider root.
      * @param list<string> $layers Layers of the provider the project selects, empty for none.
      *
-     * @throws RuntimeException when a provider file is unreadable or invalid, or selected layers contribute conflicts.
+     * @throws LayerSelectionException when two selected layers conflict and `remove --layer` can drop one of them.
+     * @throws RuntimeException when a provider file is unreadable or invalid, or two layers conflict that neither drops.
      *
      * @return stdClass Contributions keyed by section, for the sections declared with entries.
      */
@@ -67,19 +69,23 @@ final readonly class ManifestLoader
                 $shared = array_intersect_key(get_object_vars($production), get_object_vars($development));
 
                 if ($owner !== '' && $other !== '' && $owner !== $other && $shared !== []) {
-                    throw new RuntimeException(
+                    throw self::conflict(
                         Message::MANIFEST_LAYER_REQUIREMENT_CONFLICT->getMessage(
                             $owner,
                             $other,
                             (string) array_key_first($shared),
                         ),
+                        $packagePath,
+                        $layers,
+                        "{$owner}",
+                        "{$other}",
                     );
                 }
             }
         }
 
         foreach ($split as $section => $values) {
-            $layers = null;
+            $layered = null;
             $seen = [];
 
             foreach ($values as $owner => $value) {
@@ -92,17 +98,21 @@ final readonly class ManifestLoader
                     $clash = self::clash($held, $value, [$section]);
 
                     if ($clash !== null) {
-                        throw new RuntimeException(
+                        throw self::conflict(
                             Message::MANIFEST_LAYER_COMPOSER_CONFLICT->getMessage(
                                 $earlier,
                                 $owner,
                                 implode('.', $clash),
                             ),
+                            $packagePath,
+                            $layers,
+                            "{$earlier}",
+                            "{$owner}",
                         );
                     }
                 }
 
-                $layers = $seen === [] ? $value : self::combine($layers, $value);
+                $layered = $seen === [] ? $value : self::combine($layered, $value);
 
                 $seen[$owner] = $value;
             }
@@ -110,7 +120,7 @@ final readonly class ManifestLoader
             // The layers win over the provider key by key, as they do over its `modes` and `merge`.
             $base = $values[''] ?? null;
 
-            $contributions->{$section} = $seen === [] ? $base : self::override($base, $layers);
+            $contributions->{$section} = $seen === [] ? $base : self::override($base, $layered);
         }
 
         return $contributions;
@@ -355,6 +365,49 @@ final readonly class ManifestLoader
     }
 
     /**
+     * Returns the error for two conflicting layers, naming the one `remove --layer` can drop, the second preferred.
+     *
+     * @param string $message Error message that names both layers.
+     * @param string $packagePath Absolute path to the provider root.
+     * @param list<string> $layers Layers of the provider the project selects.
+     * @param string $first Layer the message names first.
+     * @param string $second Layer the message names second.
+     *
+     * @throws RuntimeException when a provider file is unreadable or invalid.
+     *
+     * @return RuntimeException {@see LayerSelectionException} with the layer to drop, or a plain error when neither is.
+     */
+    private static function conflict(
+        string $message,
+        string $packagePath,
+        array $layers,
+        string $first,
+        string $second,
+    ): RuntimeException {
+        $declared = JsonMergeStrategy::at(self::exactManifest($packagePath), 'layers');
+
+        foreach ([$second, $first] as $layer) {
+            $group = JsonMergeStrategy::at($declared, $layer, 'group');
+
+            // `remove --layer` refuses to drop a layer whose group another selected layer requires.
+            $requiring = array_filter(
+                $layers,
+                static fn(string $other): bool => in_array(
+                    $group,
+                    (array) JsonMergeStrategy::at($declared, $other, 'requires-groups'),
+                    true,
+                ),
+            );
+
+            if ($requiring === []) {
+                return new LayerSelectionException($message, $layer);
+            }
+        }
+
+        return new RuntimeException($message);
+    }
+
+    /**
      * Reads a provider JSON file and decodes it with objects kept apart from lists.
      *
      * @param string $absolutePath Absolute path to the file.
@@ -405,6 +458,23 @@ final readonly class ManifestLoader
         }
 
         return $raw;
+    }
+
+    /**
+     * Returns the manifest of the provider, inline in its `composer.json` or in the file it names, decoded exactly.
+     *
+     * @param string $packagePath Absolute path to the provider root.
+     *
+     * @throws RuntimeException when a provider file is unreadable or invalid.
+     *
+     * @return mixed Decoded manifest, with objects as `stdClass`.
+     */
+    private static function exactManifest(string $packagePath): mixed
+    {
+        $scaffold = JsonMergeStrategy::at(self::decodeExact("{$packagePath}/composer.json"), 'extra', 'scaffold');
+        $external = JsonMergeStrategy::at($scaffold, 'manifest');
+
+        return is_string($external) ? self::decodeExact("{$packagePath}/{$external}") : $scaffold;
     }
 
     /**
@@ -487,12 +557,7 @@ final readonly class ManifestLoader
      */
     private static function split(string $packagePath, array $layers): array
     {
-        $scaffold = JsonMergeStrategy::at(self::decodeExact("{$packagePath}/composer.json"), 'extra', 'scaffold');
-        $external = JsonMergeStrategy::at($scaffold, 'manifest');
-
-        if (is_string($external)) {
-            $scaffold = self::decodeExact("{$packagePath}/{$external}");
-        }
+        $scaffold = self::exactManifest($packagePath);
 
         $declared = JsonMergeStrategy::at($scaffold, 'layers');
         $fields = $declared instanceof stdClass ? get_object_vars($declared) : [];

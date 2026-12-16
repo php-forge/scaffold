@@ -13,6 +13,9 @@ use Testo\Codecov\Covers;
 use Testo\Data\DataProvider;
 use Testo\Test;
 
+use function file_put_contents;
+use function str_replace;
+
 /**
  * Unit tests for {@see ProvidersService} covering file-count aggregation and the providers table.
  *
@@ -44,12 +47,15 @@ final class ProvidersServiceTest
     /**
      * @param array<string, string> $providers Provider versions keyed by name.
      * @param array<string, string> $files Provider names keyed by tracked destination.
-     * @param string $expected Expected table.
+     * @param string $composer Root `composer.json`.
+     * @param string $expected Expected output, one line per row.
      */
     #[DataProvider(ProvidersServiceProvider::class . '::tables')]
-    public function rendersTheProvidersTable(array $providers, array $files, string $expected): void
+    public function rendersTheProvidersTable(array $providers, array $files, string $composer, string $expected): void
     {
         $this->writeLock($providers, $files);
+
+        file_put_contents("{$this->tempDir}/composer.json", $composer);
 
         $out = new BufferedOutputWriter();
 
@@ -60,7 +66,7 @@ final class ProvidersServiceTest
         );
         Assert::same(
             $out->stdoutBuffer,
-            $expected,
+            str_replace("\n", PHP_EOL, $expected) . PHP_EOL,
             'Table must be the only output.',
         );
         Assert::same(

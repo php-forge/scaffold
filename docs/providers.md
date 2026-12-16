@@ -186,6 +186,9 @@ laid over it in the order the provider declares them, whatever the order of the 
   `The layers "nginx" and "vscode" contribute different values to "scripts.serve" of composer.json.` So do two layers
   that require one package, one in `require` and the other in `require-dev`:
   `The layers "nginx" and "vscode" require "acme/runtime" in "require" and in "require-dev" of composer.json; a package is required in one section.`
+  When a release of the provider brings two layers a project already takes to that state, the files still apply, and
+  `status`, `diff`, `prune`, `reapply`, `sync` and every Composer run warn with the `remove --layer` that takes one of
+  them out (see [status](console.md#status)).
 - `group` is a non-empty string, and `requires-groups` a list of other groups that some layer of the provider declares;
   a layer that names its own group is rejected:
   `Manifest layer "vscode" requires its own group "ide"; a layer can only require another group.` Like `summary`, both

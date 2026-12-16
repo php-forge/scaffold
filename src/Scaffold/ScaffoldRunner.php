@@ -31,6 +31,7 @@ use function array_map;
 use function array_shift;
 use function count;
 use function file_exists;
+use function is_string;
 use function rtrim;
 use function str_replace;
 use function str_starts_with;
@@ -468,7 +469,7 @@ final readonly class ScaffoldRunner
     }
 
     /**
-     * Loads the manifests of the allowed and installed providers, keeping the failure of each one that cannot load.
+     * Loads the manifests of the allowed and installed providers, keeping each failure and warning of layer conflicts.
      *
      * @param ProjectConfig $config Consumer settings that list the allowed providers in order.
      * @param array<string, ProviderPackage> $providers Installed packages keyed by package name.
@@ -497,6 +498,26 @@ final readonly class ScaffoldRunner
                 (new PathValidator())->validateMappings($manifest->mappings, $projectRoot);
 
                 $manifests[$name] = $manifest;
+
+                // Layers that give one key of composer.json different values stop `add`; their files still apply.
+                if (count($layers) > 1) {
+                    try {
+                        $this->loader->contributions($manifest, $provider->installPath, $layers);
+                    } catch (RuntimeException $e) {
+                        $lines = [
+                            ConsoleMessage::SCAFFOLD_LAYER_CONFLICT->getMessage($name, $e->getMessage()),
+                            ConsoleMessage::repair($e, $name),
+                        ];
+
+                        foreach (array_filter($lines, is_string(...)) as $line) {
+                            $this->out->writeStderr(
+                                $line,
+                            );
+                        }
+
+                        $this->summary->warnings++;
+                    }
+                }
             } catch (Throwable $e) {
                 $failures[$name] = $e;
             }

@@ -99,18 +99,30 @@ final readonly class ExpectedState
                 $warnings[] = $resolved['warnings'][$name];
             }
 
+            $layers = $context->config->layers($name);
+
             try {
                 $manifest = $loader->manifestFromPath(
                     $name,
                     $provider->installPath ?? throw new LogicException(
                         Message::PROVIDER_INSTALL_PATH_MISSING->getMessage($name),
                     ),
-                    $context->config->layers($name),
+                    $layers,
                 );
 
                 $validator->validateMappings($manifest->mappings, $context->projectRoot);
 
                 $manifests[$name] = $manifest;
+
+                // Layers that give one key of composer.json different values stop `add`; their files still apply.
+                if (count($layers) > 1) {
+                    try {
+                        $loader->contributions($manifest, $provider->installPath, $layers);
+                    } catch (RuntimeException $e) {
+                        $warnings[] = ConsoleMessage::SCAFFOLD_LAYER_CONFLICT->getMessage($name, $e->getMessage());
+                        $warnings[] = ConsoleMessage::repair($e, $name);
+                    }
+                }
             } catch (Throwable $e) {
                 $reasons[$name] = $e->getMessage();
                 $warnings[] = Message::SCAFFOLD_MANIFEST_LOAD_FAILED->getMessage($name, $e->getMessage());

@@ -16,6 +16,21 @@ use function mkdir;
 final class StatusServiceProvider
 {
     /**
+     * @return iterable<string, array{array<string, list<string>>, string}>
+     */
+    public static function layerConflicts(): iterable
+    {
+        yield 'later layer' => [
+            [],
+            'b',
+        ];
+        yield 'earlier layer requiring the group of the later one' => [
+            ['a' => ['g2']],
+            'a',
+        ];
+    }
+
+    /**
      * @return iterable<string, array{Closure(InspectionProject): void, array<string, string>, int}>
      */
     public static function states(): iterable

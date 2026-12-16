@@ -331,6 +331,9 @@ Warnings keep the run successful:
   [File Modes](modes.md#provider-updates-after-a-version-bump)).
 - Orphaned files that no allowed provider ships anymore, listed with the `vendor/bin/scaffold prune` hint. Composer runs
   never delete them.
+- Two selected layers of a provider that give one key of `composer.json` different values, with the
+  `vendor/bin/scaffold remove <package> --layer=<name> --yes` that takes out one of them `remove` accepts (see
+  [status](console.md#status)). Their files still apply.
 
 ## Next steps
 

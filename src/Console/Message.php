@@ -517,6 +517,11 @@ enum Message: string
         . '"vendor/bin/scaffold diff --all".';
 
     /**
+     * Warning when the selected layers of a provider contribute what `add` cannot merge; its files still apply.
+     */
+    case SCAFFOLD_LAYER_CONFLICT = '[scaffold] Selected layers of "%s": %s';
+
+    /**
      * Notice when `allowed-packages` is empty or missing.
      */
     case SCAFFOLD_NO_ALLOWED_PACKAGES = '[scaffold] No allowed-packages configured. Skipping scaffold.';
