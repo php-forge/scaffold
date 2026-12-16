@@ -232,9 +232,9 @@ final class LayerSyncTest
                     'allowed-packages' => ['p/other'],
                     'layer' => ['p/other' => 'x'],
                 ],
-                ['allowed-packages' => []],
+                [],
             ],
-            'Removing a provider must take its selection away, and the last one must take the key with it.',
+            "Removing a provider must take its selection away, and the last one must take 'extra.scaffold' with it.",
         );
     }
 

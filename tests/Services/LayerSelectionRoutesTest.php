@@ -327,8 +327,11 @@ final class LayerSelectionRoutesTest
         $never = $this->project('never');
         $added = $this->project('added');
 
-        if ($shared) {
-            foreach ([$never, $added] as $each) {
+        foreach ([$never, $added] as $each) {
+            // A project that never took a provider holds no `extra`, which removing the last one takes away.
+            $each->file('composer.json', "{\n    \"name\": \"app/app\"\n}\n");
+
+            if ($shared) {
                 $each
                     ->file(
                         '.gitignore',
