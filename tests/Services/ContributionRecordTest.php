@@ -90,6 +90,38 @@ final class ContributionRecordTest
     /**
      * @param string $ours Document of the project as JSON.
      * @param string $theirs Contributions of the provider as JSON.
+     * @param string $expected Expected content after the merge.
+     */
+    #[DataProvider(ContributionRecordProvider::class . '::sortedPackages')]
+    public function mergeSortsTheRequirementSectionsItAddsPackagesToAsComposerDoes(
+        string $ours,
+        string $theirs,
+        string $expected,
+    ): void {
+        $contributions = self::decode($theirs);
+
+        $merged = null;
+
+        if ($contributions instanceof stdClass) {
+            [$merged] = ContributionRecord::fromLock(null)->merge(
+                'p/a',
+                self::decode($ours),
+                $ours,
+                $contributions,
+                ['' => $contributions],
+            );
+        }
+
+        Assert::same(
+            $merged,
+            $expected,
+            'Only a section that gains a package under sort-packages may be sorted, in the order of Composer.',
+        );
+    }
+
+    /**
+     * @param string $ours Document of the project as JSON.
+     * @param string $theirs Contributions of the provider as JSON.
      * @param string|null $expected Expected record as JSON, or `null` when nothing is recorded.
      */
     #[DataProvider(ContributionRecordProvider::class . '::recorded')]

@@ -8,6 +8,7 @@ use PHPForge\Scaffold\Merge\JsonMergeStrategy;
 use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use stdClass;
 
+use function array_diff_key;
 use function array_filter;
 use function array_key_exists;
 use function array_map;
@@ -19,10 +20,15 @@ use function get_object_vars;
 use function implode;
 use function in_array;
 use function is_array;
+use function json_decode;
 use function json_encode;
+use function preg_match;
+use function preg_replace;
 use function property_exists;
 use function strcspn;
+use function strnatcmp;
 use function substr;
+use function uksort;
 
 /**
  * Represents what `add` wrote into the root `composer.json`, as the lock records it, so `remove` takes back what the
@@ -38,6 +44,12 @@ use function substr;
  */
 final class ContributionRecord
 {
+    /**
+     * Platform packages, as Composer's `PlatformRepository::PLATFORM_PACKAGE_REGEX` matches them.
+     */
+    private const string PLATFORM = '{^(?:php(?:-64bit|-ipv6|-zts|-debug)?|hhvm|'
+        . '(?:ext|lib)-[a-z0-9](?:[_.-]?[a-z0-9]+)*|composer(?:-(?:plugin|runtime)-api)?)$}iD';
+
     /**
      * Sections of the root `composer.json` that require packages, each with the other.
      */
@@ -201,7 +213,7 @@ final class ContributionRecord
             $this->record($layer === '' ? $provider : self::owner($provider, $layer), $ours, $part);
         }
 
-        return [$merged, $elsewhere];
+        return [self::sorted($ours, $merged), $elsewhere];
     }
 
     /**
@@ -522,6 +534,24 @@ final class ContributionRecord
     }
 
     /**
+     * Returns the key Composer sorts a required package by: platform packages first, by kind, then the others.
+     *
+     * @param string $name Package name.
+     *
+     * @return string Package name after the digit of its rank.
+     */
+    private static function rank(string $name): string
+    {
+        return preg_match(self::PLATFORM, $name) === 1
+            ? (string) preg_replace(
+                ['/^php/', '/^hhvm/', '/^ext/', '/^lib/', '/^\D/'],
+                ['0-$0', '1-$0', '2-$0', '3-$0', '4-$0'],
+                $name,
+            )
+            : "5-{$name}";
+    }
+
+    /**
      * Returns whether an entry records `$value` at `$path`.
      *
      * @param list<string> $path Keys of the value, or of the list that holds the item.
@@ -539,6 +569,44 @@ final class ContributionRecord
         }
 
         return false;
+    }
+
+    /**
+     * Returns `$merged` with the requirement sections it adds packages to sorted, when it sets `config.sort-packages`.
+     *
+     * @param mixed $ours Decoded `composer.json` the merge starts from.
+     * @param string $merged Content of that `composer.json` after the merge.
+     *
+     * @return string Content with those sections in the order of Composer, `$merged` itself when none is sorted.
+     */
+    private static function sorted(mixed $ours, string $merged): string
+    {
+        $document = json_decode($merged);
+
+        if (JsonMergeStrategy::at($document, 'config', 'sort-packages') !== true) {
+            return $merged;
+        }
+
+        $sorted = false;
+
+        foreach (self::REQUIREMENTS as $section => $_) {
+            $names = (array) JsonMergeStrategy::at($document, $section);
+
+            // Composer sorts the whole section it requires a package in; a section left alone keeps its order.
+            if (array_diff_key($names, (array) JsonMergeStrategy::at($ours, $section)) !== []) {
+                uksort(
+                    $names,
+                    static fn(int|string $a, int|string $b): int => strnatcmp(self::rank("{$a}"), self::rank("{$b}")),
+                );
+
+                /** @var stdClass $document The section was found in it. */
+                $document->{$section} = $names;
+
+                $sorted = true;
+            }
+        }
+
+        return $sorted ? JsonMergeStrategy::encodeLike($document, $merged) : $merged;
     }
 
     /**

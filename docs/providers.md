@@ -236,7 +236,8 @@ allow, a script, an autoload rule. This is the only way a provider changes that 
   `Manifest "composer" section "require" must give "acme/runtime" a version constraint as a non-empty string.`
 - `add` writes the requirements and does not install them: it never runs Composer, so it ends by naming the new packages
   and asking for `composer update`. A package the project already requires keeps its constraint and its section; `add`
-  says so when the provider asks for another constraint or for the other section.
+  says so when the provider asks for another constraint or for the other section. When the project sets
+  `config.sort-packages`, a section that gains a package is sorted as `composer require` sorts it.
 - A contribution never replaces a value of the project. Keys the project lacks are added, lists take the items they
   lack, and for anything else the project value stays and `add` says so.
 - `add` records in `scaffold-lock.json` what it wrote, and [`vendor/bin/scaffold remove`](console.md#remove) takes back
