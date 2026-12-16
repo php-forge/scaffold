@@ -72,13 +72,35 @@ final class PathResolverProvider
      */
     public static function permissions(): iterable
     {
-        yield 'permissive umask keeps the executable bit' => [0o755, 0o644, 0o022, 0o755];
-        yield 'restrictive umask drops the group and other bits' => [0o755, 0o600, 0o077, 0o700];
-        yield 'zero umask copies the source bits exactly' => [0o640, 0o600, 0o000, 0o640];
+        yield 'permissive umask keeps the executable bit' => [
+            0o755,
+            0o644,
+            0o022,
+            0o755,
+        ];
+        yield 'restrictive umask drops the group and other bits' => [
+            0o755,
+            0o600,
+            0o077,
+            0o700,
+        ];
+        yield 'zero umask copies the source bits exactly' => [
+            0o640,
+            0o600,
+            0o000,
+            0o640,
+        ];
     }
 
     /**
-     * @return iterable<string, array{list<string>, string, mixed, string, string, string|null}>
+     * @return iterable<string, array{
+     *   list<string>,
+     *   string,
+     *   array{version: string, path: string}|null,
+     *   string,
+     *   string,
+     *   string|null,
+     * }>
      */
     public static function providerRoots(): iterable
     {
@@ -92,26 +114,13 @@ final class PathResolverProvider
             '{real}{/}pkg/name',
             null,
         ];
-        yield 'lock entry not an array' => [
-            [],
-            '{tmp}',
-            'vendor/pkg/name',
-            '',
-            '{real}{/}pkg/name',
-            null,
-        ];
-        yield 'lock path not a string' => [
-            [],
-            '{tmp}',
-            ['path' => 1],
-            '',
-            '{real}{/}pkg/name',
-            null,
-        ];
         yield 'lock path equal to the vendor directory' => [
             [],
             '{tmp}',
-            ['path' => '{tmp}'],
+            [
+                'version' => '1.0.0',
+                'path' => '{tmp}',
+            ],
             '',
             '{real}',
             null,
@@ -119,7 +128,10 @@ final class PathResolverProvider
         yield 'absolute lock path inside vendor' => [
             ['pkg/name'],
             '{tmp}',
-            ['path' => '{tmp}/pkg/name'],
+            [
+                'version' => '1.0.0',
+                'path' => '{tmp}/pkg/name',
+            ],
             '',
             '{real}{/}pkg{/}name',
             null,
@@ -127,7 +139,10 @@ final class PathResolverProvider
         yield 'absolute lock path inside vendor with a project root' => [
             ['vendor/pkg/name'],
             '{tmp}/vendor',
-            ['path' => '{real}/vendor/pkg/name'],
+            [
+                'version' => '1.0.0',
+                'path' => '{real}/vendor/pkg/name',
+            ],
             '{tmp}/unrelated-project-root',
             '{real}{/}vendor{/}pkg{/}name',
             null,
@@ -135,7 +150,10 @@ final class PathResolverProvider
         yield 'relative lock path expanded against the project root' => [
             ['vendor/pkg/name'],
             '{tmp}/vendor',
-            ['path' => 'vendor/pkg/name'],
+            [
+                'version' => '1.0.0',
+                'path' => 'vendor/pkg/name',
+            ],
             '{tmp}',
             '{real}{/}vendor{/}pkg{/}name',
             null,
@@ -143,7 +161,10 @@ final class PathResolverProvider
         yield 'project root with trailing separator' => [
             ['proj/vendor'],
             '{real}/proj/vendor',
-            ['path' => 'vendor/pkg/name-missing'],
+            [
+                'version' => '1.0.0',
+                'path' => 'vendor/pkg/name-missing',
+            ],
             '{real}/proj/',
             '{real}/proj{/}vendor/pkg/name-missing',
             null,
@@ -151,7 +172,10 @@ final class PathResolverProvider
         yield 'missing lock path with backslash separators inside vendor' => [
             ['vendor'],
             '{tmp}/vendor',
-            ['path' => '{real}\\vendor\\pkg\\name-missing'],
+            [
+                'version' => '1.0.0',
+                'path' => '{real}\\vendor\\pkg\\name-missing',
+            ],
             '',
             '{real}\\vendor\\pkg\\name-missing',
             null,
@@ -159,7 +183,10 @@ final class PathResolverProvider
         yield 'missing lock path differing from vendor only in case' => [
             ['vendor'],
             '{tmp}/vendor',
-            ['path' => '{real}/VENDOR/pkg/name-missing'],
+            [
+                'version' => '1.0.0',
+                'path' => '{real}/VENDOR/pkg/name-missing',
+            ],
             '',
             DIRECTORY_SEPARATOR === '\\' ? '{real}/VENDOR/pkg/name-missing' : '{real}{/}vendor{/}pkg/name',
             DIRECTORY_SEPARATOR === '\\' ? null : $outside,
@@ -167,15 +194,24 @@ final class PathResolverProvider
         yield 'lock path escaping vendor' => [
             ['pkg/name'],
             '{tmp}',
-            ['path' => '/etc'],
+            [
+                'version' => '1.0.0',
+                'path' => '/etc',
+            ],
             '',
             '{real}{/}pkg/name',
             $outside,
         ];
         yield 'lock path sharing a string prefix with vendor' => [
-            ['vendor', 'vendorsibling'],
+            [
+                'vendor',
+                'vendorsibling',
+            ],
             '{tmp}/vendor',
-            ['path' => '{tmp}/vendorsibling'],
+            [
+                'version' => '1.0.0',
+                'path' => '{tmp}/vendorsibling',
+            ],
             '',
             '{real}{/}vendor{/}pkg/name',
             $outside,
@@ -187,12 +223,47 @@ final class PathResolverProvider
      */
     public static function within(): iterable
     {
-        yield 'case-insensitive, other casing' => ['/project/vendor/foo', '/Project/vendor', true, true];
-        yield 'case-insensitive, other path' => ['/elsewhere/vendor/foo', '/Project/vendor', true, false];
-        yield 'case-insensitive, sibling sharing a string prefix' => ['/Project/vendorx', '/project/vendor', true, false];
-        yield 'case-sensitive, other casing' => ['/project/vendor/foo', '/Project/vendor', false, false];
-        yield 'case-sensitive, same casing' => ['/Project/vendor/foo', '/Project/vendor', false, true];
-        yield 'equal paths' => ['/Project/vendor', '/Project/vendor', false, true];
-        yield 'mixed separators' => ['C:\\Project/vendor\\foo', 'C:/Project\\vendor', false, true];
+        yield 'case-insensitive, other casing' => [
+            '/project/vendor/foo',
+            '/Project/vendor',
+            true,
+            true,
+        ];
+        yield 'case-insensitive, other path' => [
+            '/elsewhere/vendor/foo',
+            '/Project/vendor',
+            true,
+            false,
+        ];
+        yield 'case-insensitive, sibling sharing a string prefix' => [
+            '/Project/vendorx',
+            '/project/vendor',
+            true,
+            false,
+        ];
+        yield 'case-sensitive, other casing' => [
+            '/project/vendor/foo',
+            '/Project/vendor',
+            false,
+            false,
+        ];
+        yield 'case-sensitive, same casing' => [
+            '/Project/vendor/foo',
+            '/Project/vendor',
+            false,
+            true,
+        ];
+        yield 'equal paths' => [
+            '/Project/vendor',
+            '/Project/vendor',
+            false,
+            true,
+        ];
+        yield 'mixed separators' => [
+            'C:\\Project/vendor\\foo',
+            'C:/Project\\vendor',
+            false,
+            true,
+        ];
     }
 }

@@ -12,12 +12,10 @@ use PHPForge\Scaffold\Merge\MergeStrategyKind;
 use PHPForge\Scaffold\Scaffold\FileApplier;
 use PHPForge\Scaffold\Scaffold\Modes\{AppendMode, ApplyOutcome, PreserveMode, ReplaceMode};
 use PHPForge\Scaffold\Security\PathValidator;
-use PHPForge\Scaffold\Tests\Provider\FileApplierProvider;
 use PHPForge\Scaffold\Tests\Support\{BufferedOutputWriter, FileAssert, InspectionProject, TempDirectoryTrait};
 use RuntimeException;
 use Testo\Assert;
 use Testo\Codecov\Covers;
-use Testo\Data\DataProvider;
 use Testo\Expect;
 use Testo\Test;
 
@@ -26,8 +24,6 @@ use function hash;
 
 /**
  * Unit tests for {@see FileApplier} security pre-checks, mode delegation and warning forwarding.
- *
- * {@see FileApplierProvider} for test case data providers.
  */
 #[Test]
 #[Covers(FileApplier::class)]
@@ -92,8 +88,8 @@ final class FileApplierTest
     }
 
     /**
-     * Ensures the mode receives the stacked mappings with their canonical provider roots, and that an unsafe source
-     * of a stacked mapping is rejected before the mode runs.
+     * Ensures the mode receives the stacked mappings with their canonical provider roots, and that the source of a
+     * stacked mapping is validated before the mode runs.
      */
     public function stackedMappingsAreValidatedAndPassedToTheMode(): void
     {
@@ -101,19 +97,19 @@ final class FileApplierTest
             ->stub('p/a', 'output.txt', "a\n")
             ->stub('p/base', 'output.txt', "base\n");
 
-        $stacked = static fn(string $root, string $source): FileMapping => new FileMapping(
+        $stacked = static fn(string $root, string $base): FileMapping => new FileMapping(
             'output.txt',
             'stubs/output.txt',
             FileMode::Append,
             'p/a',
             "{$root}/vendor/p/a/.",
             MergeStrategyKind::Text,
-            stack: [new FileMapping('output.txt', $source, FileMode::Append, 'p/base', "{$root}/vendor/p/base/.")],
+            stack: [new FileMapping('output.txt', 'stubs/output.txt', FileMode::Append, 'p/base', "{$root}/vendor/{$base}")],
         );
 
         $applier = new FileApplier(new ProjectConfig(['p/a', 'p/base']), new PathValidator(), new BufferedOutputWriter());
 
-        $applier->apply($stacked($this->tempDir, 'stubs/output.txt'), $this->tempDir, new AppendMode(), null);
+        $applier->apply($stacked($this->tempDir, 'p/base/.'), $this->tempDir, new AppendMode(), null);
 
         Assert::same(
             file_get_contents("{$this->tempDir}/output.txt"),
@@ -122,26 +118,23 @@ final class FileApplierTest
         );
 
         Expect::exception(RuntimeException::class)
-            ->withMessage(ExceptionMessage::PATH_TRAVERSAL->getMessage('source', '../output.txt'));
+            ->withMessage(
+                ExceptionMessage::PATH_PROVIDER_ROOT_INACCESSIBLE->getMessage("{$this->tempDir}/vendor/p/missing"),
+            );
 
-        $applier->apply($stacked($this->tempDir, '../output.txt'), $this->tempDir, new AppendMode(), null);
+        $applier->apply($stacked($this->tempDir, 'p/missing'), $this->tempDir, new AppendMode(), null);
     }
 
     /**
-     * Ensures a mapping of a provider that is not allowed, or with a traversal path, is rejected before any mode runs.
+     * Ensures a mapping of a provider that is not allowed is rejected before any mode runs.
      */
-    #[DataProvider(FileApplierProvider::class . '::rejectedMappings')]
-    public function throwRuntimeExceptionForRejectedMapping(
-        string $destination,
-        string $source,
-        string $providerName,
-        string $message,
-    ): void {
+    public function throwRuntimeExceptionForProviderNotAllowed(): void
+    {
         Expect::exception(RuntimeException::class)
-            ->withMessage($message);
+            ->withMessage(ExceptionMessage::PACKAGE_NOT_ALLOWED->getMessage('php-forge/unauthorized'));
 
         $this->applier(new BufferedOutputWriter())->apply(
-            $this->mapping($destination, $source, $providerName),
+            $this->mapping('output.txt', 'stubs/output.txt', 'php-forge/unauthorized'),
             $this->tempDir,
             new ReplaceMode(),
             null,

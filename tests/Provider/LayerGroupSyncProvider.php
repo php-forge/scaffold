@@ -69,6 +69,26 @@ final class LayerGroupSyncProvider
             ['vscode'],
             'null',
         ];
+        yield 'layer the provider no longer declares, whose group the rest requires' => [
+            [
+                'nginx-fpm' => self::layer('nginx-fpm', 'runtime'),
+                'vscode' => self::layer('vscode', 'ide', ['runtime']),
+            ],
+            false,
+            [
+                'nginx',
+                'vscode',
+            ],
+            ConsoleMessage::SCAFFOLD_SELECTION_COMPLETE->getMessage(
+                'p/runtime',
+                '--layer=<runtime>',
+                'p/runtime',
+                'runtime (nginx-fpm)',
+            ),
+            'add',
+            ['nginx-fpm'],
+            '{"p\\/runtime":["nginx-fpm","vscode"]}',
+        ];
         yield 'group named by a number' => [
             [
                 'nginx' => self::layer('nginx', '1'),

@@ -20,6 +20,7 @@ use function count;
  * Composer `install` or `update`, or previews what applying them would change.
  *
  * @phpstan-import-type LockEntry from LockFile
+ * @phpstan-import-type LockProvider from LockFile
  */
 final class SyncService
 {
@@ -104,7 +105,7 @@ final class SyncService
      * Prints the change applying every expected mapping would make and the orphan list, without writing anything.
      *
      * @param ProjectContext $context Project to preview.
-     * @param array{providers: array<string, mixed>, files: array<array-key, LockEntry>} $data Lock data.
+     * @param array{providers: array<string, LockProvider>, files: array<array-key, LockEntry>} $data Lock data.
      * @param OutputWriter $out Output sink.
      * @param bool $exitCode Whether to return `1` when applying would write a file or record a new entry.
      * @param bool $force Whether to preview user-modified and adopted `replace` files as overwritten.

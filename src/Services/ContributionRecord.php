@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Services;
 
 use PHPForge\Scaffold\Merge\JsonMergeStrategy;
+use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use stdClass;
 
 use function array_filter;
@@ -18,8 +19,8 @@ use function get_object_vars;
 use function implode;
 use function in_array;
 use function is_array;
-use function is_string;
 use function json_encode;
+use function property_exists;
 use function strcspn;
 use function substr;
 
@@ -39,6 +40,7 @@ use function substr;
  *   value: mixed,
  *   providers: non-empty-list<string>,
  * }
+ * @phpstan-import-type LockRecord from LockFile
  */
 final class ContributionRecord
 {
@@ -99,44 +101,34 @@ final class ContributionRecord
     }
 
     /**
-     * Returns the record the lock holds; an entry or a path that is not well formed is left out.
+     * Returns the record the lock holds.
      *
-     * @param mixed $record Value of the `composer` key of the lock, decoded with objects kept apart from lists.
+     * @param LockRecord|null $record Value of the `composer` key of the lock, as {@see LockFile::composer()} returns it.
      *
      * @return self Record of the lock; empty when it has none.
      */
     public static function fromLock(mixed $record): self
     {
-        $self = new self();
-
-        $created = JsonMergeStrategy::at($record, 'created');
-        $entries = JsonMergeStrategy::at($record, 'entries');
-
-        foreach (is_array($created) ? $created : [] as $path) {
-            if (self::isStrings($path)) {
-                $self->created[] = $path;
-            }
+        if ($record === null) {
+            return new self();
         }
 
-        foreach (is_array($entries) ? $entries : [] as $entry) {
-            $fields = $entry instanceof stdClass ? get_object_vars($entry) : [];
+        return new self(
+            $record->created,
+            array_map(
+                static function (object $entry): array {
+                    $item = property_exists($entry, 'item');
 
-            $path = $fields['path'] ?? null;
-            $providers = $fields['providers'] ?? null;
-            $item = array_key_exists('item', $fields);
-
-            // An entry is a list item or a value, never both, and names the providers that contribute it.
-            if (self::isStrings($path) && self::isStrings($providers) && $item !== array_key_exists('value', $fields)) {
-                $self->entries[] = [
-                    'path' => $path,
-                    'item' => $item,
-                    'value' => JsonMergeStrategy::at($entry, $item ? 'item' : 'value'),
-                    'providers' => $providers,
-                ];
-            }
-        }
-
-        return $self;
+                    return [
+                        'path' => $entry->path,
+                        'item' => $item,
+                        'value' => JsonMergeStrategy::at($entry, $item ? 'item' : 'value'),
+                        'providers' => $entry->providers,
+                    ];
+                },
+                $record->entries,
+            ),
+        );
     }
 
     /**
@@ -339,7 +331,7 @@ final class ContributionRecord
     /**
      * Returns the record as the lock holds it.
      *
-     * @return stdClass|null Object with `created` and `entries`; `null` when nothing is recorded.
+     * @return LockRecord|null Object with `created` and `entries`; `null` when nothing is recorded.
      */
     public function toLock(): stdClass|null
     {
@@ -490,20 +482,6 @@ final class ContributionRecord
     private static function isFilled(mixed $value): bool
     {
         return $value instanceof stdClass ? get_object_vars($value) !== [] : is_array($value) && $value !== [];
-    }
-
-    /**
-     * Returns whether `$value` is a list of strings with at least one: a path of keys, or names of providers.
-     *
-     * @param mixed $value Decoded value.
-     *
-     * @return bool `true` for a list of strings that is not empty, `false` otherwise.
-     *
-     * @phpstan-assert-if-true non-empty-list<string> $value
-     */
-    private static function isStrings(mixed $value): bool
-    {
-        return is_array($value) && $value !== [] && array_filter($value, is_string(...)) === $value;
     }
 
     /**

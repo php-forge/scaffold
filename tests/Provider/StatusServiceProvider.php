@@ -241,11 +241,14 @@ final class StatusServiceProvider
             ['a.txt' => 'error'],
             1,
         ];
-        yield 'unsafe destination before the orphan check' => [
+        yield 'reserved destination before the orphan check' => [
             static function (InspectionProject $project): void {
-                self::replace($project)->track('../escape.php', 'p/a');
+                self::replace($project)->track('composer.json', 'p/a');
             },
-            ['../escape.php' => 'error', 'a.txt' => 'synced'],
+            [
+                'a.txt' => 'synced',
+                'composer.json' => 'error',
+            ],
             1,
         ];
         yield 'provider not allowed' => [
@@ -255,7 +258,10 @@ final class StatusServiceProvider
                     ->file('d.txt', "d\n")
                     ->track('d.txt', 'p/denied');
             },
-            ['a.txt' => 'synced', 'd.txt' => 'orphan'],
+            [
+                'a.txt' => 'synced',
+                'd.txt' => 'orphan',
+            ],
             1,
         ];
         yield 'provider not installed' => [
@@ -275,7 +281,10 @@ final class StatusServiceProvider
                     ->track('old.txt', 'p/a')
                     ->provider('p/a', ['a.txt' => "v1\n"]);
             },
-            ['a.txt' => 'synced', 'old.txt' => 'orphan'],
+            [
+                'a.txt' => 'synced',
+                'old.txt' => 'orphan',
+            ],
             1,
         ];
     }

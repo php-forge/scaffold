@@ -56,13 +56,21 @@ final class ScaffolderTest
 
         $io = new BufferIO();
 
-        $builder->createStubFile('php-forge/test', 'ecs.php', "stub\n");
-        $builder->createProjectFile('ecs.php', "mine\n");
+        $builder->createStubFile(
+            'php-forge/test',
+            'ecs.php',
+            "stub\n",
+        );
+        $builder->createProjectFile(
+            'ecs.php',
+            "mine\n",
+        );
 
         self::scaffold(
             $builder,
             ['php-forge/test'],
-            [self::provider('php-forge/test', ['copy' => ['ecs.php'], 'modes' => ['ecs.php' => 'preserve']])],
+            [
+                self::provider('php-forge/test', ['copy' => ['ecs.php'], 'modes' => ['ecs.php' => 'preserve']])],
         );
 
         Assert::true(
@@ -105,19 +113,25 @@ final class ScaffolderTest
             'modes' => ['.gitignore' => 'append'],
         ];
 
-        $builder->createStubFile('php-forge/old-provider', '.gitignore', "*.log\n");
-        $builder->createStubFile('php-forge/new-provider', '.gitignore', "*.log\n");
-        $builder->createProjectFile('.gitignore', "*.log\n");
+        $builder->createStubFile(
+            'php-forge/old-provider',
+            '.gitignore',
+            "*.log\n",
+        );
+        $builder->createStubFile(
+            'php-forge/new-provider',
+            '.gitignore',
+            "*.log\n",
+        );
+        $builder->createProjectFile(
+            '.gitignore',
+            "*.log\n",
+        );
 
         self::scaffold(
             $builder,
             ['php-forge/old-provider'],
-            [
-                self::provider(
-                    'php-forge/old-provider',
-                    $manifest
-                ),
-            ],
+            [self::provider('php-forge/old-provider', $manifest)],
         );
 
         Assert::same(
@@ -129,11 +143,7 @@ final class ScaffolderTest
         self::scaffold(
             $builder,
             ['php-forge/new-provider'],
-            [
-                self::provider(
-                    'php-forge/new-provider',
-                    $manifest
-                ),
+            [self::provider('php-forge/new-provider', $manifest),
             ],
         );
 
@@ -153,13 +163,23 @@ final class ScaffolderTest
 
         $provider = self::provider(
             'php-forge/test',
-            ['copy' => ['.gitignore'], 'modes' => ['.gitignore' => 'append']],
+            [
+                'copy' => ['.gitignore'],
+                'modes' => ['.gitignore' => 'append'],
+            ],
         );
 
         $path = "{$builder->getProjectRoot()}/.gitignore";
 
-        $builder->createStubFile('php-forge/test', '.gitignore', "# logs\n*.log\n");
-        $builder->createProjectFile('.gitignore', "vendor/\n");
+        $builder->createStubFile(
+            'php-forge/test',
+            '.gitignore',
+            "# logs\n*.log\n",
+        );
+        $builder->createProjectFile(
+            '.gitignore',
+            "vendor/\n",
+        );
 
         self::scaffold(
             $builder,
@@ -167,7 +187,11 @@ final class ScaffolderTest
             [$provider],
         );
 
-        $builder->createStubFile('php-forge/test', '.gitignore', "# logs\n*.log\n*.cache\n");
+        $builder->createStubFile(
+            'php-forge/test',
+            '.gitignore',
+            "# logs\n*.log\n*.cache\n",
+        );
 
         self::scaffold(
             $builder,
@@ -182,7 +206,10 @@ final class ScaffolderTest
         );
         Assert::same(
             array_intersect_key(self::lockEntry($builder, '.gitignore'), ['hash' => true, 'stub-hash' => true]),
-            ['hash' => Hasher::hash($path), 'stub-hash' => self::stubHash($builder, '.gitignore')],
+            [
+                'hash' => Hasher::hash($path),
+                'stub-hash' => self::stubHash($builder, '.gitignore'),
+            ],
             'Lock hash must follow the rewritten file and stub hash the bumped stub.',
         );
     }
@@ -195,7 +222,11 @@ final class ScaffolderTest
         $builder = new FakeProjectBuilder($this->tempDir);
         $io = new BufferIO();
 
-        $builder->createStubFile('php-forge/test', 'app.php', 'content');
+        $builder->createStubFile(
+            'php-forge/test',
+            'app.php',
+            'content',
+        );
 
         self::scaffolder($builder, self::config(['safe/other']), $io)->scaffold(
             self::config(['php-forge/test']),
@@ -234,7 +265,11 @@ final class ScaffolderTest
 
         mkdir($outside);
 
-        $builder->createStubFile('php-forge/test', 'rep.txt', 'provider bytes');
+        $builder->createStubFile(
+            'php-forge/test',
+            'rep.txt',
+            'provider bytes',
+        );
 
         symlink("{$outside}/OUTSIDE_TARGET.txt", "{$builder->getProjectRoot()}/rep.txt");
 
@@ -274,7 +309,11 @@ final class ScaffolderTest
             ],
         );
 
-        $builder->createStubFile('php-forge/test', '.gitignore', "*.log\n");
+        $builder->createStubFile(
+            'php-forge/test',
+            '.gitignore',
+            "*.log\n",
+        );
 
         self::scaffold(
             $builder,
@@ -311,8 +350,15 @@ final class ScaffolderTest
         $provider = self::provider(
             'php-forge/test',
             [
-                'copy' => ['replace.txt', '.gitignore', 'prepend.txt'],
-                'modes' => ['.gitignore' => 'append', 'prepend.txt' => 'prepend'],
+                'copy' => [
+                    'replace.txt',
+                    '.gitignore',
+                    'prepend.txt',
+                ],
+                'modes' => [
+                    '.gitignore' => 'append',
+                    'prepend.txt' => 'prepend',
+                ],
             ],
         );
 
@@ -322,9 +368,21 @@ final class ScaffolderTest
             'prepend.txt' => "code\n",
         ];
 
-        $builder->createStubFile('php-forge/test', 'replace.txt', "stub\n");
-        $builder->createStubFile('php-forge/test', '.gitignore', "*.log\n");
-        $builder->createStubFile('php-forge/test', 'prepend.txt', "// header\n");
+        $builder->createStubFile(
+            'php-forge/test',
+            'replace.txt',
+            "stub\n",
+        );
+        $builder->createStubFile(
+            'php-forge/test',
+            '.gitignore',
+            "*.log\n",
+        );
+        $builder->createStubFile(
+            'php-forge/test',
+            'prepend.txt',
+            "// header\n",
+        );
 
         self::scaffold(
             $builder,
@@ -336,8 +394,15 @@ final class ScaffolderTest
 
         foreach ($edits as $destination => $content) {
             $builder->createProjectFile($destination, $content);
+        }
 
-            $data['files'][$destination]['ejected'] = true;
+        foreach ($data['files'] as $destination => $entry) {
+            if (isset($edits[$destination])) {
+                $data['files'][$destination] = [
+                    ...$entry,
+                    'ejected' => true,
+                ];
+            }
         }
 
         $lock->write($data);
@@ -373,7 +438,11 @@ final class ScaffolderTest
     {
         $builder = new FakeProjectBuilder($this->tempDir);
 
-        $builder->createStubFile('php-forge/test', 'app.php', 'a');
+        $builder->createStubFile(
+            'php-forge/test',
+            'app.php',
+            'a',
+        );
 
         self::scaffold(
             $builder,
@@ -440,8 +509,16 @@ final class ScaffolderTest
         $builder = new FakeProjectBuilder($this->tempDir);
         $io = new BufferIO();
 
-        $builder->createStubFile('php-forge/base', 'app.php', 'php-forge/base');
-        $builder->createStubFile('php-forge/override', 'app.php', 'php-forge/override');
+        $builder->createStubFile(
+            'php-forge/base',
+            'app.php',
+            'php-forge/base',
+        );
+        $builder->createStubFile(
+            'php-forge/override',
+            'app.php',
+            'php-forge/override',
+        );
 
         self::scaffold(
             $builder,
@@ -477,8 +554,15 @@ final class ScaffolderTest
     {
         $builder = new FakeProjectBuilder($this->tempDir);
 
-        $builder->createStubFile('php-forge/test', '.gitignore', "# b\nx\n");
-        $builder->createProjectFile('.gitignore', "# a\nx\n");
+        $builder->createStubFile(
+            'php-forge/test',
+            '.gitignore',
+            "# b\nx\n",
+        );
+        $builder->createProjectFile(
+            '.gitignore',
+            "# a\nx\n",
+        );
 
         self::scaffold(
             $builder,
@@ -520,7 +604,11 @@ final class ScaffolderTest
             ['copy' => ['app.php']],
         );
 
-        $builder->createStubFile('php-forge/meta', 'app.php', 'meta');
+        $builder->createStubFile(
+            'php-forge/meta',
+            'app.php',
+            'meta',
+        );
         $provider->setType('metapackage');
 
         self::scaffold(
@@ -549,11 +637,18 @@ final class ScaffolderTest
         $builder = new FakeProjectBuilder($this->tempDir);
         $io = new BufferIO();
 
-        $builder->createStubFile('php-forge/good', 'app.php', 'good-content');
+        $builder->createStubFile(
+            'php-forge/good',
+            'app.php',
+            'good-content',
+        );
 
         self::scaffold(
             $builder,
-            ['php-forge/missing', 'php-forge/good'],
+            [
+                'php-forge/missing',
+                'php-forge/good',
+            ],
             [self::provider('php-forge/good', ['copy' => ['app.php']])],
             $io,
         );
@@ -597,11 +692,21 @@ final class ScaffolderTest
 
         $provider = self::provider(
             'php-forge/test',
-            ['copy' => ['config.php'], 'modes' => ['config.php' => 'preserve']],
+            [
+                'copy' => ['config.php'],
+                'modes' => ['config.php' => 'preserve'],
+            ],
         );
 
-        $builder->createStubFile('php-forge/test', 'config.php', 'stub');
-        $builder->createProjectFile('config.php', 'user-content');
+        $builder->createStubFile(
+            'php-forge/test',
+            'config.php',
+            'stub',
+        );
+        $builder->createProjectFile(
+            'config.php',
+            'user-content',
+        );
 
         self::scaffold(
             $builder,
@@ -636,8 +741,15 @@ final class ScaffolderTest
 
         $path = "{$builder->getProjectRoot()}/config/params.php";
 
-        $builder->createStubFile('php-forge/test', 'config/params.php', 'stub content');
-        $builder->createProjectFile('config/params.php', 'user content');
+        $builder->createStubFile(
+            'php-forge/test',
+            'config/params.php',
+            'stub content',
+        );
+        $builder->createProjectFile(
+            'config/params.php',
+            'user content',
+        );
 
         self::scaffold(
             $builder,
@@ -645,7 +757,10 @@ final class ScaffolderTest
             [
                 self::provider(
                     'php-forge/test',
-                    ['copy' => ['config/params.php'], 'modes' => ['config/params.php' => 'preserve']],
+                    [
+                        'copy' => ['config/params.php'],
+                        'modes' => ['config/params.php' => 'preserve'],
+                    ],
                 ),
             ],
         );
@@ -676,7 +791,11 @@ final class ScaffolderTest
         $provider = new CompletePackage('php-forge/empty', '2.0.0.0', '2.0.0');
 
         foreach ($stubs as $path => $content) {
-            $builder->createStubFile('php-forge/empty', $path, $content);
+            $builder->createStubFile(
+                'php-forge/empty',
+                $path,
+                $content,
+            );
         }
 
         $provider->setExtra($extra);
@@ -708,7 +827,11 @@ final class ScaffolderTest
 
         $hash = 'sha256:' . hash('sha256', 'server {}');
 
-        $builder->createStubFile('php-forge/app-base-scaffold', 'config/nginx.conf', 'server {}');
+        $builder->createStubFile(
+            'php-forge/app-base-scaffold',
+            'config/nginx.conf',
+            'server {}',
+        );
 
         self::scaffold(
             $builder,
@@ -742,8 +865,15 @@ final class ScaffolderTest
         $builder = new FakeProjectBuilder($this->tempDir);
         $io = new BufferIO();
 
-        $builder->createStubFile('php-forge/test', '.styleci.yml', "preset: psr12\n");
-        $builder->createProjectFile('.styleci.yml', "preset: laravel\n");
+        $builder->createStubFile(
+            'php-forge/test',
+            '.styleci.yml',
+            "preset: psr12\n",
+        );
+        $builder->createProjectFile(
+            '.styleci.yml',
+            "preset: laravel\n",
+        );
 
         self::scaffold(
             $builder,
@@ -823,8 +953,15 @@ final class ScaffolderTest
         $lock = '{"providers": {}, "files": {"old.txt": {"hash": "sha256:x", "provider": "php-forge/gone", '
             . '"source": "old.txt", "mode": "replace"}}}';
 
-        $builder->createStubFile('php-forge/test', 'app.php', 'a');
-        $builder->createProjectFile('scaffold-lock.json', $lock);
+        $builder->createStubFile(
+            'php-forge/test',
+            'app.php',
+            'a',
+        );
+        $builder->createProjectFile(
+            'scaffold-lock.json',
+            $lock,
+        );
 
         self::scaffolder($builder, $config, $io)->scaffold(
             $config,
@@ -856,12 +993,24 @@ final class ScaffolderTest
     {
         $builder = new FakeProjectBuilder($this->tempDir);
 
-        $builder->createStubFile('php-forge/test', 'config.php', 'stub');
-        $builder->createProjectFile('config.php', 'user-content');
+        $builder->createStubFile(
+            'php-forge/test',
+            'config.php',
+            'stub',
+        );
+        $builder->createProjectFile(
+            'config.php',
+            'user-content',
+        );
 
         (new LockFile($builder->getProjectRoot()))->write(
             [
-                'providers' => ['php-forge/test' => ['path' => '/obsolete/path']],
+                'providers' => [
+                    'php-forge/test' => [
+                        'version' => '2.0.0',
+                        'path' => '/obsolete/path',
+                    ],
+                ],
                 'files' => [
                     'config.php' => [
                         'hash' => 'sha256:' . hash('sha256', 'user-content'),
@@ -918,8 +1067,15 @@ final class ScaffolderTest
 
         $path = "{$builder->getProjectRoot()}/file.txt";
 
-        $builder->createStubFile('php-forge/test', 'file.txt', $stub);
-        $builder->createProjectFile('file.txt', $existing);
+        $builder->createStubFile(
+            'php-forge/test',
+            'file.txt',
+            $stub,
+        );
+        $builder->createProjectFile(
+            'file.txt',
+            $existing,
+        );
 
         self::scaffold(
             $builder,
@@ -966,7 +1122,11 @@ final class ScaffolderTest
         );
 
         foreach (array_keys($modes) as $file) {
-            $builder->createStubFile('php-forge/test', $file, "{$file} v1\n");
+            $builder->createStubFile(
+                'php-forge/test',
+                $file,
+                "{$file} v1\n",
+            );
         }
 
         $builder->createProjectFile('existing.txt', "mine\n");
@@ -1002,8 +1162,15 @@ final class ScaffolderTest
             'replace.txt',
         );
 
-        $builder->createProjectFile('replace.txt', "mine\n");
-        $builder->createStubFile('php-forge/test', 'replace.txt', "replace.txt v2\n");
+        $builder->createProjectFile(
+            'replace.txt',
+            "mine\n",
+        );
+        $builder->createStubFile(
+            'php-forge/test',
+            'replace.txt',
+            "replace.txt v2\n",
+        );
 
         self::scaffold(
             $builder,
@@ -1028,14 +1195,28 @@ final class ScaffolderTest
         $provider = self::provider(
             'php-forge/test',
             [
-                'copy' => ['append.txt', 'fresh.txt'],
+                'copy' => [
+                    'append.txt',
+                    'fresh.txt',
+                ],
                 'modes' => ['append.txt' => 'append'],
             ],
         );
 
-        $builder->createStubFile('php-forge/test', 'append.txt', 'appended');
-        $builder->createStubFile('php-forge/test', 'fresh.txt', 'fresh content');
-        $builder->createProjectFile('append.txt', 'existing');
+        $builder->createStubFile(
+            'php-forge/test',
+            'append.txt',
+            'appended',
+        );
+        $builder->createStubFile(
+            'php-forge/test',
+            'fresh.txt',
+            'fresh content',
+        );
+        $builder->createProjectFile(
+            'append.txt',
+            'existing',
+        );
 
         self::scaffold(
             $builder,
@@ -1103,14 +1284,35 @@ final class ScaffolderTest
     {
         $builder = new FakeProjectBuilder($this->tempDir);
 
-        $builder->createStubFile('php-forge/test', 'app.php', 'app');
-        $builder->createStubFile('php-forge/test', 'evil.json', '{}');
+        $builder->createStubFile(
+            'php-forge/test',
+            'app.php',
+            'app',
+        );
+        $builder->createStubFile(
+            'php-forge/test',
+            'evil.json',
+            '{}',
+        );
 
         $exception = self::catchScaffoldException(
             static fn() => self::scaffold(
                 $builder,
                 ['php-forge/test'],
-                [self::provider('php-forge/test', ['copy' => ['app.php', ['from' => 'evil.json', 'to' => $destination]]])],
+                [
+                    self::provider(
+                        'php-forge/test',
+                        [
+                            'copy' => [
+                                'app.php',
+                                [
+                                    'from' => 'evil.json',
+                                    'to' => $destination,
+                                ],
+                            ],
+                        ],
+                    ),
+                ],
             ),
         );
 
@@ -1134,7 +1336,11 @@ final class ScaffolderTest
     {
         $builder = new FakeProjectBuilder($this->tempDir);
 
-        $builder->createStubFile('php-forge/good', 'app.php', 'good');
+        $builder->createStubFile(
+            'php-forge/good',
+            'app.php',
+            'good',
+        );
         $builder->createProjectFile(
             'scaffold-lock.json',
             <<<JSON
@@ -1150,7 +1356,10 @@ final class ScaffolderTest
         $exception = self::catchScaffoldException(
             static fn() => self::scaffold(
                 $builder,
-                ['php-forge/good', 'php-forge/bad'],
+                [
+                    'php-forge/good',
+                    'php-forge/bad',
+                ],
                 [
                     self::provider('php-forge/bad', ['manifest' => 'missing.json']),
                     self::provider('php-forge/good', ['copy' => ['app.php']]),

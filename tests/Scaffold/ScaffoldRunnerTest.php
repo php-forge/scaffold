@@ -34,7 +34,6 @@ use function file_put_contents;
 use function hash;
 use function implode;
 use function is_file;
-use function ksort;
 use function ltrim;
 use function realpath;
 use function str_replace;
@@ -84,15 +83,7 @@ final class ScaffoldRunnerTest
         (new InspectionProject($this->tempDir))
             ->provider('p/a', ['a.txt' => "provider\n"])
             ->file('a.txt', "mine\n")
-            ->track('a.txt', 'p/a', 'replace', ['stub-hash' => null]);
-
-        $lock = new LockFile($this->tempDir);
-
-        $data = $lock->read();
-
-        $data['files']['a.txt']['adopted'] = true;
-
-        $lock->write($data);
+            ->track('a.txt', 'p/a', 'replace', ['stub-hash' => null, 'adopted' => true]);
 
         $summary = $this->runner(['p/a'], new BufferedOutputWriter())
             ->run(
@@ -364,16 +355,10 @@ final class ScaffoldRunnerTest
 
     public function forceRewritesAdoptedReplaceFileAndClearsTheFlag(): void
     {
-        $project = (new InspectionProject($this->tempDir))
+        (new InspectionProject($this->tempDir))
             ->provider('p/a', ['a.txt' => "provider\n"])
             ->file('a.txt', "mine\n")
-            ->track('a.txt', 'p/a', 'replace', ['adopted' => 'yes']);
-
-        $data = $project->lock()->read();
-
-        $data['files']['a.txt']['adopted'] = true;
-
-        $project->lock()->write($data);
+            ->track('a.txt', 'p/a', 'replace', ['adopted' => true]);
 
         $this->runner(['p/a'], new BufferedOutputWriter())
             ->run(
@@ -533,46 +518,6 @@ final class ScaffoldRunnerTest
                 Message::SCAFFOLD_PROVIDER_NOT_INSTALLED->getMessage('p/missing') . PHP_EOL,
             ],
             'The lock and the override notice must name the layer over its base.',
-        );
-    }
-
-    /**
-     * Ensures a lock written with redundant segments still protects its files: a user-modified file and an ejected
-     * one keep their content, and their entries are read under the canonical path.
-     */
-    public function lockRecordedWithRedundantSegmentsStillProtectsItsFiles(): void
-    {
-        $project = (new InspectionProject($this->tempDir))
-            ->provider('p/a', ['./a.txt' => "v1\n", './b.txt' => "v1\n"])
-            ->file('a.txt', "v1\n")
-            ->file('b.txt', "mine\n")
-            ->track('./a.txt', 'p/a')
-            ->track('./b.txt', 'p/a', extra: ['ejected' => true])
-            ->file('a.txt', "mine\n")
-            ->stub('p/a', 'a.txt', "v2\n")
-            ->stub('p/a', 'b.txt', "v2\n");
-
-        $summary = $this->runner(['p/a'], new BufferedOutputWriter())
-            ->run(
-                new ProjectConfig(['p/a']),
-                ['p/a' => new ProviderPackage('p/a', '1.0.0', "{$this->tempDir}/vendor/p/a")],
-                $this->tempDir,
-            );
-
-        $files = $project->lock()->read()['files'];
-
-        ksort($files);
-
-        Assert::same(
-            [
-                file_get_contents("{$this->tempDir}/a.txt"),
-                file_get_contents("{$this->tempDir}/b.txt"),
-                array_keys($files),
-                $files['b.txt']['ejected'] ?? null,
-                $summary->written,
-            ],
-            ["mine\n", "mine\n", ['a.txt', 'b.txt'], true, 0],
-            'Neither file may be overwritten, and both entries must be read under the canonical path.',
         );
     }
 

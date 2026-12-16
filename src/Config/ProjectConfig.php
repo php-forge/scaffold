@@ -38,6 +38,7 @@ final readonly class ProjectConfig
      * slashes.
      * @param array<string, non-empty-list<string>> $layers Layers the project selects of each provider that ships
      * layers, keyed by package name, each name once.
+     * @param int $ignoredEntries Always `0`; the hook of 0.6, still in memory while Composer updates scaffold, reads it.
      */
     public function __construct(
         public array $allowedPackages = [],
@@ -46,6 +47,7 @@ final readonly class ProjectConfig
         public string|null $vendorDir = null,
         public array $ignore = [],
         public array $layers = [],
+        public int $ignoredEntries = 0,
     ) {}
 
     /**

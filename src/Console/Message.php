@@ -261,11 +261,6 @@ enum Message: string
     case FRAGMENT_PRESERVE_PREVIEW = ' (preserve: applied only with reapply --force)';
 
     /**
-     * Fragment that stands for an unknown provider.
-     */
-    case FRAGMENT_UNKNOWN_PROVIDER = '?';
-
-    /**
      * Fragment that marks the preview of a user-modified file.
      */
     case FRAGMENT_USER_MODIFIED_PREVIEW = ' (user-modified: scaffold skips it; use reapply --force)';
@@ -371,12 +366,6 @@ enum Message: string
      * Notice when a user-modified file has no provider update to merge.
      */
     case REAPPLY_MERGE_NOTHING = '[scaffold] "%s" is user-modified and its provider stub did not change.';
-
-    /**
-     * Warning when a lock entry records an unknown merge strategy.
-     */
-    case REAPPLY_MERGE_STRATEGY_UNKNOWN = '[scaffold] Unknown merge strategy "%s" for "%s"; using the default for its '
-        . 'name.';
 
     /**
      * Warning when the merge a dry run previews would leave conflict markers in the file.

@@ -28,8 +28,9 @@ Rules:
 - Paths and patterns are read with forward slashes and without empty or `.` segments, so `./a.txt`, `.\a.txt` and
   `a.txt` name the same destination in `copy`, in the patterns of every key and in the project's `ignore`. When two
   spellings of one pattern appear in `modes` or `merge`, the first one wins.
-- `scaffold-lock.json` and the `file` argument of `diff`, `eject` and `reapply` drop empty and `.` segments too, so
-  `./a.txt` finds the entry of `a.txt`. A backslash there stays part of the file name.
+- The `file` argument of `diff`, `eject` and `reapply` drops empty and `.` segments too, so `./a.txt` finds the entry of
+  `a.txt`. A backslash there stays part of the file name. `scaffold-lock.json` holds every destination and source in
+  that canonical form, and a lock that holds another one is an error.
 - In `modes` and `merge`, an exact destination wins over patterns; patterns are tried in declaration order and the first
   match wins.
 - `exclude` applies only to the files found while walking a `copy` directory; a file listed explicitly in `copy` is
@@ -363,10 +364,12 @@ in `copy`.
 - **Allowlist**: only packages listed in the consumer's `allowed-packages` are read; any other installed package is
   ignored. The console commands report lock entries of providers that are no longer allowed and never read from or write
   to them.
-- **Paths**: manifest paths and patterns must be relative without `..`. Before each write, the source must resolve
-  inside the provider root and the destination inside the project root, also through symbolic links, a dangling symbolic
-  link included. `scaffold-lock.json` and the root `composer.json` (or the file `COMPOSER` names, when it is inside the
-  project root) are never valid destinations: a provider that maps one fails to load, on every command, with
+- **Paths**: manifest paths and patterns must be relative without `..`, and so must every destination and source of
+  `scaffold-lock.json`, checked when the lock is read, since a pull request can edit it and `prune --force` deletes its
+  destinations. Before each write, the source must resolve inside the provider root and the destination inside the
+  project root, also through symbolic links, a dangling symbolic link included. `scaffold-lock.json` and the root
+  `composer.json` (or the file `COMPOSER` names, when it is inside the project root) are never valid destinations: a
+  provider that maps one fails to load, on every command, with
   `Destination "composer.json" is the root manifest of the project; a provider contributes to it through the "composer" key of its manifest.`
 - **Failures are loud**: an invalid manifest of an allowed provider fails the Composer run before any file is written;
   see [Output and failure policy](configuration.md#output-and-failure-policy).

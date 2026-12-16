@@ -36,7 +36,9 @@ use function mkdir;
 use function preg_quote;
 use function realpath;
 use function str_replace;
+use function symlink;
 use function umask;
+use function unlink;
 
 /**
  * Unit tests for {@see ReapplyService} covering the write path: modes, filters, force, and the error paths.
@@ -1188,33 +1190,6 @@ final class ReapplyServiceTest
         $this->reapply($project, new BufferedOutputWriter(), force: true);
     }
 
-    public function unknownLockModeIsAnError(): void
-    {
-        $project = (new InspectionProject($this->tempDir))
-            ->composer(['p/a'])
-            ->provider('p/a', ['a.txt' => "stub\n"])
-            ->file('a.txt', "stub\n")
-            ->track('a.txt', 'p/a', 'copy');
-
-        $out = new BufferedOutputWriter();
-
-        Assert::same(
-            $this->reapply($project, $out),
-            1,
-            "Exit code must be '1' for an unknown mode.",
-        );
-        Assert::same(
-            $out->stderrBuffer,
-            ConsoleMessage::REAPPLY_FAILED->getMessage('a.txt', Message::LOCK_MODE_UNKNOWN->getMessage('copy')) . PHP_EOL,
-            'Unknown mode must be reported.',
-        );
-        Assert::same(
-            $out->stdoutBuffer,
-            ExpectedSummary::reapply(0, 0, 0, 1) . PHP_EOL,
-            'Summary must count the error.',
-        );
-    }
-
     #[DataProvider(ReapplyServiceProvider::class . '::unmatchedFilters')]
     public function unmatchedFilterIsAnError(string $file, string $provider): void
     {
@@ -1241,22 +1216,14 @@ final class ReapplyServiceTest
         );
     }
 
-    /**
-     * @param array<string, string> $extra Extra lock entry keys of the unsafe entry.
-     */
-    #[DataProvider(ReapplyServiceProvider::class . '::unsafeEntries')]
-    public function unsafeEntryContinuesToTheNextEntry(
-        string $destination,
-        array $extra,
-        string $kind,
-        string $value,
-    ): void {
+    public function unsafeEntryContinuesToTheNextEntry(): void
+    {
         $project = (new InspectionProject($this->tempDir))
             ->composer(['p/a'])
             ->provider('p/a', ['a.txt' => "a\n", 'b.txt' => "b2\n"])
             ->file('a.txt', "a\n")
             ->file('b.txt', "b1\n")
-            ->track($destination, 'p/a', extra: $extra)
+            ->track('composer.json', 'p/a')
             ->track('b.txt', 'p/a');
 
         $out = new BufferedOutputWriter();
@@ -1269,8 +1236,8 @@ final class ReapplyServiceTest
         Assert::same(
             $out->stderrBuffer,
             ConsoleMessage::REAPPLY_UNSAFE_ENTRY->getMessage(
-                $destination,
-                Message::PATH_TRAVERSAL->getMessage($kind, $value),
+                'composer.json',
+                Message::PATH_RESERVED_MANIFEST->getMessage('composer.json'),
             ) . PHP_EOL,
             'Unsafe entry must be reported.',
         );
@@ -1279,6 +1246,43 @@ final class ReapplyServiceTest
             ConsoleMessage::REAPPLY_APPLIED->getMessage('b.txt') . PHP_EOL
             . ExpectedSummary::reapply(1, 0, 0, 1) . PHP_EOL,
             "'b.txt' must still be reapplied.",
+        );
+    }
+
+    public function unsafeStubSymlinkIsAnError(): void
+    {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/a'])
+            ->provider('p/a', ['a.txt' => "a\n"])
+            ->file('a.txt', "mine\n")
+            ->track('a.txt', 'p/a')
+            ->file('outside.txt', "outside\n");
+
+        unlink("{$this->tempDir}/vendor/p/a/stubs/a.txt");
+
+        if (@symlink("{$this->tempDir}/outside.txt", "{$this->tempDir}/vendor/p/a/stubs/a.txt") === false) {
+            throw new SkipTest('Symbolic links are not available.');
+        }
+
+        $out = new BufferedOutputWriter();
+
+        Assert::same(
+            $this->reapply($project, $out),
+            1,
+            "Exit code must be '1' for an escaping stub.",
+        );
+        Assert::same(
+            $out->stderrBuffer,
+            ConsoleMessage::REAPPLY_UNSAFE_ENTRY->getMessage(
+                'a.txt',
+                Message::PATH_SYMLINK_ESCAPE->getMessage('Source', 'stubs/a.txt'),
+            ) . PHP_EOL,
+            'Unsafe source must be reported.',
+        );
+        FileAssert::contentSame(
+            "{$this->tempDir}/a.txt",
+            "mine\n",
+            'File must stay untouched.',
         );
     }
 

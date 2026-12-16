@@ -68,8 +68,9 @@ rector.php                                  php-forge/coding-standard  preserve 
 The generated
 [`FileStatus` API reference](https://yii2-framework.github.io/docs/extensions/scaffold/reference/services/filestatus/)
 defines every state. A tracked file gets the first applicable state in this evaluation order: `ejected`, `error` for an
-unsafe lock destination, `orphan`, `missing`, `error` for a read, manifest or stub failure, `conflict`, `modified`,
-`outdated`, then `synced`. After tracked entries, provider mappings without a lock entry are reported as `pending`.
+unsafe destination (a reserved file, or a path that leaves the project through a symbolic link), `orphan`, `missing`,
+`error` for a read, manifest or stub failure, `conflict`, `modified`, `outdated`, then `synced`. After tracked entries,
+provider mappings without a lock entry are reported as `pending`.
 
 A tracked file that another provider ships now, because a layer was added or dropped, shows both in the `Provider`
 column as `<recorded> -> <next>`; its state is already compared with the stub of the next provider. In the JSON report
@@ -218,9 +219,9 @@ with the skip reasons on stderr:
   dry run exits with `1` when any file would change.
 
 `reapply` exits with `1` when `<file>` or `--provider` matches no tracked file, or when an entry is skipped for an error
-(unsafe entry, provider not allowed, missing stub, unknown mode, read, hash or write failure, or a merge git cannot do).
-Skips for user-modified, `preserve`, ejected and orphaned files are not errors, and neither is a merge that leaves
-conflict markers.
+(unsafe entry, provider not allowed, missing stub, read, hash or write failure, or a merge git cannot do). Skips for
+user-modified, `preserve`, ejected and orphaned files are not errors, and neither is a merge that leaves conflict
+markers.
 
 ### Merging a provider update
 
@@ -313,15 +314,15 @@ File                            Provider            Disk        With --force
 [scaffold] prune --dry-run: 1 would be removed, 0 would be kept (modified), 0 errors; run with --force to apply.
 ```
 
-| Disk         | Meaning                                                                        | With `--force`                       |
-| ------------ | ------------------------------------------------------------------------------ | ------------------------------------ |
-| `unmodified` | The file holds only the provider content of the last apply.                    | `delete`                             |
-| `modified`   | The file changed since the last apply.                                         | `keep` (`--delete-modified` deletes) |
-| `merged`     | An `append` or `prepend` file that also holds consumer content.                | `keep` (`--delete-modified` deletes) |
-| `adopted`    | The file existed before scaffold tracked it.                                   | `keep` (`--delete-modified` deletes) |
-| `missing`    | The file is already gone.                                                      | `drop entry`                         |
-| `unsafe`     | The destination in the lock fails path validation; nothing is touched on disk. | `drop entry`                         |
-| `error`      | The destination cannot be read, for example a directory; nothing is touched.   | `keep` (never deleted)               |
+| Disk         | Meaning                                                                                                | With `--force`                       |
+| ------------ | ------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| `unmodified` | The file holds only the provider content of the last apply.                                            | `delete`                             |
+| `modified`   | The file changed since the last apply.                                                                 | `keep` (`--delete-modified` deletes) |
+| `merged`     | An `append` or `prepend` file that also holds consumer content.                                        | `keep` (`--delete-modified` deletes) |
+| `adopted`    | The file existed before scaffold tracked it.                                                           | `keep` (`--delete-modified` deletes) |
+| `missing`    | The file is already gone.                                                                              | `drop entry`                         |
+| `unsafe`     | The destination is reserved or leaves the project through a symbolic link; nothing is touched on disk. | `drop entry`                         |
+| `error`      | The destination cannot be read, for example a directory; nothing is touched.                           | `keep` (never deleted)               |
 
 ```text
 $ vendor/bin/scaffold prune --force
@@ -597,11 +598,11 @@ vendor/bin/scaffold status --exit-code
 
 ## Exit codes
 
-| Code | Meaning                                                                                                                                                                                                                                                                                    |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `0`  | Success, including previews, skips and runs that change nothing.                                                                                                                                                                                                                           |
-| `1`  | Error: no project root, unreadable lock or `composer.json`, untracked file, unsafe entry, provider not allowed, invalid manifest, missing stub, write failure, `status` entry in the `error` state, unknown option or missing argument. With `--exit-code`, also drift or pending changes. |
-| `2`  | Invalid input detected by the command: `diff` without a file and without `--all`, or with both; `status --format` other than `table` or `json`.                                                                                                                                            |
+| Code | Meaning                                                                                                                                                                                                                                                                                                        |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | Success, including previews, skips and runs that change nothing.                                                                                                                                                                                                                                               |
+| `1`  | Error: no project root, unreadable or invalid lock, unreadable `composer.json`, untracked file, unsafe entry, provider not allowed, invalid manifest, missing stub, write failure, `status` entry in the `error` state, unknown option or missing argument. With `--exit-code`, also drift or pending changes. |
+| `2`  | Invalid input detected by the command: `diff` without a file and without `--all`, or with both; `status --format` other than `table` or `json`.                                                                                                                                                                |
 
 ## Next steps
 

@@ -7,23 +7,31 @@ namespace PHPForge\Scaffold\Scaffold\Lock;
 use JsonException;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Filesystem;
+use PHPForge\Scaffold\Manifest\FileMode;
+use PHPForge\Scaffold\Merge\MergeStrategyKind;
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 use stdClass;
 
+use function array_column;
 use function array_diff_key;
+use function array_filter;
 use function array_flip;
 use function array_key_exists;
+use function array_map;
+use function array_search;
 use function count;
 use function get_object_vars;
 use function in_array;
 use function is_array;
+use function is_bool;
 use function is_file;
 use function is_string;
 use function json_decode;
 use function json_encode;
 use function ksort;
 use function preg_match;
+use function property_exists;
 use function rtrim;
 
 /**
@@ -40,21 +48,32 @@ use function rtrim;
  *   ejected?: bool,
  *   adopted?: bool,
  * }
+ * @phpstan-type LockProvider array{version: string, path: string}
+ * @phpstan-type LockRecord stdClass&object{
+ *   created: list<non-empty-list<string>>,
+ *   entries: non-empty-list<stdClass&object{
+ *     path: non-empty-list<string>,
+ *     item?: mixed,
+ *     value?: mixed,
+ *     providers: non-empty-list<string>,
+ *   }>,
+ * }
  */
 final class LockFile
 {
     /**
-     * Entry keys that this class manages; {@see self::write()} carries other entry keys over from disk.
+     * What each entry key that this class manages must hold; {@see self::write()} carries other entry keys over from
+     * disk.
      */
-    private const array ENTRY_KEYS = [
-        'adopted',
-        'ejected',
-        'hash',
-        'merge',
-        'mode',
-        'provider',
-        'source',
-        'stub-hash',
+    private const array ENTRY = [
+        'adopted' => 'true or false',
+        'ejected' => 'true or false',
+        'hash' => 'a string',
+        'merge' => 'ini, json, list or text',
+        'mode' => 'append, prepend, preserve or replace',
+        'provider' => 'a string',
+        'source' => self::RELATIVE,
+        'stub-hash' => 'a string',
     ];
     /**
      * Top-level keys that this class manages; {@see self::write()} carries the other ones over from disk.
@@ -64,27 +83,31 @@ final class LockFile
         'files',
         'providers',
     ];
+    /**
+     * What a destination and a source must be: the canonical form scaffold writes, which never leaves its root.
+     */
+    private const string RELATIVE = 'a relative path without empty, "." or ".." segments';
 
     /**
      * @var array{
-     *   providers: array<string, mixed>,
+     *   providers: array<string, LockProvider>,
      *   files: array<array-key, LockEntry>,
      * }|null Cached lock data to avoid redundant file reads. Set to `null` when the cache is invalidated.
      */
     private array|null $cache = null;
     /**
-     * @var mixed Value of the top-level `composer` key, decoded with objects kept apart from lists so it is written back
-     * unchanged, or `null` when the lock has none.
+     * @var LockRecord|null Value of the top-level `composer` key, decoded with objects kept apart from lists so it is
+     * written back unchanged, or `null` when the lock has none.
      */
-    private mixed $composer = null;
+    private object|null $composer = null;
     /**
-     * @var array<string, array<array-key, mixed>> Entry keys outside {@see self::ENTRY_KEYS} found in the lock on disk,
+     * @var array<array-key, array<array-key, mixed>> Entry keys outside {@see self::ENTRY} found in the lock on disk,
      * keyed by destination.
      */
     private array $unknownEntryKeys = [];
     /**
-     * @var array<string, mixed>|null Top-level keys other than `providers` and `files` found in the lock on disk, or
-     * `null` when the lock has not been read yet.
+     * @var array<array-key, mixed>|null Top-level keys other than `providers`, `files` and `composer` found in the lock
+     * on disk, or `null` when the lock has not been read yet.
      */
     private array|null $unknownKeys = null;
 
@@ -98,9 +121,10 @@ final class LockFile
     /**
      * Returns the record of what `add` wrote into the root `composer.json`, as the top-level `composer` key holds it.
      *
-     * @throws RuntimeException when the file exists but cannot be read or decoded as a JSON object.
+     * @throws RuntimeException when the file exists but cannot be read, is not a JSON object, or is not valid.
      *
-     * @return mixed Value of the key with objects kept apart from lists; `null` when the lock or the key is absent.
+     * @return LockRecord|null Value of the key with objects kept apart from lists; `null` when the lock or the key is
+     * absent.
      */
     public function composer(): mixed
     {
@@ -132,11 +156,12 @@ final class LockFile
     /**
      * Reads and returns the lock data, or a default empty structure when the file does not exist.
      *
-     * @throws RuntimeException when the file exists but cannot be read or decoded as a JSON object; the message names
-     * the file and the JSON error, and reports Git conflict markers when present.
+     * @throws RuntimeException when the file exists but cannot be read or decoded as a JSON object, or a key does not
+     * hold what scaffold writes there; the message names the file and the JSON error or the key, and reports Git
+     * conflict markers when present.
      *
      * @return array{
-     *   providers: array<string, mixed>,
+     *   providers: array<string, LockProvider>,
      *   files: array<array-key, LockEntry>,
      * } Lock data; integer-like destinations (`"123"`) come back as integer `files` keys.
      */
@@ -159,7 +184,8 @@ final class LockFile
         $content = Filesystem::read($path, Message::LOCK_UNREADABLE->getMessage($path));
 
         try {
-            $decoded = json_decode($content, associative: true, flags: JSON_THROW_ON_ERROR);
+            // Objects are kept apart from lists, so the `composer` record is written back as it is.
+            $exact = json_decode($content, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
             throw new RuntimeException(
                 self::decodeErrorMessage($path, $content, $e),
@@ -168,47 +194,41 @@ final class LockFile
             );
         }
 
-        if (!is_array($decoded)) {
+        if (!$exact instanceof stdClass) {
             throw new RuntimeException(
                 Message::LOCK_NOT_OBJECT->getMessage($path),
             );
         }
 
-        $providers = is_array($decoded['providers'] ?? null) ? $decoded['providers'] : [];
-        $files = self::canonicalFiles(is_array($decoded['files'] ?? null) ? $decoded['files'] : []);
+        /** @var array<mixed> $decoded */
+        $decoded = json_decode($content, associative: true);
 
-        $unknownKeys = [];
+        $problem = self::problem($decoded);
+        $composer = get_object_vars($exact)['composer'] ?? null;
 
-        foreach ($decoded as $key => $value) {
-            if (is_string($key) && !in_array($key, self::KEYS, true)) {
-                $unknownKeys[$key] = $value;
-            }
+        if ($composer !== null && !self::isRecord($composer)) {
+            $problem = ['composer', 'the record of what add wrote into composer.json'];
         }
 
-        // Decoded again with objects, so an empty object or one with numeric keys is written back as an object.
-        $exact = json_decode($content);
-
-        $this->composer = $exact instanceof stdClass ? get_object_vars($exact)['composer'] ?? null : null;
-        $this->unknownKeys = $unknownKeys;
-        $this->unknownEntryKeys = [];
-
-        foreach ($files as $destination => $entry) {
-            if (is_array($entry)) {
-                $extra = array_diff_key($entry, array_flip(self::ENTRY_KEYS));
-
-                if ($extra !== []) {
-                    $this->unknownEntryKeys[(string) $destination] = $extra;
-                }
-            }
+        if ($problem !== null) {
+            throw new RuntimeException(
+                Message::LOCK_INVALID->getMessage($path, ...$problem),
+            );
         }
+
+        $this->composer = $composer;
+        $this->unknownKeys = array_diff_key($decoded, array_flip(self::KEYS));
 
         /**
          * @var array{
-         *   providers: array<string, mixed>,
+         *   providers: array<string, LockProvider>,
          *   files: array<array-key, LockEntry>,
          * } $normalized */
-        $normalized = ['providers' => $providers, 'files' => $files];
+        $normalized = ['providers' => $decoded['providers'] ?? [], 'files' => $decoded['files'] ?? []];
 
+        $this->unknownEntryKeys = array_filter(
+            array_map(static fn(array $entry): array => array_diff_key($entry, self::ENTRY), $normalized['files']),
+        );
         $this->cache = $normalized;
 
         return $this->cache;
@@ -219,8 +239,11 @@ final class LockFile
      * top-level keys, the unknown keys of entries still present in `$data`, and the `composer` record unless `$data`
      * gives one. A lock that would record nothing is deleted instead.
      *
-     * @param array<string, mixed> $data Lock data to persist; a `composer` key replaces the record, and `null` there
-     * takes it away.
+     * @param array{
+     *   providers: array<string, LockProvider>,
+     *   files: array<array-key, LockEntry>,
+     *   composer?: LockRecord|null,
+     * } $data Lock data to persist; a `composer` key replaces the record, and `null` there takes it away.
      *
      * @throws RuntimeException when the data cannot be encoded, the existing lock cannot be read, or the file cannot
      * be written or deleted.
@@ -236,23 +259,18 @@ final class LockFile
 
         $path = $this->getPath();
 
-        $files = $data['files'] ?? [];
+        $files = $data['files'];
 
-        if (is_array($files)) {
-            // Unknown keys are kept under the canonical destination, whichever spelling the caller writes.
-            $files = self::canonicalFiles($files);
-
-            foreach ($this->unknownEntryKeys as $destination => $extra) {
-                if (is_array($files[$destination] ?? null)) {
-                    $files[$destination] += $extra;
-                }
+        foreach ($this->unknownEntryKeys as $destination => $extra) {
+            if (isset($files[$destination])) {
+                $files[$destination] += $extra;
             }
         }
 
         $composer = array_key_exists('composer', $data) ? $data['composer'] : $this->composer;
 
         $payload = [
-            'providers' => self::sortedMap($data['providers'] ?? []),
+            'providers' => self::sortedMap($data['providers']),
             'files' => self::sortedMap($files),
         ];
 
@@ -260,20 +278,10 @@ final class LockFile
             $payload['composer'] = $composer;
         }
 
-        foreach ($data as $key => $value) {
-            if (!in_array($key, self::KEYS, true)) {
-                $payload[$key] = $value;
-            }
-        }
-
-        foreach ($this->unknownKeys ?? [] as $key => $value) {
-            if (!array_key_exists($key, $payload)) {
-                $payload[$key] = $value;
-            }
-        }
+        $payload += $this->unknownKeys ?? [];
 
         // A lock that records nothing stands for no lock, as in a project that never added a provider.
-        if (count($payload) === 2 && (array) $payload['providers'] === [] && (array) $payload['files'] === []) {
+        if (count($payload) === 2 && $data['providers'] === [] && $files === []) {
             if (is_file($path)) {
                 Filesystem::remove($path, Message::LOCK_UNWRITABLE->getMessage($path));
             }
@@ -299,29 +307,6 @@ final class LockFile
     }
 
     /**
-     * Returns `$files` keyed by canonical destination, so a lock that recorded `./a.txt` addresses `a.txt`; when both
-     * spellings are present the entry under the canonical one is kept. Absolute keys stay as written, to be reported
-     * as unsafe, and a backslash stays a character of the file name.
-     *
-     * @param array<array-key, mixed> $files Decoded `files` map of the lock.
-     *
-     * @return array<array-key, mixed> Entries keyed by canonical destination.
-     */
-    private static function canonicalFiles(array $files): array
-    {
-        $canonical = [];
-
-        foreach ($files as $destination => $entry) {
-            // PHP turns integer-like destinations ("123") into integer array keys.
-            $key = PathValidator::canonical((string) $destination);
-
-            $canonical[$key] = $files[$key] ?? $entry;
-        }
-
-        return $canonical;
-    }
-
-    /**
      * Builds the error message for a lock file that is not valid JSON, pointing out Git conflict markers when present.
      *
      * @param string $path Absolute path to the lock file.
@@ -340,19 +325,127 @@ final class LockFile
     }
 
     /**
+     * Returns whether `$record` is the `composer` record as `ContributionRecord::toLock()` writes it.
+     *
+     * @param mixed $record Value of the `composer` key, decoded with objects kept apart from lists.
+     *
+     * @return bool `true` for an object with `created` paths and a non-empty list of `entries`, each with a path, an
+     * item or a value, and providers; `false` otherwise.
+     *
+     * @phpstan-assert-if-true LockRecord $record
+     */
+    private static function isRecord(mixed $record): bool
+    {
+        // A path of keys, or the names of the providers: a list of strings with at least one.
+        $strings = static fn(mixed $value): bool => is_array($value)
+            && $value !== []
+            && array_filter($value, is_string(...)) === $value;
+
+        return $record instanceof stdClass
+            && is_array($record->created ?? null)
+            && array_filter($record->created, static fn(mixed $path): bool => !$strings($path)) === []
+            && is_array($record->entries ?? null)
+            && $record->entries !== []
+            && array_filter(
+                $record->entries,
+                static fn(mixed $entry): bool => !$entry instanceof stdClass
+                    || !$strings($entry->path ?? null)
+                    || !$strings($entry->providers ?? null)
+                    || property_exists($entry, 'item') === property_exists($entry, 'value'),
+            ) === [];
+    }
+
+    /**
+     * Returns whether `$path` is a relative path in the canonical form scaffold writes, which stays below its root.
+     *
+     * @param string $path Destination or source as the lock records it.
+     *
+     * @return bool `true` for a relative path without empty, `.` or `..` segments, `false` otherwise.
+     */
+    private static function isRelative(string $path): bool
+    {
+        return $path !== '.'
+            && !PathValidator::isAbsolute($path)
+            && !PathValidator::hasTraversal($path)
+            && PathValidator::canonical($path) === $path;
+    }
+
+    /**
+     * Returns the first key of `providers` or `files` that does not hold what scaffold writes there.
+     *
+     * @param array<mixed> $lock Decoded lock.
+     *
+     * @return array{string, string}|null Key path, such as `files.a.txt.mode`, and what the key must hold; `null`
+     * when both maps are valid.
+     */
+    private static function problem(array $lock): array|null
+    {
+        $providers = $lock['providers'] ?? [];
+        $files = $lock['files'] ?? [];
+
+        if (!is_array($providers)) {
+            return ['providers', 'an object keyed by package name'];
+        }
+
+        foreach ($providers as $name => $provider) {
+            $valid = is_string($name)
+                && is_array($provider)
+                && is_string($provider['version'] ?? null)
+                && is_string($provider['path'] ?? null);
+
+            if (!$valid) {
+                return ["providers.{$name}", 'an object with a string version and path'];
+            }
+        }
+
+        if (!is_array($files)) {
+            return ['files', 'an object keyed by destination'];
+        }
+
+        foreach ($files as $destination => $entry) {
+            // PHP turns integer-like destinations ("123") into integer array keys.
+            if (!self::isRelative((string) $destination)) {
+                return ["files.{$destination}", self::RELATIVE];
+            }
+
+            if (!is_array($entry)) {
+                return ["files.{$destination}", 'an object'];
+            }
+
+            // An optional key that is absent is valid.
+            $entry += ['adopted' => false, 'ejected' => false, 'merge' => 'text', 'stub-hash' => ''];
+
+            $valid = [
+                'adopted' => is_bool($entry['adopted']),
+                'ejected' => is_bool($entry['ejected']),
+                'hash' => is_string($entry['hash'] ?? null),
+                'merge' => in_array($entry['merge'], array_column(MergeStrategyKind::cases(), 'value'), true),
+                'mode' => in_array($entry['mode'] ?? null, array_column(FileMode::cases(), 'value'), true),
+                'provider' => is_string($entry['provider'] ?? null),
+                'source' => is_string($entry['source'] ?? null) && self::isRelative($entry['source']),
+                'stub-hash' => is_string($entry['stub-hash']),
+            ];
+
+            $key = array_search(false, $valid, true);
+
+            if ($key !== false) {
+                return ["files.{$destination}.{$key}", self::ENTRY[$key]];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Returns `$map` sorted by key in byte order as an object, so empty maps encode as `{}` and integer-like keys never
      * turn the map into a JSON list.
      *
-     * @param mixed $map Map to normalise; values that are not arrays are returned unchanged.
+     * @param array<array-key, mixed> $map Map to normalise.
      *
-     * @return mixed Key-sorted object for an array, or `$map` unchanged otherwise.
+     * @return object Key-sorted object.
      */
-    private static function sortedMap(mixed $map): mixed
+    private static function sortedMap(array $map): object
     {
-        if (!is_array($map)) {
-            return $map;
-        }
-
         ksort($map, SORT_STRING);
 
         return (object) $map;

@@ -68,6 +68,25 @@ Before you upgrade, make `allowed-packages` and `ignore` lists of non-empty stri
 a layer name or a non-empty list of them, and take out a selection that selects nothing. The `auto` key and the keys
 scaffold does not know behave as before. See the [configuration reference](docs/configuration.md).
 
+### A malformed `scaffold-lock.json` is an error
+
+In 0.6, scaffold read what it could of `scaffold-lock.json`: a `providers` or `files` value that was not an object
+counted as empty, `./a.txt` addressed the entry of `a.txt`, an entry without a provider was listed with `?`, `reapply`
+warned about an unknown merge strategy and used the default, and a malformed `composer` record was skipped. From 0.7.0
+the lock is checked when it is read, and a key that does not hold what scaffold writes there stops the Composer run and
+every command before anything is written, with one error that names the key:
+
+```text
+Lock file "/app/scaffold-lock.json" is not valid: files.a.txt.mode must be append, prepend, preserve or replace.
+Lock file "/app/scaffold-lock.json" is not valid: files../a.txt must be a relative path without empty, "." or ".." segments.
+```
+
+A lock that scaffold wrote passes, also one from 0.2.x without `stub-hash` or from 0.5.1 without `composer`, and the
+keys scaffold does not know are kept as before. A lock written by 0.4.x or earlier for a provider whose manifest spells
+a path with `./` or `//` holds that spelling: run `composer install` with 0.6 once before you upgrade, or write the
+destination and its `source` in their canonical form. See the
+[configuration reference](docs/configuration.md#scaffold-lockjson).
+
 ### A layer merges its `composer` sections with the provider's
 
 In 0.6, a `composer` section a layer declares replaced the section of the same name in the provider, so a layer that

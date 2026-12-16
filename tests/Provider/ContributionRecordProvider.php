@@ -35,74 +35,13 @@ final class ContributionRecordProvider
             ],
         ];
         yield 'nothing recorded' => [
-            '{}',
+            'null',
             [
                 'scripts.a',
                 'scripts.b',
                 'scripts.s',
                 'scripts.r',
             ],
-        ];
-    }
-
-    /**
-     * @return iterable<string, array{string, string|null}>
-     */
-    public static function malformed(): iterable
-    {
-        $valid = '{"path": ["scripts", "a"], "item": "x", "providers": ["p/a"]}';
-
-        yield 'record that is no object' => [
-            '["created", "entries"]',
-            null,
-        ];
-        yield 'created and entries that are no lists' => [
-            '{"created": {"a": ["x"]}, "entries": {"a": ' . $valid . '}}',
-            null,
-        ];
-        yield 'entry that is no object' => [
-            '{"entries": [["scripts", "a"]]}',
-            null,
-        ];
-        yield 'entry without path' => [
-            '{"entries": [{"item": "x", "providers": ["p/a"]}]}',
-            null,
-        ];
-        yield 'entry with an empty path' => [
-            '{"entries": [{"path": [], "item": "x", "providers": ["p/a"]}]}',
-            null,
-        ];
-        yield 'entry with a path of no strings' => [
-            '{"entries": [{"path": ["scripts", 1], "item": "x", "providers": ["p/a"]}]}',
-            null,
-        ];
-        yield 'entry with a path that is a string' => [
-            '{"entries": [{"path": "scripts", "item": "x", "providers": ["p/a"]}]}',
-            null,
-        ];
-        yield 'entry without providers' => [
-            '{"entries": [{"path": ["scripts", "a"], "item": "x"}]}',
-            null,
-        ];
-        yield 'entry with no provider' => [
-            '{"entries": [{"path": ["scripts", "a"], "item": "x", "providers": []}]}',
-            null,
-        ];
-        yield 'entry with a provider that is no string' => [
-            '{"entries": [{"path": ["scripts", "a"], "item": "x", "providers": [true]}]}',
-            null,
-        ];
-        yield 'entry with an item and a value' => [
-            '{"entries": [{"path": ["scripts", "a"], "item": "x", "value": "x", "providers": ["p/a"]}]}',
-            null,
-        ];
-        yield 'entry with neither an item nor a value' => [
-            '{"entries": [{"path": ["scripts", "a"], "providers": ["p/a"]}]}',
-            null,
-        ];
-        yield 'created paths that are empty, no list or hold no string' => [
-            '{"created": [[], "scripts", ["scripts", 1], ["scripts"]], "entries": [' . $valid . ']}',
-            '{"created": [["scripts"]], "entries": [' . $valid . ']}',
         ];
     }
 

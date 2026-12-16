@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Services;
 
 use PHPForge\Scaffold\Merge\JsonMergeStrategy;
+use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use PHPForge\Scaffold\Services\ContributionRecord;
 use PHPForge\Scaffold\Tests\Provider\ContributionRecordProvider;
 use stdClass;
@@ -22,6 +23,8 @@ use function json_encode;
  * back.
  *
  * {@see ContributionRecordProvider} for test case data providers.
+ *
+ * @phpstan-import-type LockRecord from LockFile
  */
 #[Test]
 #[Covers(ContributionRecord::class)]
@@ -48,22 +51,9 @@ final class ContributionRecordTest
         JSON;
 
         Assert::same(
-            self::encode(ContributionRecord::fromLock(self::decode($lock))->toLock()),
+            self::encode(ContributionRecord::fromLock(self::record($lock))->toLock()),
             self::normalize($lock),
             'Every entry and path must be read and written back unchanged.',
-        );
-    }
-
-    /**
-     * Ensures a path or an entry that is not well formed is left out of the record.
-     */
-    #[DataProvider(ContributionRecordProvider::class . '::malformed')]
-    public function fromLockLeavesOutWhatIsNotWellFormed(string $lock, string|null $expected): void
-    {
-        Assert::same(
-            self::encode(ContributionRecord::fromLock(self::decode($lock))->toLock()),
-            $expected === null ? 'null' : self::normalize($expected),
-            'Only well-formed paths and entries may be kept.',
         );
     }
 
@@ -88,7 +78,7 @@ final class ContributionRecordTest
         }
         JSON;
 
-        $record = ContributionRecord::fromLock(self::decode($lock));
+        $record = ContributionRecord::fromLock(self::record($lock));
 
         Assert::same(
             [
@@ -172,7 +162,7 @@ final class ContributionRecordTest
         array $named,
         string|null $left,
     ): void {
-        $record = ContributionRecord::fromLock(self::decode($lock));
+        $record = ContributionRecord::fromLock(self::record($lock));
 
         $current = self::decode($document);
 
@@ -265,5 +255,18 @@ final class ContributionRecordTest
     private static function normalize(string $json): string
     {
         return self::encode(self::decode($json));
+    }
+
+    /**
+     * Returns the `composer` record of a lock, decoded as {@see LockFile::composer()} returns it.
+     *
+     * @return LockRecord|null
+     */
+    private static function record(string $json): stdClass|null
+    {
+        /** @var LockRecord|null $record */
+        $record = self::decode($json);
+
+        return $record;
     }
 }

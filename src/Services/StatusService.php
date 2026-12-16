@@ -23,8 +23,6 @@ use function count;
 use function file_exists;
 use function implode;
 use function in_array;
-use function is_array;
-use function is_string;
 use function json_encode;
 
 /**
@@ -32,6 +30,7 @@ use function json_encode;
  * the provider files not tracked yet as `pending`.
  *
  * @phpstan-import-type LockEntry from LockFile
+ * @phpstan-import-type LockProvider from LockFile
  *
  * @phpstan-type FileReport array{provider: string, mode: string, status: string, next-provider?: string}
  */
@@ -42,7 +41,7 @@ final class StatusService
      * except a `modified` file the provider ships in the `preserve` mode.
      *
      * @param ProjectContext $context Project to evaluate.
-     * @param array{providers: array<string, mixed>, files: array<array-key, LockEntry>} $data Lock data.
+     * @param array{providers: array<string, LockProvider>, files: array<array-key, LockEntry>} $data Lock data.
      * @param ExpectedState $expected Mappings the providers recorded in `$data` ship now.
      *
      * @return array<array-key, true> Destinations `--exit-code` counts.
@@ -88,9 +87,7 @@ final class StatusService
             );
         } else {
             foreach ($report['providers'] as $name => $versions) {
-                $drifted = $versions['lock'] !== null
-                    && $versions['installed'] !== null
-                    && $versions['lock'] !== $versions['installed'];
+                $drifted = $versions['installed'] !== null && $versions['lock'] !== $versions['installed'];
 
                 if ($drifted) {
                     $out->writeStderr(
@@ -193,7 +190,7 @@ final class StatusService
      * Encodes the status report as a pretty-printed JSON document.
      *
      * @param array<array-key, FileReport> $statuses File statuses.
-     * @param array<string, array{lock: string|null, installed: string|null}> $providers Provider versions.
+     * @param array<string, array{lock: string, installed: string|null}> $providers Provider versions.
      * @param array<string, int> $counts Counts keyed by state value.
      *
      * @throws RuntimeException when the document cannot be encoded.
@@ -224,12 +221,12 @@ final class StatusService
      * Evaluates every lock entry against the disk, the expected provider mappings and the current stubs.
      *
      * @param ProjectContext $context Project to evaluate.
-     * @param array{providers: array<string, mixed>, files: array<array-key, LockEntry>} $data Lock data.
+     * @param array{providers: array<string, LockProvider>, files: array<array-key, LockEntry>} $data Lock data.
      * @param ExpectedState $expected Mappings the providers recorded in `$data` ship now.
      *
      * @return array{
      *   files: array<array-key, FileReport>,
-     *   providers: array<string, array{lock: string|null, installed: string|null}>,
+     *   providers: array<string, array{lock: string, installed: string|null}>,
      *   notices: list<string>,
      *   drifted: array<array-key, true>,
      * } File statuses, provider versions from the lock and the installed packages, stderr notices, and the
@@ -240,10 +237,8 @@ final class StatusService
         $providers = [];
 
         foreach ($data['providers'] as $name => $info) {
-            $version = is_array($info) ? ($info['version'] ?? null) : null;
-
             $providers[$name] = [
-                'lock' => is_string($version) ? $version : null,
+                'lock' => $info['version'],
                 'installed' => $context->installed->version($name),
             ];
         }

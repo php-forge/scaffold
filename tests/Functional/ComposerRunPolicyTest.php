@@ -172,52 +172,6 @@ final class ComposerRunPolicyTest
         );
     }
 
-    public function throwRuntimeExceptionWhenExtraScaffoldIsMalformed(): void
-    {
-        $builder = $this->project(['allowed-packages' => ['demo/scaffold', 42]]);
-
-        $builder->createStubFile(
-            'demo/scaffold',
-            'a.txt',
-            "a\n",
-        );
-
-        $io = new BufferIO();
-
-        $exception = null;
-
-        try {
-            $this->dispatch(
-                $builder,
-                ['copy' => ['a.txt']],
-                io: $io,
-            );
-        } catch (RuntimeException $e) {
-            $exception = $e;
-        }
-
-        Assert::same(
-            [
-                get_debug_type($exception),
-                $exception?->getMessage(),
-                $io->getOutput(),
-            ],
-            [
-                RuntimeException::class,
-                Message::CONFIG_SCAFFOLD_INVALID->getMessage(
-                    'extra.scaffold.allowed-packages',
-                    'a list of package names',
-                ),
-                '',
-            ],
-            'The run must fail with the key named, and write nothing before the error.',
-        );
-        FileAssert::fileDoesNotExist(
-            "{$builder->getProjectRoot()}/a.txt",
-            'Nothing may be applied.',
-        );
-    }
-
     public function throwScaffoldExceptionAfterSummaryWhenAFileFailsToApply(): void
     {
         $builder = $this->project();
@@ -308,6 +262,45 @@ final class ComposerRunPolicyTest
         FileAssert::fileDoesNotExist(
             "{$builder->getProjectRoot()}/scaffold-lock.json",
             'Nothing may be recorded.',
+        );
+    }
+
+    public function throwScaffoldExceptionWhenExtraScaffoldIsMalformed(): void
+    {
+        $builder = $this->project(['allowed-packages' => ['demo/scaffold', 42]]);
+
+        $builder->createStubFile(
+            'demo/scaffold',
+            'a.txt',
+            "a\n",
+        );
+
+        $io = new BufferIO();
+
+        $exception = $this->failingDispatch($builder, ['copy' => ['a.txt']], $io);
+
+        $expected = Message::SCAFFOLD_ABORTED->getMessage(
+            Message::CONFIG_SCAFFOLD_INVALID->getMessage('extra.scaffold.allowed-packages', 'a list of package names'),
+        );
+
+        Assert::same(
+            [
+                $exception?->getMessage(),
+                $exception?->getCode(),
+                get_debug_type($exception?->getPrevious()),
+                $io->getOutput(),
+            ],
+            [
+                $expected,
+                0,
+                RuntimeException::class,
+                $expected . PHP_EOL,
+            ],
+            "The run must fail with the key named, code '0' and the chained 'RuntimeException'.",
+        );
+        FileAssert::fileDoesNotExist(
+            "{$builder->getProjectRoot()}/a.txt",
+            'Nothing may be applied.',
         );
     }
 

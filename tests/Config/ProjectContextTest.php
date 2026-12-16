@@ -38,12 +38,22 @@ final class ProjectContextTest
             $this->tempDir,
             "{$this->tempDir}/vendor",
             new ProjectConfig(['p/a']),
-            new InstalledPackages(['p/a' => ['version' => '1.0.0', 'path' => "{$this->tempDir}/packages/p-a"]]),
+            new InstalledPackages(
+                [
+                    'p/a' => [
+                        'version' => '1.0.0',
+                        'path' => "{$this->tempDir}/packages/p-a",
+                    ],
+                ],
+            ),
         );
 
         Assert::same(
-            $context->providerRoot('p/a', ['path' => 'vendor/p/a']),
-            ['root' => "{$this->tempDir}/packages/p-a", 'warning' => null],
+            $context->providerRoot('p/a', ['version' => '1.0.0', 'path' => 'vendor/p/a']),
+            [
+                'root' => "{$this->tempDir}/packages/p-a",
+                'warning' => null,
+            ],
             'Composer install path must win over the lock path.',
         );
         Assert::true(
@@ -67,12 +77,25 @@ final class ProjectContextTest
             $this->tempDir,
             "{$this->tempDir}/vendor",
             new ProjectConfig(['p/a', 'p/b']),
-            new InstalledPackages(['p/a' => ['version' => '1.0.0', 'path' => "{$this->tempDir}/vendor/p/a"]]),
+            new InstalledPackages(
+                [
+                    'p/a' => [
+                        'version' => '1.0.0',
+                        'path' => "{$this->tempDir}/vendor/p/a",
+                    ],
+                ],
+            ),
         );
 
         Assert::same(
-            [$context->isInstalled('p/a'), $context->isInstalled('p/b')],
-            [true, false],
+            [
+                $context->isInstalled('p/a'),
+                $context->isInstalled('p/b'),
+            ],
+            [
+                true,
+                false,
+            ],
             'Listed package without a directory is installed; unlisted package with one is not.',
         );
     }
@@ -91,10 +114,20 @@ final class ProjectContextTest
             InstalledPackages::fromRawData(null),
         );
 
-        $resolved = $context->providers(['p/a' => ['version' => '1.0.0', 'path' => '../outside-vendor']]);
+        $resolved = $context->providers(
+            [
+                'p/a' => [
+                    'version' => '1.0.0',
+                    'path' => '../outside-vendor',
+                ],
+            ],
+        );
 
         Assert::same(
-            [$resolved['warnings'], ($resolved['providers']['p/a'] ?? null)?->installPath],
+            [
+                $resolved['warnings'],
+                ($resolved['providers']['p/a'] ?? null)?->installPath,
+            ],
             [
                 ['p/a' => ConsoleMessage::SCAFFOLD_PROVIDER_ROOT_OUTSIDE_VENDOR->getMessage('p/a')],
                 realpath("{$this->tempDir}/vendor") . DIRECTORY_SEPARATOR . 'p/a',
@@ -117,7 +150,10 @@ final class ProjectContextTest
             InstalledPackages::fromRawData(
                 [
                     'versions' => [
-                        'p/a' => ['pretty_version' => '1.2.0', 'install_path' => "{$this->tempDir}/vendor/p/a"],
+                        'p/a' => [
+                            'pretty_version' => '1.2.0',
+                            'install_path' => "{$this->tempDir}/vendor/p/a",
+                        ],
                     ],
                 ],
             ),
@@ -150,8 +186,11 @@ final class ProjectContextTest
             ->composer(['p/a'])->installed(['p/a' => 'dev-main']);
 
         Assert::same(
-            $project->context()->providerRoot('p/a', ['path' => 'packages/p-a']),
-            ['root' => realpath("{$this->tempDir}/packages/p-a"), 'warning' => null],
+            $project->context()->providerRoot('p/a', ['version' => '1.0.0', 'path' => 'packages/p-a']),
+            [
+                'root' => realpath("{$this->tempDir}/packages/p-a"),
+                'warning' => null,
+            ],
             'Symlink target outside vendor must resolve without warning.',
         );
     }
@@ -171,7 +210,7 @@ final class ProjectContextTest
         );
 
         Assert::same(
-            $context->providerRoot('p/a', ['path' => 'vendor/p/a'])['root'],
+            $context->providerRoot('p/a', ['version' => '1.0.0', 'path' => 'vendor/p/a'])['root'],
             realpath("{$this->tempDir}/vendor/p/a"),
             'Lock path must be used.',
         );

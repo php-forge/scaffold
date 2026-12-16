@@ -320,10 +320,6 @@ final class ConsoleMessageProvider
                 [],
                 ' (preserve: applied only with reapply --force)',
             ],
-            'FRAGMENT_UNKNOWN_PROVIDER' => [
-                [],
-                '?',
-            ],
             'FRAGMENT_USER_MODIFIED_PREVIEW' => [
                 [],
                 ' (user-modified: scaffold skips it; use reapply --force)',
@@ -450,13 +446,6 @@ final class ConsoleMessageProvider
                     'conflicts',
                 ],
                 '[scaffold] Merging the provider update into "a.txt" would leave 2 conflicts to resolve.',
-            ],
-            'REAPPLY_MERGE_STRATEGY_UNKNOWN' => [
-                [
-                    'yaml',
-                    '.gitignore',
-                ],
-                '[scaffold] Unknown merge strategy "yaml" for ".gitignore"; using the default for its name.',
             ],
             'REAPPLY_NO_MATCH' => [
                 [],

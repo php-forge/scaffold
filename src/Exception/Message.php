@@ -70,14 +70,14 @@ enum Message: string
     case LOCK_HASH_FAILED = 'Could not hash file "%s".';
 
     /**
+     * Error when a key of the lock file does not hold what scaffold writes there.
+     */
+    case LOCK_INVALID = 'Lock file "%s" is not valid: %s must be %s.';
+
+    /**
      * Error when the lock file is not valid JSON.
      */
     case LOCK_INVALID_JSON = 'Lock file "%s" is not valid JSON: %s.';
-
-    /**
-     * Error when a lock entry records an unknown mode.
-     */
-    case LOCK_MODE_UNKNOWN = 'Unknown mode "%s" in scaffold-lock.json.';
 
     /**
      * Error when the lock file does not decode to a JSON object.
@@ -401,11 +401,6 @@ enum Message: string
         . 'extra.scaffold.allowed-packages.';
 
     /**
-     * Error when a path is absolute.
-     */
-    case PATH_ABSOLUTE = 'Absolute path is not allowed in %s: "%s".';
-
-    /**
      * Error when a directory cannot be created.
      */
     case PATH_DIRECTORY_CREATE_FAILED = 'Could not create directory "%s".';
@@ -440,11 +435,6 @@ enum Message: string
      * Error when a symlink in a path cannot be resolved.
      */
     case PATH_SYMLINK_UNRESOLVABLE = '%s path is a symlink that cannot be resolved: "%s".';
-
-    /**
-     * Error when a path contains traversal segments.
-     */
-    case PATH_TRAVERSAL = 'Path traversal detected in %s: "%s".';
 
     /**
      * Error when a resolved provider has no install path.

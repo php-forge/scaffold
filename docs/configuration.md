@@ -281,6 +281,13 @@ Keys that scaffold does not know are kept. A lock without `composer`, as `0.5.1`
 project whose contributions are not recorded. A lock with Git conflict markers is rejected with a message that names
 them; resolve the conflict and run Composer again.
 
+The keys scaffold knows are checked once, when the lock is read: a destination or a `source` that is absolute or holds
+`..`, `.` or empty segments, a missing `hash`, `provider`, `source` or `mode`, an unknown `mode` or `merge`, a provider
+without a string `version` and `path`, or a `composer` record that is not the one `add` writes is one error that names
+the file and the key, such as
+`Lock file "/app/scaffold-lock.json" is not valid: files.a.txt.mode must be append, prepend, preserve or replace.` The
+command stops there and writes nothing.
+
 ## Composer events
 
 | Composer event            | Behavior                                                                                                                      |
@@ -309,7 +316,8 @@ Warnings and errors go to stderr, prefixed with `[scaffold]`.
 
 The run fails (Composer exits with `1`) when:
 
-- `scaffold-lock.json` cannot be read: invalid JSON or Git conflict markers. Nothing is applied.
+- `scaffold-lock.json` cannot be read or is not valid: invalid JSON, Git conflict markers, or a key that does not hold
+  what scaffold writes there. Nothing is applied.
 - The manifest of an allowed and installed provider is invalid: unknown key, invalid mode or merge strategy, unsafe
   path, missing `copy` path. The message names the provider; nothing is applied.
 - A file cannot be applied (unsafe path, unreadable stub, write failure). The other files are applied and recorded

@@ -358,7 +358,10 @@ final class ExpectedStateTest
             ->composer(['p/a'])
             ->provider('p/a', ['a.txt' => "a\n"]);
 
-        $state = ExpectedState::build($project->context(), ['p/a' => ['path' => '/elsewhere/p/a']]);
+        $state = ExpectedState::build(
+            $project->context(),
+            ['p/a' => ['version' => '1.0.0', 'path' => '/elsewhere/p/a']],
+        );
 
         Assert::same(
             [$state->warnings, $state->mapping('a.txt')?->providerName],

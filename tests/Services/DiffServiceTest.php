@@ -342,7 +342,7 @@ final class DiffServiceTest
             ->provider('p/a', ['a.txt' => "a\n"])
             ->file('a.txt', "a\n")
             ->track('a.txt', 'p/a')
-            ->track('../evil', 'p/a')
+            ->track('composer.json', 'p/a')
             ->delete('vendor/p/a/stubs/a.txt');
 
         $out = new BufferedOutputWriter();
@@ -361,12 +361,12 @@ final class DiffServiceTest
                     (string) realpath("{$this->tempDir}/vendor/p/a"),
                 ),
             ) . PHP_EOL
+            . ConsoleMessage::DIFF_MANIFEST_NOT_LOADED->getMessage('a.txt', 'p/a') . PHP_EOL
             . ConsoleMessage::COMMAND_UNSAFE_ENTRY->getMessage(
-                '../evil',
-                Message::PATH_TRAVERSAL->getMessage('destination', '../evil'),
-            ) . PHP_EOL
-            . ConsoleMessage::DIFF_MANIFEST_NOT_LOADED->getMessage('a.txt', 'p/a') . PHP_EOL,
-            'Manifest warning, unsafe entry and skipped entry must be reported in order.',
+                'composer.json',
+                Message::PATH_RESERVED_MANIFEST->getMessage('composer.json'),
+            ) . PHP_EOL,
+            'Manifest warning, skipped entry and unsafe entry must be reported in order.',
         );
         Assert::same(
             $out->stdoutBuffer,

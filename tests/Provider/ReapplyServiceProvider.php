@@ -65,13 +65,4 @@ final class ReapplyServiceProvider
         yield 'provider filter' => ['', 'p/missing'];
         yield 'file and provider filters' => ['missing.php', 'p/missing'];
     }
-
-    /**
-     * @return iterable<string, array{string, array<string, string>, string, string}>
-     */
-    public static function unsafeEntries(): iterable
-    {
-        yield 'unsafe destination' => ['../escape.php', [], 'destination', '../escape.php'];
-        yield 'unsafe source' => ['a.txt', ['source' => '../escape.txt'], 'source', '../escape.txt'];
-    }
 }

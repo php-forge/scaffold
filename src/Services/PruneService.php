@@ -26,6 +26,7 @@ use function is_link;
  * orphaned files that hold only provider content.
  *
  * @phpstan-import-type LockEntry from LockFile
+ * @phpstan-import-type LockProvider from LockFile
  */
 final class PruneService
 {
@@ -333,8 +334,8 @@ final class PruneService
      * Removes from the lock `providers` map the providers that have no file entry left and are no longer allowed or
      * installed.
      *
-     * @param array{providers: array<string, mixed>, files: array<array-key, LockEntry>} $data Lock data, updated in
-     * place.
+     * @param array{providers: array<string, LockProvider>, files: array<array-key, LockEntry>} $data Lock data, updated
+     * in place.
      * @param ProjectContext $context Project whose allowed and installed providers are kept.
      *
      * @return bool `true` when a provider was removed, `false` otherwise.

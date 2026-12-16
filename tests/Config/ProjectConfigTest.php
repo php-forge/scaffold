@@ -117,10 +117,18 @@ final class ProjectConfigTest
             '{"name": "a/b", "extra": "x"}',
         );
 
+        $config = ProjectConfig::fromComposerJson("{$this->tempDir}/composer.json");
+
         Assert::same(
-            ProjectConfig::fromComposerJson("{$this->tempDir}/composer.json")->allowedPackages,
-            [],
-            'Allowlist must be empty.',
+            [
+                $config->allowedPackages,
+                $config->ignoredEntries,
+            ],
+            [
+                [],
+                0,
+            ],
+            "Allowlist must be empty, and 'ignoredEntries' must stay '0' for the hook of 0.6.",
         );
     }
 

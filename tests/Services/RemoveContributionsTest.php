@@ -567,10 +567,10 @@ final class RemoveContributionsTest
         Assert::same(
             [
                 $sections,
-                $record instanceof stdClass && is_array($record->entries) ? array_map(
-                    static fn(mixed $entry): mixed => $entry instanceof stdClass ? $entry->providers : null,
+                $record === null ? null : array_map(
+                    static fn(stdClass $entry): array => $entry->providers,
                     $record->entries,
-                ) : null,
+                ),
                 file_get_contents("{$this->tempDir}/composer.json"),
             ],
             [

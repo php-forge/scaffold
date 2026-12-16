@@ -180,19 +180,71 @@ final class PathValidatorProvider
      */
     public static function paths(): iterable
     {
-        yield 'relative path' => ['config/app.php', false, false];
-        yield 'dot file' => ['.gitignore', false, false];
-        yield 'POSIX absolute' => ['/etc/passwd', true, false];
-        yield 'backslash absolute' => ['\\server\\share', true, false];
-        yield 'drive absolute' => ['C:\\Windows\\file', true, false];
-        yield 'drive relative' => ['c:file', true, false];
-        yield 'drive letter mid-path' => ['nested/C:/file.txt', false, false];
-        yield 'traversal at start' => ['../etc/passwd', false, true];
-        yield 'traversal in the middle' => ['config/../../etc/passwd', false, true];
-        yield 'backslash traversal' => ['config\\..\\etc', false, true];
-        yield 'trailing traversal' => ['config/..', false, true];
-        yield 'double dot inside a name' => ['foo..bar', false, false];
-        yield 'absolute with traversal' => ['/a/../b', true, true];
+        yield 'relative path' => [
+            'config/app.php',
+            false,
+            false,
+        ];
+        yield 'dot file' => [
+            '.gitignore',
+            false,
+            false,
+        ];
+        yield 'POSIX absolute' => [
+            '/etc/passwd',
+            true,
+            false,
+        ];
+        yield 'backslash absolute' => [
+            '\\server\\share',
+            true,
+            false,
+        ];
+        yield 'drive absolute' => [
+            'C:\\Windows\\file',
+            true,
+            false,
+        ];
+        yield 'drive relative' => [
+            'c:file',
+            true,
+            false,
+        ];
+        yield 'drive letter mid-path' => [
+            'nested/C:/file.txt',
+            false,
+            false,
+        ];
+        yield 'traversal at start' => [
+            '../etc/passwd',
+            false,
+            true,
+        ];
+        yield 'traversal in the middle' => [
+            'config/../../etc/passwd',
+            false,
+            true,
+        ];
+        yield 'backslash traversal' => [
+            'config\\..\\etc',
+            false,
+            true,
+        ];
+        yield 'trailing traversal' => [
+            'config/..',
+            false,
+            true,
+        ];
+        yield 'double dot inside a name' => [
+            'foo..bar',
+            false,
+            false,
+        ];
+        yield 'absolute with traversal' => [
+            '/a/../b',
+            true,
+            true,
+        ];
     }
 
     /**
@@ -200,35 +252,6 @@ final class PathValidatorProvider
      */
     public static function rejectedPaths(): iterable
     {
-        yield 'absolute destination' => [
-            'destination',
-            '/etc/passwd',
-            [],
-            [],
-            Message::PATH_ABSOLUTE->getMessage('destination', '/etc/passwd'),
-        ];
-        yield 'destination with traversal' => [
-            'destination',
-            '../../../etc/passwd',
-            [],
-            [],
-            Message::PATH_TRAVERSAL->getMessage('destination', '../../../etc/passwd'),
-        ];
-        yield 'absolute source' => [
-            'source',
-            '/etc/shadow',
-            [],
-            [],
-            Message::PATH_ABSOLUTE->getMessage('source', '/etc/shadow'),
-        ];
-        yield 'source with traversal' => [
-            'source',
-            '../stubs/params.php',
-            [],
-            [],
-            Message::PATH_TRAVERSAL->getMessage('source', '../stubs/params.php'),
-        ];
-
         foreach (
             [
                 'scaffold-lock.json',
@@ -292,7 +315,10 @@ final class PathValidatorProvider
             'destination',
             'first',
             ['outside'],
-            ['root/first' => 'second', 'root/second' => '{tmp}/outside/target.txt'],
+            [
+                'root/first' => 'second',
+                'root/second' => '{tmp}/outside/target.txt',
+            ],
             Message::PATH_SYMLINK_ESCAPE->getMessage('Destination', 'first'),
         ];
         yield 'dangling destination link into a missing directory' => [
