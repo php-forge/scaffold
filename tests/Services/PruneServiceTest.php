@@ -18,6 +18,7 @@ use Testo\Test;
 use function array_key_exists;
 use function array_keys;
 use function chmod;
+use function dirname;
 use function error_clear_last;
 use function error_get_last;
 use function file_get_contents;
@@ -121,7 +122,11 @@ final class PruneServiceTest
             ->provider('p/a', ['kept.txt' => "kept\n"])
             ->file('1', "one\n")
             ->track('1', 'p/a')
-            ->track('/x', 'p/a');
+            ->track('x', 'p/a');
+
+        if (@symlink(dirname($this->tempDir), "{$this->tempDir}/x") === false) {
+            throw new SkipTest('Symbolic links are not available.');
+        }
 
         $out = new BufferedOutputWriter();
 
@@ -137,8 +142,8 @@ final class PruneServiceTest
                 [
                     'File  Provider  Disk        With --force',
                     '----------------------------------------',
-                    '/x    p/a       unsafe      drop entry',
                     '1     p/a       unmodified  delete',
+                    'x     p/a       unsafe      drop entry',
                     ConsoleMessage::PRUNE_DRY_RUN_SUMMARY->getMessage(
                         2,
                         0,

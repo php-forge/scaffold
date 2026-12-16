@@ -13,6 +13,7 @@ use PHPForge\Scaffold\Manifest\{ManifestExpander, ManifestLoader, ManifestSchema
 use PHPForge\Scaffold\Scaffold\{FileApplier, PathResolver, ScaffoldSummary, Scaffolder};
 use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use PHPForge\Scaffold\Security\PathValidator;
+use RuntimeException;
 use Throwable;
 
 use function dirname;
@@ -87,15 +88,28 @@ final class EventSubscriber implements EventSubscriberInterface
      *
      * @param Event $event Composer script event that provides the Composer instance and IO.
      *
-     * @throws ScaffoldException after the messages and the summary line are written, when the lock file cannot be read
-     * or written, the manifest of an allowed provider cannot be loaded, or a file fails to apply.
+     * @throws ScaffoldException after the messages and the summary line are written, when `extra.scaffold` is malformed,
+     * the lock file cannot be read or written, the manifest of an allowed provider cannot be loaded, or a file fails to
+     * apply.
      */
     private function runScaffold(Event $event): void
     {
         $composer = $event->getComposer();
         $io = $event->getIO();
 
-        $config = ProjectConfig::fromExtra($composer->getPackage()->getExtra());
+        try {
+            $config = ProjectConfig::fromExtra($composer->getPackage()->getExtra());
+        } catch (RuntimeException $e) {
+            $message = Message::SCAFFOLD_ABORTED->getMessage($e->getMessage());
+
+            $io->writeError($message);
+
+            throw new ScaffoldException(
+                $message,
+                0,
+                $e,
+            );
+        }
 
         if (!$config->auto) {
             $io->write(ConsoleMessage::SCAFFOLD_AUTO_DISABLED->getMessage());
@@ -113,10 +127,6 @@ final class EventSubscriber implements EventSubscriberInterface
 
         $vendorDir = PathResolver::realpathOrFallback($vendorDirRaw);
         $projectRoot = PathResolver::realpathOrFallback(dirname($composer->getConfig()->getConfigSource()->getName()));
-
-        for ($i = 0; $i < $config->ignoredEntries; $i++) {
-            $io->writeError(ConsoleMessage::SCAFFOLD_ALLOWED_ENTRY_IGNORED->getMessage());
-        }
 
         $out = new ComposerIoWriter($io);
         $summary = new ScaffoldSummary();

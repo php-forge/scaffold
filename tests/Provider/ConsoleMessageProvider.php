@@ -80,10 +80,6 @@ final class ConsoleMessageProvider
     private static function literals(): array
     {
         return [
-            'ADD_ALLOWED_NOT_LIST' => [
-                ['p/a'],
-                '[scaffold] Cannot list "p/a": extra.scaffold.allowed-packages is not a list in composer.json.',
-            ],
             'ADD_EXTENDS_NOT_ALLOWED' => [
                 [
                     'p/layer',
@@ -324,10 +320,6 @@ final class ConsoleMessageProvider
                 [],
                 ' (preserve: applied only with reapply --force)',
             ],
-            'FRAGMENT_UNKNOWN_PROVIDER' => [
-                [],
-                '?',
-            ],
             'FRAGMENT_USER_MODIFIED_PREVIEW' => [
                 [],
                 ' (user-modified: scaffold skips it; use reapply --force)',
@@ -455,13 +447,6 @@ final class ConsoleMessageProvider
                 ],
                 '[scaffold] Merging the provider update into "a.txt" would leave 2 conflicts to resolve.',
             ],
-            'REAPPLY_MERGE_STRATEGY_UNKNOWN' => [
-                [
-                    'yaml',
-                    '.gitignore',
-                ],
-                '[scaffold] Unknown merge strategy "yaml" for ".gitignore"; using the default for its name.',
-            ],
             'REAPPLY_NO_MATCH' => [
                 [],
                 '[scaffold] No tracked files matched the given filter.',
@@ -584,10 +569,6 @@ final class ConsoleMessageProvider
             'SCAFFOLD_ADOPTED_SKIPPED' => [
                 ['a.txt'],
                 '[scaffold] User-modified file skipped: "a.txt".',
-            ],
-            'SCAFFOLD_ALLOWED_ENTRY_IGNORED' => [
-                [],
-                '[scaffold] Non-string entry in allowed-packages ignored.',
             ],
             'SCAFFOLD_APPLY_FAILED' => [
                 [

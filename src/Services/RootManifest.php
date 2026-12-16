@@ -26,6 +26,8 @@ use const JSON_THROW_ON_ERROR;
  * Represents the root `composer.json` of a project as the `add` and `remove` commands edit it: its content is shown
  * as a diff before anything is written, written only when the change is confirmed, and written back as it was when
  * what must go with the change fails.
+ *
+ * @phpstan-import-type LockRecord from LockFile
  */
 final readonly class RootManifest
 {
@@ -210,7 +212,7 @@ final readonly class RootManifest
      * lock recorded keeps its recorded hash, so it still reads as changed by the project.
      *
      * @param LockFile $lock Lock of the project.
-     * @param stdClass|null $recorded Record of the contributions, as {@see ContributionRecord::toLock()} returns it.
+     * @param LockRecord|null $recorded Record of the contributions, as {@see ContributionRecord::toLock()} returns it.
      * @param array<array-key, array{string, string}> $files Other files the change rewrites, as
      * {@see self::propose()} takes them.
      *

@@ -12,6 +12,8 @@ use RuntimeException;
 
 use function array_filter;
 use function array_is_list;
+use function array_key_exists;
+use function array_map;
 use function array_unique;
 use function array_values;
 use function in_array;
@@ -19,7 +21,6 @@ use function is_array;
 use function is_file;
 use function is_string;
 use function json_decode;
-use function json_encode;
 
 /**
  * Represents the consumer settings read from the project `composer.json`: `extra.scaffold` and `config.vendor-dir`.
@@ -31,25 +32,22 @@ final readonly class ProjectConfig
      *
      * @param list<string> $allowedPackages Package names allowed to write scaffold files, in declaration order.
      * @param bool $auto Whether the Composer hooks scaffold automatically.
-     * @param int $ignoredEntries Number of non-string `allowed-packages` entries that were ignored.
-     * @param bool $declared Whether `extra.scaffold` is an object.
+     * @param bool $declared Whether `extra.scaffold` is present.
      * @param string|null $vendorDir Non-empty `config.vendor-dir` as written in `composer.json`, or `null` when unset.
      * @param list<string> $ignore Destination paths or glob patterns the project takes from no provider, with forward
      * slashes.
      * @param array<string, non-empty-list<string>> $layers Layers the project selects of each provider that ships
      * layers, keyed by package name, each name once.
-     * @param array<string, string> $invalid First entry of a selection list that names no layer, encoded as JSON, keyed
-     * by package name.
+     * @param int $ignoredEntries Always `0`; the hook of 0.6, still in memory while Composer updates scaffold, reads it.
      */
     public function __construct(
         public array $allowedPackages = [],
         public bool $auto = true,
-        public int $ignoredEntries = 0,
         public bool $declared = false,
         public string|null $vendorDir = null,
         public array $ignore = [],
         public array $layers = [],
-        public array $invalid = [],
+        public int $ignoredEntries = 0,
     ) {}
 
     /**
@@ -57,7 +55,8 @@ final readonly class ProjectConfig
      *
      * @param string $path Absolute path to the project `composer.json`.
      *
-     * @throws RuntimeException when the file is missing, unreadable, or not a JSON object.
+     * @throws RuntimeException when the file is missing, unreadable, or not a JSON object, or `extra.scaffold` is
+     * malformed.
      *
      * @return self Configuration from `extra.scaffold` and `config.vendor-dir`, or the defaults when they are absent.
      */
@@ -96,96 +95,77 @@ final readonly class ProjectConfig
         return new self(
             $config->allowedPackages,
             $config->auto,
-            $config->ignoredEntries,
             $config->declared,
             is_string($vendorDir) && $vendorDir !== '' ? $vendorDir : null,
             $config->ignore,
             $config->layers,
-            $config->invalid,
         );
     }
 
     /**
      * Reads the configuration from the `extra` section of the root package; only an explicit `false` in `auto`
-     * disables the Composer hooks, and `ignore` entries that are not non-empty strings are dropped.
+     * disables the Composer hooks.
      *
      * @param array<mixed> $extra `extra` section of the root package.
      *
-     * @return self Configuration from `extra.scaffold`, or the defaults when it is absent or not an object.
+     * @throws RuntimeException when `extra.scaffold`, `allowed-packages`, `ignore`, `layer` or a selection in it is
+     * not of the kind it holds.
+     *
+     * @return self Configuration from `extra.scaffold`, or the defaults when it is absent.
      */
     public static function fromExtra(array $extra): self
     {
-        $scaffold = $extra['scaffold'] ?? null;
-
-        if (!is_array($scaffold)) {
+        if (!array_key_exists('scaffold', $extra)) {
             return new self();
         }
 
-        $rawAllowed = $scaffold['allowed-packages'] ?? null;
+        $scaffold = $extra['scaffold'];
 
-        $allowed = [];
-        $ignored = 0;
-
-        if (is_array($rawAllowed)) {
-            foreach ($rawAllowed as $item) {
-                if (!is_string($item)) {
-                    $ignored++;
-                } elseif (!in_array($item, $allowed, true)) {
-                    // A name listed again counts once, at its first position.
-                    $allowed[] = $item;
-                }
-            }
+        if (!self::isObject($scaffold)) {
+            throw self::invalid('extra.scaffold', 'an object');
         }
 
-        $rawIgnore = $scaffold['ignore'] ?? null;
+        $allowed = array_key_exists('allowed-packages', $scaffold) ? $scaffold['allowed-packages'] : [];
 
-        $ignore = [];
-
-        if (is_array($rawIgnore)) {
-            foreach ($rawIgnore as $pattern) {
-                if (is_string($pattern) && $pattern !== '') {
-                    $ignore[] = PathValidator::normalize($pattern);
-                }
-            }
+        if (!self::isNames($allowed)) {
+            throw self::invalid('extra.scaffold.allowed-packages', 'a list of package names');
         }
 
-        $rawLayers = $scaffold['layer'] ?? null;
+        $ignore = array_key_exists('ignore', $scaffold) ? $scaffold['ignore'] : [];
+
+        if (!self::isNames($ignore)) {
+            throw self::invalid('extra.scaffold.ignore', 'a list of non-empty paths or glob patterns');
+        }
+
+        $selections = array_key_exists('layer', $scaffold) ? $scaffold['layer'] : [];
+
+        if (!self::isObject($selections)) {
+            throw self::invalid('extra.scaffold.layer', 'an object keyed by package name');
+        }
+
         $layers = [];
-        $invalid = [];
 
-        foreach (is_array($rawLayers) ? $rawLayers : [] as $package => $layer) {
-            // A project selects layers of a provider by name, one or a list of them; anything else selects none, but a
-            // list with an entry that names no layer is a mistake, reported when the provider loads.
+        foreach ($selections as $package => $layer) {
             $names = is_string($layer) ? [$layer] : $layer;
 
-            if (!is_string($package) || !is_array($names) || $names === [] || !array_is_list($names)) {
-                continue;
+            if (!is_string($package) || $names === [] || !self::isNames($names)) {
+                throw self::invalid(
+                    "extra.scaffold.layer.{$package}",
+                    'a layer name or a non-empty list of layer names',
+                );
             }
 
-            $valid = array_filter($names, static fn(mixed $name): bool => is_string($name) && $name !== '');
-
-            if ($valid !== [] && (is_array($layer) || $valid === $names)) {
-                $layers[$package] = array_values(array_unique($valid));
-            }
-
-            foreach (is_array($layer) ? $names : [] as $name) {
-                if (!in_array($name, $valid, true)) {
-                    $invalid[$package] = (string) json_encode($name);
-
-                    break;
-                }
-            }
+            $layers[$package] = array_values(array_unique($names));
         }
 
         return new self(
-            $allowed,
+            // A name listed again counts once, at its first position.
+            array_values(array_unique($allowed)),
             ($scaffold['auto'] ?? null) !== false,
-            $ignored,
             true,
             null,
-            $ignore,
+            array_map(PathValidator::normalize(...), $ignore),
             $layers,
-            $invalid,
         );
     }
 
@@ -215,22 +195,47 @@ final readonly class ProjectConfig
     }
 
     /**
-     * Returns the layers the project selects of a provider, for loading it.
+     * Returns the error for a key of `extra.scaffold` that does not hold what it must.
      *
-     * @param string $packageName Package name of the provider.
+     * @param string $key Key path, such as `extra.scaffold.ignore`.
+     * @param string $expected What the key must hold.
      *
-     * @throws RuntimeException when the selection is a list with an entry that names no layer.
-     *
-     * @return list<string> Names of the layers, as {@see self::layers()} returns them.
+     * @return RuntimeException Error that names the key.
      */
-    public function selection(string $packageName): array
+    private static function invalid(string $key, string $expected): RuntimeException
     {
-        if (isset($this->invalid[$packageName])) {
-            throw new RuntimeException(
-                Message::CONFIG_LAYER_SELECTION_INVALID->getMessage($packageName, $this->invalid[$packageName]),
-            );
-        }
+        return new RuntimeException(
+            Message::CONFIG_SCAFFOLD_INVALID->getMessage($key, $expected),
+        );
+    }
 
-        return $this->layers($packageName);
+    /**
+     * Returns whether `$value` is a list of non-empty strings.
+     *
+     * @param mixed $value Raw value.
+     *
+     * @return bool `true` for a list, possibly empty, whose entries are non-empty strings; `false` otherwise.
+     *
+     * @phpstan-assert-if-true list<non-empty-string> $value
+     */
+    private static function isNames(mixed $value): bool
+    {
+        return is_array($value)
+            && array_is_list($value)
+            && array_filter($value, static fn(mixed $name): bool => !is_string($name) || $name === '') === [];
+    }
+
+    /**
+     * Returns whether `$value` decodes a JSON object: an array that is empty or not a list.
+     *
+     * @param mixed $value Raw value.
+     *
+     * @return bool `true` for an object, `false` otherwise.
+     *
+     * @phpstan-assert-if-true array<mixed> $value
+     */
+    private static function isObject(mixed $value): bool
+    {
+        return is_array($value) && ($value === [] || !array_is_list($value));
     }
 }

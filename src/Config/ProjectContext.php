@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Config;
 
+use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use PHPForge\Scaffold\Scaffold\PathResolver;
 use RuntimeException;
 
-use function is_array;
 use function is_dir;
-use function is_string;
 
 /**
  * Represents the project that the scaffold commands inspect: its root, vendor directory, configuration and installed
  * packages.
+ *
+ * @phpstan-import-type LockProvider from LockFile
  */
 final readonly class ProjectContext
 {
@@ -54,7 +55,7 @@ final readonly class ProjectContext
      * existence of its resolved root directory.
      *
      * @param string $providerName Provider package name.
-     * @param mixed $providerLock Decoded `providers.<name>` entry of `scaffold-lock.json`, or `null` when absent.
+     * @param LockProvider|null $providerLock `providers.<name>` entry of `scaffold-lock.json`, or `null` when absent.
      *
      * @return bool `true` when the provider is installed in the project, `false` otherwise.
      */
@@ -72,7 +73,7 @@ final readonly class ProjectContext
      * directory, then `<vendorDir>/<providerName>`.
      *
      * @param string $providerName Provider package name.
-     * @param mixed $providerLock Decoded `providers.<name>` entry of `scaffold-lock.json`, or `null` when absent.
+     * @param LockProvider|null $providerLock `providers.<name>` entry of `scaffold-lock.json`, or `null` when absent.
      *
      * @return array{root: string, warning: string|null} Provider root, and a warning when the lock-recorded path
      * resolves outside the vendor directory.
@@ -95,8 +96,8 @@ final readonly class ProjectContext
      * Returns the allowed providers that are installed, as descriptors whose `extra` the scaffold core reads from
      * their `composer.json`.
      *
-     * @param array<string, mixed> $lockProviders `providers` map of `scaffold-lock.json`, used for recorded paths and,
-     * when the installed packages are unknown, recorded versions.
+     * @param array<string, LockProvider> $lockProviders `providers` map of `scaffold-lock.json`, used for recorded paths
+     * and, when the installed packages are unknown, recorded versions.
      *
      * @return array{providers: array<string, ProviderPackage>, warnings: array<string, string>} Providers keyed by name
      * in `allowed-packages` order, and warnings about provider roots keyed by provider name.
@@ -119,11 +120,9 @@ final readonly class ProjectContext
                 $warnings[$name] = $resolved['warning'];
             }
 
-            $lockVersion = is_array($providerLock) ? $providerLock['version'] ?? null : null;
-
             $providers[$name] = new ProviderPackage(
                 $name,
-                $this->installed->version($name) ?? (is_string($lockVersion) ? $lockVersion : 'unknown'),
+                $this->installed->version($name) ?? $providerLock['version'] ?? 'unknown',
                 $resolved['root'],
             );
         }

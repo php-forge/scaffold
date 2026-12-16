@@ -30,6 +30,7 @@ use const ARRAY_FILTER_USE_BOTH;
  * a provider update into a user-modified `replace` file instead of skipping it.
  *
  * @phpstan-import-type LockEntry from LockFile
+ * @phpstan-import-type LockProvider from LockFile
  */
 final class ReapplyService
 {
@@ -255,46 +256,32 @@ final class ReapplyService
     }
 
     /**
-     * Builds the mapping of a lock entry, warning about an unknown recorded merge strategy of a merged entry.
+     * Builds the mapping of a lock entry.
      *
      * @param string $destination Destination path relative to the project root.
      * @param LockEntry $entry Lock entry of the destination.
      * @param string $providerRoot Absolute path to the provider root.
      * @param bool $merge Whether the entry is merged with its `append` or `prepend` mode.
-     * @param OutputWriter $out Output sink for the unknown merge strategy warning.
      * @param list<FileMapping> $stack Mappings of the providers whose stubs are merged before the stub of the entry.
      *
-     * @throws RuntimeException when the recorded mode is unknown.
-     *
-     * @return FileMapping Mapping of the entry, without a merge strategy when it is not merged or none or an unknown
-     * one is recorded.
+     * @return FileMapping Mapping of the entry, without a merge strategy when it is not merged or none is recorded.
      */
     private static function mapping(
         string $destination,
         array $entry,
         string $providerRoot,
         bool $merge,
-        OutputWriter $out,
         array $stack = [],
     ): FileMapping {
-        $strategy = null;
-
         // A stacked entry is composed from its stubs even when forced, so it needs its strategy too.
-        if (($merge || $stack !== []) && isset($entry['merge'])) {
-            $strategy = MergeStrategyKind::tryFrom($entry['merge']);
-
-            if ($strategy === null) {
-                $out->writeStderr(
-                    Message::REAPPLY_MERGE_STRATEGY_UNKNOWN->getMessage($entry['merge'], $destination),
-                );
-            }
-        }
+        $strategy = ($merge || $stack !== []) && isset($entry['merge'])
+            ? MergeStrategyKind::from($entry['merge'])
+            : null;
 
         return new FileMapping(
             $destination,
             $entry['source'],
-            FileMode::tryFrom($entry['mode'])
-                ?? throw new RuntimeException(ExceptionMessage::LOCK_MODE_UNKNOWN->getMessage($entry['mode'])),
+            FileMode::from($entry['mode']),
             $entry['provider'],
             $providerRoot,
             $strategy,
@@ -356,7 +343,8 @@ final class ReapplyService
      * @param string $destination Destination path as recorded in `scaffold-lock.json`.
      * @param LockEntry $entry Lock entry of the destination.
      * @param ProjectContext $context Project the entry belongs to.
-     * @param mixed $providerLock Lock data recorded for the provider of the entry, or `null` when there is none.
+     * @param LockProvider|null $providerLock Lock data recorded for the provider of the entry, or `null` when there is
+     * none.
      * @param ExpectedState $expected Expected mappings, used to detect orphans and providers that failed to load.
      * @param FileApplier $applier Applier that validates a mapping and reports the mode warning on stderr.
      * @param ReapplySummary $summary Run counters, updated in place.
@@ -486,7 +474,7 @@ final class ReapplyService
                 $validator->validateSource($part->source, $part->providerPath);
             }
 
-            $mapping = self::mapping($destination, $entry, $providerRoot, $merge, $out, $stack);
+            $mapping = self::mapping($destination, $entry, $providerRoot, $merge, $stack);
 
             if (!$merge && !$force && self::isUserModified($destPath, $entry)) {
                 // An adopted file was never written by scaffold and a stacked one has no single stub: neither has a

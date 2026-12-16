@@ -16,6 +16,7 @@ use PHPForge\Scaffold\Manifest\{
     ManifestSchema,
     ProviderManifest,
 };
+use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 use Throwable;
@@ -33,6 +34,9 @@ use function is_string;
 /**
  * Represents the file mappings that the allowed and installed providers ship now, merged with the rule of
  * {@see ScaffoldRunner}.
+ *
+ * @phpstan-import-type LockEntry from LockFile
+ * @phpstan-import-type LockProvider from LockFile
  */
 final readonly class ExpectedState
 {
@@ -76,7 +80,8 @@ final readonly class ExpectedState
      * Loads the manifests of every allowed and installed provider, in `allowed-packages` order.
      *
      * @param ProjectContext $context Project whose providers are loaded.
-     * @param array<string, mixed> $lockProviders `providers` map of `scaffold-lock.json`, used for recorded paths.
+     * @param array<string, LockProvider> $lockProviders `providers` map of `scaffold-lock.json`, used for recorded
+     * paths.
      * @param ManifestLoader $loader Loads the provider manifests into file mappings.
      *
      * @return self Merged mappings, the providers whose manifest failed to load, and their warnings.
@@ -104,7 +109,7 @@ final readonly class ExpectedState
                     $provider->installPath ?? throw new LogicException(
                         Message::PROVIDER_INSTALL_PATH_MISSING->getMessage($name),
                     ),
-                    $context->config->selection($name),
+                    $context->config->layers($name),
                 );
 
                 $validator->validateMappings($manifest->mappings, $context->projectRoot);
@@ -227,7 +232,7 @@ final readonly class ExpectedState
      * Returns the stderr lines that announce the orphans of `$files`: a header with the count and the `prune` hint,
      * at most ten destinations with their provider, and the number of the others.
      *
-     * @param array<array-key, array<array-key, mixed>> $files `files` map of `scaffold-lock.json`.
+     * @param array<array-key, LockEntry> $files `files` map of `scaffold-lock.json`.
      *
      * @return list<string> Lines prefixed with `[scaffold]`; empty when there is no orphan.
      */
@@ -249,12 +254,7 @@ final readonly class ExpectedState
         ];
 
         foreach (array_slice($orphans, 0, self::ORPHAN_LIST_LIMIT, true) as $destination => $entry) {
-            $provider = $entry['provider'] ?? null;
-
-            $lines[] = ConsoleMessage::SCAFFOLD_ORPHAN_ENTRY->getMessage(
-                (string) $destination,
-                is_string($provider) ? $provider : ConsoleMessage::FRAGMENT_UNKNOWN_PROVIDER->getMessage(),
-            );
+            $lines[] = ConsoleMessage::SCAFFOLD_ORPHAN_ENTRY->getMessage((string) $destination, $entry['provider']);
         }
 
         if ($total > self::ORPHAN_LIST_LIMIT) {
@@ -269,11 +269,9 @@ final readonly class ExpectedState
      * orphans, and neither are the entries of a provider whose manifest could not be loaded unless their destination
      * is taken away from it.
      *
-     * @template TEntry of array<array-key, mixed>
+     * @param array<array-key, LockEntry> $files `files` map of `scaffold-lock.json`.
      *
-     * @param array<array-key, TEntry> $files `files` map of `scaffold-lock.json`.
-     *
-     * @return array<array-key, TEntry> Orphan entries keyed by destination, in lock order; integer-like destinations
+     * @return array<array-key, LockEntry> Orphan entries keyed by destination, in lock order; integer-like destinations
      * (`"123"`) are integer keys.
      */
     public function orphans(array $files): array
@@ -286,10 +284,8 @@ final readonly class ExpectedState
                 continue;
             }
 
-            $provider = $entry['provider'] ?? null;
-
             // A failed provider may still ship its files, except the ones taken away from it.
-            if (is_string($provider) && $this->shipsUnknown((string) $destination, $provider)) {
+            if ($this->shipsUnknown((string) $destination, $entry['provider'])) {
                 continue;
             }
 

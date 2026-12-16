@@ -22,12 +22,6 @@ enum Message: string
     use MessageTemplate;
 
     /**
-     * Error when the list of allowed providers of the project cannot take a new provider.
-     */
-    case ADD_ALLOWED_NOT_LIST = '[scaffold] Cannot list "%s": extra.scaffold.allowed-packages is not a list in '
-        . 'composer.json.';
-
-    /**
      * Error when the provider to add extends a provider the project does not allow.
      */
     case ADD_EXTENDS_NOT_ALLOWED = '[scaffold] "%s" extends "%s", which is not in extra.scaffold.allowed-packages; run '
@@ -267,11 +261,6 @@ enum Message: string
     case FRAGMENT_PRESERVE_PREVIEW = ' (preserve: applied only with reapply --force)';
 
     /**
-     * Fragment that stands for an unknown provider.
-     */
-    case FRAGMENT_UNKNOWN_PROVIDER = '?';
-
-    /**
      * Fragment that marks the preview of a user-modified file.
      */
     case FRAGMENT_USER_MODIFIED_PREVIEW = ' (user-modified: scaffold skips it; use reapply --force)';
@@ -377,12 +366,6 @@ enum Message: string
      * Notice when a user-modified file has no provider update to merge.
      */
     case REAPPLY_MERGE_NOTHING = '[scaffold] "%s" is user-modified and its provider stub did not change.';
-
-    /**
-     * Warning when a lock entry records an unknown merge strategy.
-     */
-    case REAPPLY_MERGE_STRATEGY_UNKNOWN = '[scaffold] Unknown merge strategy "%s" for "%s"; using the default for its '
-        . 'name.';
 
     /**
      * Warning when the merge a dry run previews would leave conflict markers in the file.
@@ -510,11 +493,6 @@ enum Message: string
      * Warning when an adopted `replace` file is skipped.
      */
     case SCAFFOLD_ADOPTED_SKIPPED = '[scaffold] User-modified file skipped: "%s".';
-
-    /**
-     * Warning when a non-string `allowed-packages` entry is ignored.
-     */
-    case SCAFFOLD_ALLOWED_ENTRY_IGNORED = '[scaffold] Non-string entry in allowed-packages ignored.';
 
     /**
      * Error when a file mapping fails to apply.

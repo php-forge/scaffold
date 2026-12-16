@@ -157,13 +157,13 @@ final class PathValidatorTest
         $this->validate($kind, 'config/params.php');
     }
 
-    public function throwRuntimeExceptionWhenStackedStubEscapes(): void
+    public function throwRuntimeExceptionWhenTheRootOfAStackedStubIsMissing(): void
     {
         $this->ensureTestDirectory("{$this->tempDir}/root");
 
         Expect::exception(RuntimeException::class)
             ->withMessage(
-                Message::PATH_TRAVERSAL->getMessage('source', '../list.txt'),
+                Message::PATH_PROVIDER_ROOT_INACCESSIBLE->getMessage("{$this->tempDir}/missing"),
             );
 
         (new PathValidator())->validateStubs(
@@ -174,7 +174,7 @@ final class PathValidatorTest
                 'p/layer',
                 "{$this->tempDir}/root",
                 stack: [
-                    new FileMapping('list.txt', '../list.txt', FileMode::Append, 'p/base', "{$this->tempDir}/root"),
+                    new FileMapping('list.txt', 'list.txt', FileMode::Append, 'p/base', "{$this->tempDir}/missing"),
                 ],
             ),
         );

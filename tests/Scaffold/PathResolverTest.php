@@ -24,9 +24,7 @@ use function error_get_last;
 use function file_put_contents;
 use function fileperms;
 use function function_exists;
-use function is_array;
 use function is_file;
-use function is_string;
 use function mkdir;
 use function posix_geteuid;
 use function preg_quote;
@@ -128,12 +126,13 @@ final class PathResolverTest
 
     /**
      * @param list<string> $directories Directories to create, relative to the temporary directory.
+     * @param array{version: string, path: string}|null $lock Lock entry of the provider.
      */
     #[DataProvider(PathResolverProvider::class . '::providerRoots')]
     public function resolveProviderRootHonorsOnlyLockPathsInsideVendor(
         array $directories,
         string $vendorDir,
-        mixed $lock,
+        array|null $lock,
         string $projectRoot,
         string $root,
         string|null $warning,
@@ -142,7 +141,7 @@ final class PathResolverTest
             $this->ensureTestDirectory("{$this->tempDir}/{$directory}");
         }
 
-        if (is_array($lock) && is_string($lock['path'] ?? null)) {
+        if ($lock !== null) {
             $lock['path'] = $this->expand($lock['path']);
         }
 

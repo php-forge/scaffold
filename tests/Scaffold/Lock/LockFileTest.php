@@ -15,7 +15,6 @@ use Testo\Data\{DataProvider, DataSet};
 use Testo\Expect;
 use Testo\Test;
 
-use function array_map;
 use function file_get_contents;
 use function file_put_contents;
 use function glob;
@@ -51,7 +50,14 @@ final class LockFileTest
             <<<JSON
             {
                 "version": 2,
-                "composer": {"empty": {}, "labels": {"0": "a"}, "count": 1.0},
+                "composer": {
+                    "created": [["extra", "labels"]],
+                    "entries": [
+                        {"path": ["extra", "empty"], "value": {}, "providers": ["p/a"]},
+                        {"path": ["extra", "labels"], "value": {"0": "a"}, "providers": ["p/a"]},
+                        {"path": ["extra", "count"], "value": 1.0, "providers": ["p/a"]}
+                    ]
+                },
                 "providers": {},
                 "files": {}
             }
@@ -66,14 +72,16 @@ final class LockFileTest
         Assert::same(
             [
                 $read,
-                json_encode($record, JSON_PRESERVE_ZERO_FRACTION),
+                json_encode($record, JSON_PRESERVE_ZERO_FRACTION | JSON_UNESCAPED_SLASHES),
             ],
             [
                 [
                     'providers' => [],
                     'files' => [],
                 ],
-                '{"empty":{},"labels":{"0":"a"},"count":1.0}',
+                '{"created":[["extra","labels"]],"entries":[{"path":["extra","empty"],"value":{},"providers":["p/a"]},'
+                . '{"path":["extra","labels"],"value":{"0":"a"},"providers":["p/a"]},'
+                . '{"path":["extra","count"],"value":1.0,"providers":["p/a"]}]}',
             ],
             'Record must stay out of the lock data and keep its objects and fractions.',
         );
@@ -84,11 +92,46 @@ final class LockFileTest
                 "providers": {},
                 "files": {},
                 "composer": {
-                    "empty": {},
-                    "labels": {
-                        "0": "a"
-                    },
-                    "count": 1.0
+                    "created": [
+                        [
+                            "extra",
+                            "labels"
+                        ]
+                    ],
+                    "entries": [
+                        {
+                            "path": [
+                                "extra",
+                                "empty"
+                            ],
+                            "value": {},
+                            "providers": [
+                                "p/a"
+                            ]
+                        },
+                        {
+                            "path": [
+                                "extra",
+                                "labels"
+                            ],
+                            "value": {
+                                "0": "a"
+                            },
+                            "providers": [
+                                "p/a"
+                            ]
+                        },
+                        {
+                            "path": [
+                                "extra",
+                                "count"
+                            ],
+                            "value": 1.0,
+                            "providers": [
+                                "p/a"
+                            ]
+                        }
+                    ]
                 },
                 "version": 2
             }
@@ -112,7 +155,10 @@ final class LockFileTest
             [
                 'providers' => [],
                 'files' => [],
-                'composer' => (object) ['entries' => []],
+                'composer' => (object) [
+                    'created' => [],
+                    'entries' => [(object) ['path' => ['extra', 'a'], 'value' => 1, 'providers' => ['p/a']]],
+                ],
             ],
         );
         $lock->write(
@@ -140,7 +186,28 @@ final class LockFileTest
             ],
             [
                 null,
-                "{\n    \"providers\": {},\n    \"files\": {},\n    \"composer\": {\n        \"entries\": []\n    }\n}\n",
+                <<<JSON
+                {
+                    "providers": {},
+                    "files": {},
+                    "composer": {
+                        "created": [],
+                        "entries": [
+                            {
+                                "path": [
+                                    "extra",
+                                    "a"
+                                ],
+                                "value": 1,
+                                "providers": [
+                                    "p/a"
+                                ]
+                            }
+                        ]
+                    }
+                }
+
+                JSON,
                 null,
             ],
             'Record must be absent at first, kept by the second write and taken away by the third.',
@@ -155,7 +222,7 @@ final class LockFileTest
 
         $lock->write(
             [
-                'providers' => ['p/a' => ['version' => '1.0.0']],
+                'providers' => ['p/a' => ['version' => '1.0.0', 'path' => 'vendor/p/a']],
                 'files' => [],
             ],
         );
@@ -179,104 +246,6 @@ final class LockFileTest
                 '/tmp/project' . DIRECTORY_SEPARATOR . 'scaffold-lock.json',
             ],
             'Lock path must hold one separator before the file name.',
-        );
-    }
-
-    /**
-     * Ensures a destination recorded with redundant segments is read under its canonical path with its unknown keys,
-     * the entry already under the canonical path wins, and an absolute destination or a backslash in a file name stays
-     * as written.
-     */
-    public function readAddressesEntriesByCanonicalDestination(): void
-    {
-        $lock = new LockFile($this->tempDir);
-
-        $entry = static fn(string $provider): string => <<<JSON
-        {"hash": "sha256:x", "provider": "$provider", "source": "s", "mode": "replace", "future": "$provider"}
-        JSON;
-
-        file_put_contents(
-            $lock->getPath(),
-            <<<JSON
-            {
-                "providers": {},
-                "files": {
-                    "./a.txt": {$entry('p/a')},
-                    "docs//./b.md": {$entry('p/b')},
-                    "c.txt": {$entry('p/c')},
-                    "./c.txt": {$entry('p/d')},
-                    "./d.txt": {$entry('p/e')},
-                    "d.txt": {$entry('p/f')},
-                    "/etc//x": {$entry('p/g')},
-                    "123": {$entry('p/h')},
-                    "assets/a\\\\b.txt": {$entry('p/i')}
-                }
-            }
-            JSON,
-        );
-
-        $files = $lock->read()['files'];
-
-        $lock->write(
-            [
-                'providers' => [],
-                'files' => array_map(
-                    static fn(array $file): array => ['provider' => $file['provider']],
-                    $files,
-                ),
-            ],
-        );
-
-        Assert::same(
-            [
-                array_map(
-                    static fn(array $file): string => $file['provider'],
-                    $files
-                ),
-                $lock->read()['files'],
-            ],
-            [
-                [
-                    'a.txt' => 'p/a',
-                    'docs/b.md' => 'p/b',
-                    'c.txt' => 'p/c',
-                    'd.txt' => 'p/f',
-                    '/etc//x' => 'p/g',
-                    123 => 'p/h',
-                    'assets/a\\b.txt' => 'p/i',
-                ],
-                [
-                    '/etc//x' => [
-                        'provider' => 'p/g',
-                        'future' => 'p/g',
-                    ],
-                    123 => [
-                        'provider' => 'p/h',
-                        'future' => 'p/h',
-                    ],
-                    'a.txt' => [
-                        'provider' => 'p/a',
-                        'future' => 'p/a',
-                    ],
-                    'assets/a\\b.txt' => [
-                        'provider' => 'p/i',
-                        'future' => 'p/i',
-                    ],
-                    'c.txt' => [
-                        'provider' => 'p/c',
-                        'future' => 'p/c',
-                    ],
-                    'd.txt' => [
-                        'provider' => 'p/f',
-                        'future' => 'p/f',
-                    ],
-                    'docs/b.md' => [
-                        'provider' => 'p/b',
-                        'future' => 'p/b',
-                    ],
-                ],
-            ],
-            'Every entry must be keyed by its canonical destination and keep the unknown keys of the entry kept.',
         );
     }
 
@@ -349,14 +318,33 @@ final class LockFileTest
         );
     }
 
+    /**
+     * @param array{providers: array<mixed>, files: array<mixed>, composer?: array<mixed>} $data Lock as scaffold
+     * writes it.
+     */
+    #[DataProvider(LockFileProvider::class . '::valid')]
+    public function readReturnsTheMapsOfEveryLockScaffoldWrites(array $data): void
+    {
+        $lock = new LockFile($this->tempDir);
+
+        file_put_contents($lock->getPath(), json_encode($data, JSON_THROW_ON_ERROR));
+
+        Assert::same(
+            $lock->read(),
+            ['providers' => $data['providers'], 'files' => $data['files']],
+            'Maps must be read as written.',
+        );
+    }
+
     public function readReturnsWhatWasWritten(): void
     {
         $data = [
-            'providers' => ['pkg/name' => ['path' => '/vendor/pkg/name']],
+            'providers' => ['pkg/name' => ['version' => '1.0.0', 'path' => 'vendor/pkg/name']],
             'files' => [
                 'config/params.php' => [
                     'hash' => 'sha256:abc',
                     'provider' => 'pkg/name',
+                    'source' => 'config/params.php',
                     'mode' => 'preserve',
                 ],
             ],
@@ -386,7 +374,7 @@ final class LockFileTest
 
         $lock->write(
             [
-                'providers' => ["bad\xB1name" => []],
+                'providers' => ["bad\xB1name" => ['version' => '1.0.0', 'path' => 'vendor/p/a']],
                 'files' => [],
             ],
         );
@@ -439,6 +427,27 @@ final class LockFileTest
         $lock->read();
     }
 
+    /**
+     * @param array<mixed> $data Malformed lock.
+     * @param string $key Key the error names.
+     * @param string $expected What the key must hold.
+     */
+    #[DataProvider(LockFileProvider::class . '::malformed')]
+    public function throwRuntimeExceptionWhenLockIsMalformed(array $data, string $key, string $expected): void
+    {
+        $lock = new LockFile($this->tempDir);
+
+        file_put_contents($lock->getPath(), json_encode($data, JSON_THROW_ON_ERROR));
+
+        Expect::exception(RuntimeException::class)
+            ->withMessage(
+                Message::LOCK_INVALID->getMessage($lock->getPath(), $key, $expected),
+            )
+            ->withCode(0);
+
+        $lock->read();
+    }
+
     public function throwRuntimeExceptionWhenRenameFails(): void
     {
         $lock = new LockFile($this->tempDir);
@@ -453,7 +462,7 @@ final class LockFileTest
         try {
             $lock->write(
                 [
-                    'providers' => ['p/a' => ['version' => '1.0.0']],
+                    'providers' => ['p/a' => ['version' => '1.0.0', 'path' => 'vendor/p/a']],
                     'files' => [],
                 ],
             );
@@ -490,42 +499,7 @@ final class LockFileTest
                 . '.*\): Failed to open stream: No such file or directory\.$/',
             );
 
-        $lock->write(['providers' => ['p/a' => ['version' => '1.0.0']], 'files' => []]);
-    }
-
-    /**
-     * Ensures an entry written under a spelling with redundant segments lands on the canonical destination and keeps
-     * the unknown keys read for it.
-     */
-    public function writeAddressesEntriesByCanonicalDestination(): void
-    {
-        $lock = new LockFile($this->tempDir);
-
-        file_put_contents(
-            $lock->getPath(),
-            <<<JSON
-            {
-                "providers": {},
-                "files": {
-                    "./a.txt": {"provider": "p/a", "future": 1}
-                }
-            }
-            JSON,
-        );
-
-        $lock->read();
-        $lock->write(
-            [
-                'providers' => [],
-                'files' => ['./a.txt' => ['provider' => 'p/b']],
-            ],
-        );
-
-        Assert::same(
-            $lock->read()['files'],
-            ['a.txt' => ['provider' => 'p/b', 'future' => 1]],
-            'The entry must be written under the canonical destination with its unknown key.',
-        );
+        $lock->write(['providers' => ['p/a' => ['version' => '1.0.0', 'path' => 'vendor/p/a']], 'files' => []]);
     }
 
     /**
@@ -538,9 +512,12 @@ final class LockFileTest
 
         $lock->write(
             [
-                'providers' => ['p/a' => ['version' => '1.0.0']],
+                'providers' => ['p/a' => ['version' => '1.0.0', 'path' => 'vendor/p/a']],
                 'files' => [],
-                'composer' => (object) ['entries' => []],
+                'composer' => (object) [
+                    'created' => [],
+                    'entries' => [(object) ['path' => ['extra', 'a'], 'value' => 1, 'providers' => ['p/a']]],
+                ],
             ],
         );
 
@@ -554,7 +531,7 @@ final class LockFileTest
 
         $absent = $lock->exists();
 
-        $lock->write(['providers' => ['p/a' => ['version' => '1.0.0']], 'files' => []]);
+        $lock->write(['providers' => ['p/a' => ['version' => '1.0.0', 'path' => 'vendor/p/a']], 'files' => []]);
 
         Assert::same(
             [$written, $deleted, $absent, (string) file_get_contents($lock->getPath())],
@@ -562,8 +539,18 @@ final class LockFileTest
                 true,
                 false,
                 false,
-                "{\n    \"providers\": {\n        \"p/a\": {\n            \"version\": \"1.0.0\"\n        }\n    },\n"
-                . "    \"files\": {}\n}\n",
+                <<<JSON
+                {
+                    "providers": {
+                        "p/a": {
+                            "version": "1.0.0",
+                            "path": "vendor/p/a"
+                        }
+                    },
+                    "files": {}
+                }
+
+                JSON,
             ],
             'An empty lock must go, none may be written, and the record taken away must stay away.',
         );
@@ -573,11 +560,12 @@ final class LockFileTest
     {
         $lock = new LockFile($this->tempDir);
 
+        file_put_contents($lock->getPath(), '{"note": "kept"}');
+
         $lock->write(
             [
                 'providers' => [],
                 'files' => [],
-                'note' => 'kept',
             ],
         );
 
@@ -592,32 +580,6 @@ final class LockFileTest
 
             JSON,
             "Empty maps must be '{}' and the file must end with one newline.",
-        );
-    }
-
-    public function writeKeepsExtraTopLevelKeysAndNonArrayMapsAsGiven(): void
-    {
-        $lock = new LockFile($this->tempDir);
-
-        $lock->write(
-            [
-                'providers' => 'not-a-map',
-                'files' => [],
-                'version' => 2,
-            ],
-        );
-
-        FileAssert::contentSame(
-            $lock->getPath(),
-            <<<JSON
-            {
-                "providers": "not-a-map",
-                "files": {},
-                "version": 2
-            }
-
-            JSON,
-            'Extra key must follow the maps and a value that is not an array must be written unchanged.',
         );
     }
 

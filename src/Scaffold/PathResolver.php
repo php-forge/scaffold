@@ -7,13 +7,12 @@ namespace PHPForge\Scaffold\Scaffold;
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Filesystem;
+use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use PHPForge\Scaffold\Security\PathValidator;
 use RuntimeException;
 
 use function dirname;
-use function is_array;
 use function is_dir;
-use function is_string;
 use function ltrim;
 use function realpath;
 use function rtrim;
@@ -24,6 +23,8 @@ use function stripos;
 /**
  * Resolves absolute scaffold paths from roots and relative segments that callers have already validated with
  * {@see \PHPForge\Scaffold\Security\PathValidator}.
+ *
+ * @phpstan-import-type LockProvider from LockFile
  */
 final class PathResolver
 {
@@ -77,7 +78,7 @@ final class PathResolver
      *
      * @param string $vendorDir Absolute path to the Composer vendor directory.
      * @param string $providerName Composer package name of the provider, used for the fallback root.
-     * @param mixed $providerLock Decoded `providers.<name>` entry of `scaffold-lock.json`, or `null` when absent.
+     * @param LockProvider|null $providerLock `providers.<name>` entry of `scaffold-lock.json`, or `null` when absent.
      * @param string $projectRoot Absolute path to the project root that relative recorded paths are joined to; an empty
      * string leaves them unexpanded.
      *
@@ -94,7 +95,7 @@ final class PathResolver
 
         $defaultRoot = $safeVendorDir . DIRECTORY_SEPARATOR . $providerName;
 
-        if (!is_array($providerLock) || !is_string($providerLock['path'] ?? null)) {
+        if ($providerLock === null) {
             return [
                 'root' => $defaultRoot,
                 'warning' => null,

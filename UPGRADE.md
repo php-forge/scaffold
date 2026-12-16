@@ -46,9 +46,46 @@ files only through its layers stopped the run. From 0.7.0 the list selects the l
 
 Before you upgrade, look for a list under `extra.scaffold.layer`. Replace it with the name of the layer you want, or
 take the entry out; otherwise the next run applies the layers it names, or stops when they are two layers without a
-group or a name the provider does not declare. A list of non-empty names is the only new form: an empty string or an
-empty list still selects nothing, and a list with any other entry stops the run for that provider with an error that
-names the entry.
+group or a name the provider does not declare. A list of non-empty names is the only new form; an empty string, an empty
+list or a list with any other entry is an error, as the next section describes.
+
+### A malformed `extra.scaffold` is an error
+
+In 0.6, scaffold read what it could of `extra.scaffold` and skipped the rest: a non-string entry of `allowed-packages`
+printed `[scaffold] Non-string entry in allowed-packages ignored.`, an `ignore` entry that was not a non-empty string
+was dropped, a `layer` selection that was an empty string, an empty list or an object selected nothing, and an
+`extra.scaffold` that was not an object counted as absent. From 0.7.0 `extra.scaffold` is checked when it is read, and a
+value that is not of the kind its key holds stops the Composer run and every command but `eject` and `providers` before
+anything is written, with one error that names the key:
+
+```text
+extra.scaffold.allowed-packages in composer.json must be a list of package names.
+extra.scaffold.ignore in composer.json must be a list of non-empty paths or glob patterns.
+extra.scaffold.layer.acme/starter-runtime in composer.json must be a layer name or a non-empty list of layer names.
+```
+
+Before you upgrade, make `allowed-packages` and `ignore` lists of non-empty strings, `layer` an object whose values are
+a layer name or a non-empty list of them, and take out a selection that selects nothing. The `auto` key and the keys
+scaffold does not know behave as before. See the [configuration reference](docs/configuration.md).
+
+### A malformed `scaffold-lock.json` is an error
+
+In 0.6, scaffold read what it could of `scaffold-lock.json`: a `providers` or `files` value that was not an object
+counted as empty, `./a.txt` addressed the entry of `a.txt`, an entry without a provider was listed with `?`, `reapply`
+warned about an unknown merge strategy and used the default, and a malformed `composer` record was skipped. From 0.7.0
+the lock is checked when it is read, and a key that does not hold what scaffold writes there stops the Composer run and
+every command before anything is written, with one error that names the key:
+
+```text
+Lock file "/app/scaffold-lock.json" is not valid: files.a.txt.mode must be append, prepend, preserve or replace.
+Lock file "/app/scaffold-lock.json" is not valid: files../a.txt must be a relative path without empty, "." or ".." segments.
+```
+
+A lock that scaffold wrote passes, also one from 0.2.x without `stub-hash` or from 0.5.1 without `composer`, and the
+keys scaffold does not know are kept as before. A lock written by 0.4.x or earlier for a provider whose manifest spells
+a path with `./` or `//` holds that spelling: run `composer install` with 0.6 once before you upgrade, or write the
+destination and its `source` in their canonical form. See the
+[configuration reference](docs/configuration.md#scaffold-lockjson).
 
 ### A layer merges its `composer` sections with the provider's
 

@@ -27,15 +27,6 @@ final class MessageProvider
                 ['.scaffold/base/a.txt'],
                 'Stored base ".scaffold/base/a.txt" passes through a symbolic link.',
             ],
-            'CONFIG_LAYER_SELECTION_INVALID' => [
-                Message::CONFIG_LAYER_SELECTION_INVALID,
-                [
-                    'p/runtime',
-                    '5',
-                ],
-                'The selection of "p/runtime" in extra.scaffold.layer holds 5, which names no layer; list layer names '
-                . 'only.',
-            ],
             'CONFIG_MANIFEST_INVALID_JSON' => [
                 Message::CONFIG_MANIFEST_INVALID_JSON,
                 ['/project/composer.json', 'Syntax error'],
@@ -55,6 +46,14 @@ final class MessageProvider
                 Message::CONFIG_MANIFEST_UNREADABLE,
                 ['/project/composer.json'],
                 'Could not read project manifest "/project/composer.json".',
+            ],
+            'CONFIG_SCAFFOLD_INVALID' => [
+                Message::CONFIG_SCAFFOLD_INVALID,
+                [
+                    'extra.scaffold.ignore',
+                    'a list of non-empty paths or glob patterns',
+                ],
+                'extra.scaffold.ignore in composer.json must be a list of non-empty paths or glob patterns.',
             ],
             'FILESYSTEM_FAILED' => [
                 Message::FILESYSTEM_FAILED,
@@ -78,6 +77,16 @@ final class MessageProvider
                 ['/project/a.txt'],
                 'Could not hash file "/project/a.txt".',
             ],
+            'LOCK_INVALID' => [
+                Message::LOCK_INVALID,
+                [
+                    '/project/scaffold-lock.json',
+                    'files.a.txt.mode',
+                    'append, prepend, preserve or replace',
+                ],
+                'Lock file "/project/scaffold-lock.json" is not valid: files.a.txt.mode must be append, prepend, preserve '
+                . 'or replace.',
+            ],
             'LOCK_INVALID_JSON' => [
                 Message::LOCK_INVALID_JSON,
                 ['/project/scaffold-lock.json', 'Syntax error'],
@@ -87,11 +96,6 @@ final class MessageProvider
                 Message::LOCK_NOT_OBJECT,
                 ['/project/scaffold-lock.json'],
                 'Lock file "/project/scaffold-lock.json" does not contain a valid JSON object.',
-            ],
-            'LOCK_MODE_UNKNOWN' => [
-                Message::LOCK_MODE_UNKNOWN,
-                ['copy'],
-                'Unknown mode "copy" in scaffold-lock.json.',
             ],
             'LOCK_UNREADABLE' => [
                 Message::LOCK_UNREADABLE,
@@ -483,14 +487,6 @@ final class MessageProvider
                 ['p/a'],
                 'Package "p/a" is not authorized to scaffold files. Add it to extra.scaffold.allowed-packages.',
             ],
-            'PATH_ABSOLUTE' => [
-                Message::PATH_ABSOLUTE,
-                [
-                    'destination',
-                    '/etc/passwd',
-                ],
-                'Absolute path is not allowed in destination: "/etc/passwd".',
-            ],
             'PATH_DIRECTORY_CREATE_FAILED' => [
                 Message::PATH_DIRECTORY_CREATE_FAILED,
                 ['/project/config'],
@@ -532,14 +528,6 @@ final class MessageProvider
                     'link.txt',
                 ],
                 'Source path is a symlink that cannot be resolved: "link.txt".',
-            ],
-            'PATH_TRAVERSAL' => [
-                Message::PATH_TRAVERSAL,
-                [
-                    'source',
-                    '../stubs/a.txt',
-                ],
-                'Path traversal detected in source: "../stubs/a.txt".',
             ],
             'PROVIDER_INSTALL_PATH_MISSING' => [
                 Message::PROVIDER_INSTALL_PATH_MISSING,

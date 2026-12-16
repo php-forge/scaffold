@@ -31,8 +31,6 @@ use function array_map;
 use function array_shift;
 use function count;
 use function file_exists;
-use function is_array;
-use function is_string;
 use function rtrim;
 use function str_replace;
 use function str_starts_with;
@@ -200,9 +198,7 @@ final readonly class ScaffoldRunner
         $conflictsBefore = $this->summary->conflict;
 
         foreach ($providerEntries as $providerName => $entry) {
-            $existing = $lockData['providers'][$providerName] ?? null;
-
-            if (!is_array($existing) || $existing !== $entry) {
+            if (($lockData['providers'][$providerName] ?? null) !== $entry) {
                 $lockData['providers'][$providerName] = $entry;
                 $dirty = true;
             }
@@ -327,7 +323,7 @@ final readonly class ScaffoldRunner
         $destPath = PathResolver::destination($projectRoot, $destination);
 
         $existed = file_exists($destPath);
-        $hashAtScaffold = is_string($existing['hash'] ?? null) ? $existing['hash'] : null;
+        $hashAtScaffold = $existing['hash'] ?? null;
 
         if ($mapping->mode === FileMode::Replace && $existed) {
             if ($force) {
@@ -426,7 +422,7 @@ final readonly class ScaffoldRunner
      *
      * @param FileMapping $mapping Applied file mapping.
      * @param ApplyResult $result Result returned by the mode for the mapping.
-     * @param array<array-key, mixed>|null $existing Current lock entry, or `null` when untracked.
+     * @param LockEntry|null $existing Current lock entry, or `null` when untracked.
      *
      * @throws \RuntimeException when the provider source cannot be hashed.
      *
@@ -438,11 +434,10 @@ final readonly class ScaffoldRunner
             return null;
         }
 
-        $existingHash = $existing['hash'] ?? null;
         $written = $result->outcome === ApplyOutcome::Written;
 
         $entry = [
-            'hash' => !$written && is_string($existingHash) ? $existingHash : $result->newHash,
+            'hash' => $written ? $result->newHash : $existing['hash'] ?? $result->newHash,
             'provider' => $mapping->providerName,
             'source' => $mapping->source,
             'mode' => $mapping->mode->value,
@@ -537,7 +532,7 @@ final readonly class ScaffoldRunner
                     $name,
                     $provider,
                     $provider->installPath,
-                    $config->selection($name),
+                    $config->layers($name),
                 );
 
                 (new PathValidator())->validateMappings($manifest->mappings, $projectRoot);
@@ -629,7 +624,7 @@ final readonly class ScaffoldRunner
      * when no `stub-hash` is recorded.
      *
      * @param FileMapping $mapping File mapping whose provider source is hashed.
-     * @param array<array-key, mixed>|null $existing Current lock entry, or `null` when untracked.
+     * @param LockEntry|null $existing Current lock entry, or `null` when untracked.
      *
      * @throws \RuntimeException when the provider source cannot be hashed.
      *
@@ -639,7 +634,7 @@ final readonly class ScaffoldRunner
     {
         $recorded = $existing['stub-hash'] ?? null;
 
-        if (!is_string($recorded)) {
+        if ($recorded === null) {
             return false;
         }
 

@@ -24,6 +24,8 @@ use function var_export;
 /**
  * Builds a consumer project with providers under `<root>/vendor` and a hand-written `scaffold-lock.json`, for the
  * inspection services and commands.
+ *
+ * @phpstan-import-type LockEntry from LockFile
  */
 final readonly class InspectionProject
 {
@@ -228,10 +230,10 @@ final readonly class InspectionProject
         }
 
         $data['providers'][$provider] = ['version' => $version, 'path' => "vendor/{$provider}"];
-        $data['files'][$destination] = array_filter(
-            [...$entry, ...$extra],
-            static fn(bool|string|null $value): bool => $value !== null,
-        );
+        /** @var LockEntry $tracked */
+        $tracked = array_filter([...$entry, ...$extra], static fn(bool|string|null $value): bool => $value !== null);
+
+        $data['files'][$destination] = $tracked;
 
         $lock->write($data);
 

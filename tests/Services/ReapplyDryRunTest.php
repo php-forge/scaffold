@@ -130,7 +130,7 @@ final class ReapplyDryRunTest
             ->provider('p/a', ['.gitignore' => "/vendor\n", 'list.txt' => "a\n"], ['.gitignore' => 'append'])
             ->file('.gitignore', "/vendor\n")
             ->file('list.txt', "a\n")
-            ->track('.gitignore', 'p/a', 'append', ['merge' => 'unknown'])
+            ->track('.gitignore', 'p/a', 'append')
             ->track('list.txt', 'p/a', 'append')
             ->delete('vendor/p/a/stubs/list.txt');
 
@@ -143,11 +143,10 @@ final class ReapplyDryRunTest
         );
         Assert::same(
             $out->stderrBuffer,
-            ConsoleMessage::REAPPLY_MERGE_STRATEGY_UNKNOWN->getMessage('unknown', '.gitignore') . PHP_EOL
-            . ConsoleMessage::REAPPLY_STUB_NOT_FOUND->getMessage(
+            ConsoleMessage::REAPPLY_STUB_NOT_FOUND->getMessage(
                 PathResolver::source((string) realpath("{$this->tempDir}/vendor/p/a"), 'stubs/list.txt'),
             ) . PHP_EOL,
-            'Unknown strategy and missing stub must be reported.',
+            'Missing stub must be reported.',
         );
         Assert::same(
             $out->stdoutBuffer,

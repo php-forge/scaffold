@@ -95,18 +95,17 @@ final class PathValidator
     /**
      * Validates that a destination path does not escape the project root.
      *
-     * @param string $destination Relative destination path declared in the manifest.
+     * @param string $destination Relative destination path without `..` segments, as the manifest and the lock
+     * declare it.
      * @param string $projectRoot Absolute path to the project root directory.
      *
-     * @throws RuntimeException when the project root does not exist, or the destination is absolute, contains `..`,
-     * escapes the root through a symlink, or is reserved.
+     * @throws RuntimeException when the project root does not exist, or the destination escapes the root through a
+     * symlink or is reserved.
      *
      * @return string Canonical absolute path of the project root.
      */
     public function validateDestination(string $destination, string $projectRoot): string
     {
-        $this->assertRelative($destination, 'destination');
-        $this->assertNoTraversal($destination, 'destination');
         $this->assertNotReserved($destination, $projectRoot);
 
         $realRoot = realpath($projectRoot);
@@ -143,19 +142,16 @@ final class PathValidator
     /**
      * Validates that a source path does not escape the provider root.
      *
-     * @param string $source Relative source path declared in the manifest.
+     * @param string $source Relative source path without `..` segments, as the manifest and the lock declare it.
      * @param string $providerRoot Absolute path to the provider root inside vendor.
      *
-     * @throws RuntimeException when the provider root does not exist, or the source is absolute, contains `..` or
-     * escapes the root through a symlink.
+     * @throws RuntimeException when the provider root does not exist, or the source escapes the root through a
+     * symlink.
      *
      * @return string Canonical absolute path of the provider root.
      */
     public function validateSource(string $source, string $providerRoot): string
     {
-        $this->assertRelative($source, 'source');
-        $this->assertNoTraversal($source, 'source');
-
         $realRoot = realpath($providerRoot);
 
         if ($realRoot === false) {
@@ -178,8 +174,7 @@ final class PathValidator
      *
      * @param FileMapping $mapping Mapping whose stubs are validated.
      *
-     * @throws RuntimeException when a provider root does not exist, or a source is absolute, contains `..` or escapes
-     * its root through a symlink.
+     * @throws RuntimeException when a provider root does not exist, or a source escapes its root through a symlink.
      */
     public function validateStubs(FileMapping $mapping): void
     {
@@ -292,23 +287,6 @@ final class PathValidator
     }
 
     /**
-     * Asserts that no path segment is `..`, preventing directory traversal.
-     *
-     * @param string $path Path to validate.
-     * @param string $context Contextual name for error messages.
-     *
-     * @throws RuntimeException when a traversal segment is detected.
-     */
-    private function assertNoTraversal(string $path, string $context): void
-    {
-        if (self::hasTraversal($path)) {
-            throw new RuntimeException(
-                Message::PATH_TRAVERSAL->getMessage($context, $path),
-            );
-        }
-    }
-
-    /**
      * Asserts that `$destination` addresses no reserved file, nor a path below one, ignoring case so that
      * case-insensitive filesystems cannot bypass the check.
      *
@@ -338,23 +316,6 @@ final class PathValidator
                     $message->getMessage($destination),
                 );
             }
-        }
-    }
-
-    /**
-     * Asserts that a path is relative (does not start with a directory separator or drive letter).
-     *
-     * @param string $path Path to check.
-     * @param string $context Path kind named in the error message (`destination` or `source`).
-     *
-     * @throws RuntimeException when an absolute path is detected.
-     */
-    private function assertRelative(string $path, string $context): void
-    {
-        if (self::isAbsolute($path)) {
-            throw new RuntimeException(
-                Message::PATH_ABSOLUTE->getMessage($context, $path),
-            );
         }
     }
 

@@ -69,6 +69,59 @@ final class LayerGroupSyncProvider
             ['vscode'],
             'null',
         ];
+        yield 'layer the provider no longer declares, whose group the rest requires' => [
+            [
+                'nginx-fpm' => self::layer('nginx-fpm', 'runtime'),
+                'vscode' => self::layer('vscode', 'ide', ['runtime']),
+            ],
+            false,
+            [
+                'nginx',
+                'vscode',
+            ],
+            ConsoleMessage::SCAFFOLD_SELECTION_COMPLETE->getMessage(
+                'p/runtime',
+                '--layer=<runtime>',
+                'p/runtime',
+                'runtime (nginx-fpm)',
+            ),
+            'add',
+            ['nginx-fpm'],
+            '{"p\\/runtime":["nginx-fpm","vscode"]}',
+        ];
+        yield 'layer the provider no longer declares, which the rest does not need' => [
+            [
+                'nginx' => self::layer('nginx', 'runtime'),
+                'vscode' => self::layer('vscode', 'ide', ['runtime']),
+            ],
+            false,
+            [
+                'old',
+                'nginx',
+                'vscode',
+            ],
+            ConsoleMessage::SCAFFOLD_SELECTION_REPAIR->getMessage('p/runtime', 'old', 'old', 'p/runtime'),
+            'remove',
+            ['old'],
+            '{"p\\/runtime":["nginx","vscode"]}',
+        ];
+        yield 'group named by a number' => [
+            [
+                'nginx' => self::layer('nginx', '1'),
+                'vscode' => self::layer('vscode', 'ide', ['1']),
+            ],
+            false,
+            ['vscode'],
+            ConsoleMessage::SCAFFOLD_SELECTION_COMPLETE->getMessage(
+                'p/runtime',
+                '--layer=<1>',
+                'p/runtime',
+                '1 (nginx)',
+            ),
+            'add',
+            ['nginx'],
+            '{"p\\/runtime":["nginx","vscode"]}',
+        ];
     }
 
     /**
@@ -186,16 +239,6 @@ final class LayerGroupSyncProvider
                 'runtime (nginx, frankenphp)',
             ),
             '{"p\\/runtime":["vscode","nginx"]}',
-        ];
-        yield 'entry that names no layer' => [
-            [
-                'nginx',
-                '',
-            ],
-            'add',
-            ['nginx'],
-            '',
-            '{"p\\/runtime":"nginx"}',
         ];
     }
 

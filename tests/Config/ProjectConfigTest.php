@@ -6,12 +6,13 @@ namespace PHPForge\Scaffold\Tests\Config;
 
 use PHPForge\Scaffold\Config\ProjectConfig;
 use PHPForge\Scaffold\Exception\Message;
+use PHPForge\Scaffold\Tests\Provider\ProjectConfigProvider;
 use PHPForge\Scaffold\Tests\Support\PhpMessageHelper;
 use PHPForge\Scaffold\Tests\Support\TempDirectoryTrait;
 use RuntimeException;
 use Testo\Assert;
 use Testo\Codecov\Covers;
-use Testo\Data\DataSet;
+use Testo\Data\DataProvider;
 use Testo\Expect;
 use Testo\Test;
 
@@ -31,15 +32,30 @@ final class ProjectConfigTest
      *
      * @param array<string, mixed> $extra Root package `extra` block.
      */
-    #[DataSet([[], true], 'missing block')]
-    #[DataSet([['scaffold' => ['auto' => 0]], true], 'integer zero')]
-    #[DataSet([['scaffold' => ['auto' => false]], false], 'explicit false')]
+    #[DataProvider(ProjectConfigProvider::class . '::auto')]
     public function autoIsDisabledOnlyByExplicitFalse(array $extra, bool $expected): void
     {
         Assert::same(
             ProjectConfig::fromExtra($extra)->auto,
             $expected,
             "Only 'false' may disable auto.",
+        );
+    }
+
+    public function emptyObjectsAreAccepted(): void
+    {
+        Assert::same(
+            [
+                ProjectConfig::fromExtra([])->declared,
+                ProjectConfig::fromExtra(['scaffold' => []])->declared,
+                ProjectConfig::fromExtra(['scaffold' => ['layer' => []]])->layers,
+            ],
+            [
+                false,
+                true,
+                [],
+            ],
+            "An empty 'extra.scaffold' or 'layer' must be accepted as an empty object.",
         );
     }
 
@@ -57,7 +73,10 @@ final class ProjectConfigTest
 
         Assert::same(
             $config->allowedPackages,
-            ['p/a', 'p/b'],
+            [
+                'p/a',
+                'p/b',
+            ],
             'Allowed packages must keep their order.',
         );
         Assert::true(
@@ -73,9 +92,7 @@ final class ProjectConfigTest
     /**
      * Ensures only a non-empty string `config.vendor-dir` is kept as written.
      */
-    #[DataSet(['{"config": {"vendor-dir": "lib/vendor"}}', 'lib/vendor'], 'non-empty string')]
-    #[DataSet(['{"config": {"vendor-dir": ""}}', null], 'empty string')]
-    #[DataSet(['{"config": "x"}', null], 'non-object config')]
+    #[DataProvider(ProjectConfigProvider::class . '::vendorDir')]
     public function fromComposerJsonReadsTheVendorDirSetting(string $manifest, string|null $expected): void
     {
         file_put_contents(
@@ -100,22 +117,33 @@ final class ProjectConfigTest
             '{"name": "a/b", "extra": "x"}',
         );
 
+        $config = ProjectConfig::fromComposerJson("{$this->tempDir}/composer.json");
+
         Assert::same(
-            ProjectConfig::fromComposerJson("{$this->tempDir}/composer.json")->allowedPackages,
-            [],
-            'Allowlist must be empty.',
+            [
+                $config->allowedPackages,
+                $config->ignoredEntries,
+            ],
+            [
+                [],
+                0,
+            ],
+            "Allowlist must be empty, and 'ignoredEntries' must stay '0' for the hook of 0.6.",
         );
     }
 
     /**
-     * Ensures non-string allowlist entries are dropped and counted.
+     * Ensures `ignore` keeps its patterns in canonical form, from the `extra` section and from the file.
      */
-    /**
-     * Ensures `ignore` keeps its non-empty strings in canonical form, from the `extra` section and from the file.
-     */
-    public function ignoreKeepsNonEmptyStringsInCanonicalForm(): void
+    public function ignoreKeepsPatternsInCanonicalForm(): void
     {
-        $scaffold = ['allowed-packages' => ['p/a'], 'ignore' => ['docs/*.md', '', 7, '.\\public\\css//site.css']];
+        $scaffold = [
+            'allowed-packages' => ['p/a'],
+            'ignore' => [
+                'docs/*.md',
+                '.\\public\\css//site.css',
+            ],
+        ];
 
         file_put_contents(
             "{$this->tempDir}/composer.json",
@@ -126,18 +154,13 @@ final class ProjectConfigTest
             [
                 ProjectConfig::fromExtra(['scaffold' => $scaffold])->ignore,
                 ProjectConfig::fromComposerJson("{$this->tempDir}/composer.json")->ignore,
-                ProjectConfig::fromExtra(['scaffold' => ['ignore' => 'docs']])->ignore,
                 ProjectConfig::fromExtra([])->ignore,
             ],
-            [['docs/*.md', 'public/css/site.css'], ['docs/*.md', 'public/css/site.css'], [], []],
-            'Only non-empty strings must be kept, without redundant segments; anything else means no pattern.',
+            [['docs/*.md', 'public/css/site.css'], ['docs/*.md', 'public/css/site.css'], []],
+            'Patterns must be kept without redundant segments.',
         );
     }
 
-    /**
-     * Ensures the project selects layers of a provider by name, as one name or a list of names, and that anything else
-     * selects none.
-     */
     public function layersAreSelectedByNameOrListPerProvider(): void
     {
         $config = ProjectConfig::fromExtra(
@@ -156,20 +179,6 @@ final class ProjectConfigTest
                             'xdebug',
                         ],
                         'p/digits' => ['8'],
-                        'p/empty-list' => [],
-                        'p/empty-name' => [
-                            'a',
-                            '',
-                        ],
-                        'p/not-a-name' => [
-                            'a',
-                            5,
-                            '',
-                        ],
-                        'p/map' => ['ide' => 'vscode'],
-                        'p/empty' => '',
-                        'p/number' => 5,
-                        7 => 'numeric',
                     ],
                 ],
             ],
@@ -179,12 +188,7 @@ final class ProjectConfigTest
             [
                 $config->layers,
                 $config->layers('p/frontend'),
-                $config->layers('p/runtime'),
-                $config->layers('p/empty-list'),
                 $config->layers('p/other'),
-                $config->invalid,
-                $config->selection('p/runtime'),
-                ProjectConfig::fromExtra(['scaffold' => ['layer' => 'bootstrap']])->layers,
                 ProjectConfig::fromExtra(['scaffold' => ['allowed-packages' => []]])->layers,
             ],
             [
@@ -196,46 +200,12 @@ final class ProjectConfigTest
                         'xdebug',
                     ],
                     'p/digits' => ['8'],
-                    'p/empty-name' => ['a'],
-                    'p/not-a-name' => ['a'],
                 ],
                 ['bootstrap'],
-                [
-                    'vscode',
-                    'nginx',
-                    'xdebug',
-                ],
-                [],
-                [],
-                [
-                    'p/empty-name' => '""',
-                    'p/not-a-name' => '5',
-                ],
-                [
-                    'vscode',
-                    'nginx',
-                    'xdebug',
-                ],
                 [],
                 [],
             ],
-            'A name or a list of them must be a selection, each name once, and a list must name its first invalid entry.',
-        );
-    }
-
-    public function nonStringEntriesAreCountedAndIgnored(): void
-    {
-        $config = ProjectConfig::fromExtra(['scaffold' => ['allowed-packages' => ['p/a', 42, null]]]);
-
-        Assert::same(
-            $config->allowedPackages,
-            ['p/a'],
-            'Only string entries are kept.',
-        );
-        Assert::same(
-            $config->ignoredEntries,
-            2,
-            'Every non-string entry is counted.',
+            'A name or a list of them must be a selection, each name once.',
         );
     }
 
@@ -245,9 +215,24 @@ final class ProjectConfigTest
     public function repeatedNamesCountOnceAtTheirFirstPosition(): void
     {
         Assert::same(
-            ProjectConfig::fromExtra(['scaffold' => ['allowed-packages' => ['p/a', 'p/b', 'p/a', 'p/b', 'p/c']]])
-                ->allowedPackages,
-            ['p/a', 'p/b', 'p/c'],
+            ProjectConfig::fromExtra(
+                [
+                    'scaffold' => [
+                        'allowed-packages' => [
+                            'p/a',
+                            'p/b',
+                            'p/a',
+                            'p/b',
+                            'p/c',
+                        ],
+                    ],
+                ],
+            )->allowedPackages,
+            [
+                'p/a',
+                'p/b',
+                'p/c',
+            ],
             'Each name must be kept once, at its first position.',
         );
     }
@@ -270,7 +255,11 @@ final class ProjectConfigTest
             ->withMessage(
                 Message::FILESYSTEM_FAILED->getMessage(
                     Message::CONFIG_MANIFEST_UNREADABLE->getMessage($path),
-                    PhpMessageHelper::warning('file_get_contents', $path, 'Failed to open stream: Permission denied'),
+                    PhpMessageHelper::warning(
+                        'file_get_contents',
+                        $path,
+                        'Failed to open stream: Permission denied',
+                    ),
                 ),
             );
 
@@ -322,16 +311,16 @@ final class ProjectConfigTest
     }
 
     /**
-     * Ensures loading a provider whose selection list holds an entry that names no layer fails with the package and
-     * the entry.
+     * @param array<mixed> $extra Root package `extra` block.
+     * @param string $key Key the error names.
+     * @param string $expected What the key must hold.
      */
-    public function throwRuntimeExceptionWhenTheSelectionListHoldsAnEntryThatNamesNoLayer(): void
+    #[DataProvider(ProjectConfigProvider::class . '::malformed')]
+    public function throwRuntimeExceptionWhenExtraScaffoldIsMalformed(array $extra, string $key, string $expected): void
     {
-        $config = ProjectConfig::fromExtra(['scaffold' => ['layer' => ['p/runtime' => ['nginx', '']]]]);
-
         Expect::exception(RuntimeException::class)
-            ->withMessage(Message::CONFIG_LAYER_SELECTION_INVALID->getMessage('p/runtime', '""'));
+            ->withMessage(Message::CONFIG_SCAFFOLD_INVALID->getMessage($key, $expected));
 
-        $config->selection('p/runtime');
+        ProjectConfig::fromExtra($extra);
     }
 }

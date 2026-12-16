@@ -394,7 +394,7 @@ final class StatusServiceTest
 
     public function runPadsTheStatusColumnToItsMinimumWidth(): void
     {
-        $this->project()->track('../evil', 'p/a');
+        $this->project()->track('composer.json', 'p/a');
 
         $out = new BufferedOutputWriter();
 
@@ -403,9 +403,9 @@ final class StatusServiceTest
 
         Assert::same(
             $out->stdoutBuffer,
-            'File     Provider  Mode     Status' . PHP_EOL
-            . str_repeat('-', 34) . PHP_EOL
-            . '../evil  p/a       replace  error' . PHP_EOL
+            'File           Provider  Mode     Status' . PHP_EOL
+            . str_repeat('-', 40) . PHP_EOL
+            . 'composer.json  p/a       replace  error' . PHP_EOL
             . self::summary(1, ['error' => 1]) . PHP_EOL,
             'Status column must be at least six characters wide.',
         );
@@ -468,7 +468,7 @@ final class StatusServiceTest
             ->provider('p/a', ['a.txt' => "a\n"])
             ->file('a.txt', "a\n")
             ->track('a.txt', 'p/a')
-            ->track('../evil', 'p/a');
+            ->track('composer.json', 'p/a');
 
         Assert::same(
             (new StatusService())->run(ProjectContext::create($this->tempDir), new BufferedOutputWriter()),

@@ -274,37 +274,6 @@ final class AddServiceTest
     }
 
     /**
-     * Ensures a provider cannot be listed when `allowed-packages` is not a list, which the merge leaves alone.
-     */
-    public function allowedPackagesThatIsNotAListIsAnError(): void
-    {
-        $root = '{"extra": {"scaffold": {"allowed-packages": "p/base"}}}';
-
-        $project = $this->project()->file('composer.json', $root);
-
-        $out = new BufferedOutputWriter();
-
-        Assert::same(
-            [
-                (new AddService())->run(
-                    $project->context(),
-                    $out,
-                    'p/base',
-                    true,
-                ),
-                $out->stderrBuffer,
-                file_get_contents("{$this->tempDir}/composer.json"),
-            ],
-            [
-                1,
-                ConsoleMessage::ADD_ALLOWED_NOT_LIST->getMessage('p/base') . PHP_EOL,
-                $root,
-            ],
-            'The provider cannot be listed and nothing may be written.',
-        );
-    }
-
-    /**
      * Ensures a confirmed add records in the lock what it wrote into `composer.json`, and nothing the project already
      * held, keeps the entries the lock has for the files, and that a plan records nothing.
      */
