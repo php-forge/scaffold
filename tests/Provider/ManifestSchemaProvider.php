@@ -18,9 +18,9 @@ final class ManifestSchemaProvider
      */
     public static function invalidManifests(): iterable
     {
-        $external = 'composer, copy, exclude, extends, layers, merge, modes, remove';
-        $inline = 'allowed-packages, auto, composer, copy, exclude, extends, ignore, layer, layers, manifest, merge, modes, '
-            . 'remove';
+        $external = 'composer, copy, exclude, extends, groups, layers, merge, modes, remove';
+        $inline = 'allowed-packages, auto, composer, copy, exclude, extends, groups, ignore, layer, layers, manifest, merge, '
+            . 'modes, remove';
 
         yield 'composer contributes extra.scaffold' => [
             [

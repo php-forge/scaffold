@@ -16,11 +16,12 @@ and `php-forge/coding-standard` are plain `library` packages.
 | `remove`   | No               | List of destination paths or glob patterns to take away from the providers applied before this one. See [Layering on another provider](#layering-on-another-provider).                      |
 | `composer` | No               | Object of root `composer.json` sections this provider contributes to when the project adds it. See [Contributing to composer.json](#contributing-to-composerjson).                          |
 | `layers`   | No               | Object of layer name to a manifest of its own: variants of the provider a project chooses one of each group. See [Layers](#layers-several-variants-in-one-provider).                        |
+| `groups`   | No               | Object of group name to its `multiple` and `summary`, for the groups of `layers`. See [Groups](#groups-one-layer-of-each).                                                                  |
 
 Rules:
 
 - Any other key is rejected, so a typo such as `mode` fails the Composer run instead of silently changing a mode:
-  `Manifest contains unknown key "mode". Allowed keys: composer, copy, exclude, extends, layers, merge, modes, remove.`
+  `Manifest contains unknown key "mode". Allowed keys: composer, copy, exclude, extends, groups, layers, merge, modes, remove.`
   The list of an inline manifest also holds the consumer keys `allowed-packages`, `auto`, `ignore`, `layer` and
   `manifest`. Inside a layer the error names the layer and the keys a layer accepts:
   `Manifest layer "vscode" contains unknown key "mode". Allowed keys: composer, copy, exclude, extends, group, merge, modes, recommended, remove, requires-groups, requires-tools, summary.`
@@ -135,14 +136,14 @@ Rules that are checked before anything is written:
 - A provider with no `copy` of its own ships files only through its layers; a project that lists it without selecting
   one stops with `The provider ships its files through layers; select one of: bootstrap, plain.`
 - A project that selects a layer of a provider without `layers` stops too.
-- A layer cannot declare `layers`.
+- A layer cannot declare `layers` or `groups`.
 
 ### Groups: one layer of each
 
 When a project makes several independent choices of one provider, such as a runtime, an editor and a debugger, put the
-layers of each choice in a group with `group`. A project takes at most one layer of each group, and layers without
-`group` form one more group of their own. A layer that only makes sense with a layer of another group names that group
-in `requires-groups`:
+layers of each choice in a group with `group`. A project takes at most one layer of each group, unless the group
+[takes several](#a-group-that-takes-several-layers), and layers without `group` form one more group of their own. A
+layer that only makes sense with a layer of another group names that group in `requires-groups`:
 
 ```json
 {
@@ -198,11 +199,11 @@ laid over it in the order the provider declares them, whatever the order of the 
 
 Rules that are checked before anything is written:
 
-- Two layers of one group stop the run:
+- Two layers of one group that takes one layer stop the run:
   `The project selects the layers "nginx" and "frankenphp" of the group "runtime"; select at most one layer of a group.`
 - A selected layer whose required group has no selected layer stops the run:
   `The layer "vscode" requires a layer of the group "runtime"; select one of: nginx, frankenphp.`
-- `recommended` marks at most one layer of each group.
+- `recommended` marks at most one layer of each group that takes one layer.
 
 Changing the selection with `add` or `remove --layer` leaves the project as one `add` of the new selection would: the
 [`composer` contributions](#contributing-to-composerjson) and the lines in `append` and `prepend` files follow the new
@@ -210,6 +211,39 @@ selection, whatever the route. The files only the old layer shipped become orpha
 hand in `composer.json` changes only the files on the next run; take a layer with
 `vendor/bin/scaffold add <package> --layer=<name> --yes`, in place of the one the project takes in its group, and drop
 one with `remove <package> --layer=<name> --yes` (see [add](console.md#add) and [remove](console.md#remove)).
+
+#### A group that takes several layers
+
+The top-level key `groups`, next to `layers`, says which groups take several layers. A project then takes any number of
+the layers of such a group, each one a choice of its own, such as the PHP extensions to add to an image:
+
+```json
+{
+    "modes": { "docker/php/extensions": "append" },
+    "groups": {
+        "extensions": { "multiple": true, "summary": "PHP extensions to add to the image." }
+    },
+    "layers": {
+        "nginx": { "group": "runtime", "copy": [{ "from": "layers/nginx", "to": "." }] },
+        "yaml": { "group": "extensions", "requires-groups": ["runtime"], "copy": [{ "from": "layers/yaml", "to": "." }] },
+        "soap": { "group": "extensions", "requires-groups": ["runtime"], "copy": [{ "from": "layers/soap", "to": "." }] }
+    }
+}
+```
+
+Each extension layer ships its own `docker/php/extensions` with one line, and the selected ones stack in that file in
+the `append` mode, as described above.
+
+- `groups` maps a group name to an object with two optional keys: `multiple`, `true` or `false` (the default), and
+  `summary`, a non-empty string. Like the `summary` of a layer, the summary is read by tools that offer the choice;
+  scaffold checks its shape and does nothing else with it. Any other key, or a value of another type, is rejected:
+  `Manifest group "extensions" contains unknown key "many". Allowed keys: multiple, summary.`
+- Each name is the `group` of a layer of the provider; the layers without `group` cannot be declared there:
+  `Manifest "groups" names the group "extension", which no layer declares.`
+- In a group whose `multiple` is `true`, a project selects any number of layers and `recommended` may mark several of
+  them; `add <package> --layer=yaml --yes` takes `yaml` and keeps the other layers of the group the project takes, and a
+  layer whose `requires-groups` names the group needs one or more of its layers.
+- A group without an entry in `groups`, or whose `multiple` is `false`, takes one layer, as described above.
 
 ## Contributing to composer.json
 

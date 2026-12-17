@@ -77,8 +77,9 @@ final class AddService
             $providerRoot = $context->providerRoot($package)['root'];
             $catalog = $loader->layersFromPath($package, $providerRoot);
 
-            // A layer asked for replaces the selected one of its group, and a layer no longer declared gives way too.
-            $groups = array_map($catalog->group(...), $layers);
+            // A layer asked for replaces the selected one of its group unless the group takes several, and a layer no
+            // longer declared gives way too.
+            $groups = array_diff(array_map($catalog->group(...), $layers), $catalog->multiple);
 
             $kept = array_filter(
                 $allowed ? $selected : [],

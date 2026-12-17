@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.7.1 Under development
 
+- feat: a provider can declare in `groups` that a group takes several layers, and give a group a `summary` for a chooser.
+
 ## 0.7.0 December 17, 2026
 
 - feat: a provider can put its layers in groups with `group`; a project takes one layer of each, as a list in `extra.scaffold.layer`.

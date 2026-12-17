@@ -367,14 +367,47 @@ final class MessageProvider
                 ],
                 'Manifest "composer" contains unknown section "require". Allowed sections: autoload, config.',
             ],
+            'MANIFEST_GROUP_INVALID' => [
+                Message::MANIFEST_GROUP_INVALID,
+                ['extensions'],
+                'Manifest group "extensions" must be an object.',
+            ],
+            'MANIFEST_GROUP_KEY_UNKNOWN' => [
+                Message::MANIFEST_GROUP_KEY_UNKNOWN,
+                [
+                    'extensions',
+                    'many',
+                ],
+                'Manifest group "extensions" contains unknown key "many". Allowed keys: multiple, summary.',
+            ],
+            'MANIFEST_GROUP_MULTIPLE_INVALID' => [
+                Message::MANIFEST_GROUP_MULTIPLE_INVALID,
+                ['extensions'],
+                'Manifest group "extensions" has a "multiple" that is not true or false.',
+            ],
+            'MANIFEST_GROUP_SUMMARY_INVALID' => [
+                Message::MANIFEST_GROUP_SUMMARY_INVALID,
+                ['extensions'],
+                'Manifest group "extensions" has a "summary" that is not a non-empty string.',
+            ],
+            'MANIFEST_GROUP_UNDECLARED' => [
+                Message::MANIFEST_GROUP_UNDECLARED,
+                ['extensions'],
+                'Manifest "groups" names the group "extensions", which no layer declares.',
+            ],
+            'MANIFEST_GROUPS_NOT_OBJECT' => [
+                Message::MANIFEST_GROUPS_NOT_OBJECT,
+                [],
+                'Manifest "groups" must be an object that maps a group name to its settings.',
+            ],
             'MANIFEST_KEY_UNKNOWN' => [
                 Message::MANIFEST_KEY_UNKNOWN,
                 [
                     'mode',
-                    'composer, copy, exclude, extends, layers, merge, modes, remove',
+                    'composer, copy, exclude, extends, groups, layers, merge, modes, remove',
                 ],
-                'Manifest contains unknown key "mode". Allowed keys: composer, copy, exclude, extends, layers, merge, modes, '
-                . 'remove.',
+                'Manifest contains unknown key "mode". Allowed keys: composer, copy, exclude, extends, groups, layers, merge, '
+                . 'modes, remove.',
             ],
             'MANIFEST_MAP_NOT_OBJECT' => [
                 Message::MANIFEST_MAP_NOT_OBJECT,

@@ -504,6 +504,176 @@ final class ManifestLayerProvider
             false,
             'The provider ships its files through layers; select one of: apache, nginx.',
         ];
+
+        $extensions = [
+            'yaml' => $grouped('extensions'),
+            'soap' => $grouped('extensions'),
+            'plain' => $layer,
+        ];
+
+        yield 'groups is a list' => [
+            [
+                'groups' => [['multiple' => true]],
+                'layers' => $extensions,
+            ],
+            [],
+            false,
+            'Manifest "groups" must be an object that maps a group name to its settings.',
+        ];
+        yield 'groups is a string' => [
+            [
+                'groups' => 'extensions',
+                'layers' => $extensions,
+            ],
+            [],
+            false,
+            'Manifest "groups" must be an object that maps a group name to its settings.',
+        ];
+        yield 'group settings are a string' => [
+            [
+                'groups' => ['extensions' => 'multiple'],
+                'layers' => $extensions,
+            ],
+            [],
+            false,
+            'Manifest group "extensions" must be an object.',
+        ];
+        yield 'group settings are a list' => [
+            [
+                'groups' => ['extensions' => [true]],
+                'layers' => $extensions,
+            ],
+            [],
+            false,
+            'Manifest group "extensions" must be an object.',
+        ];
+        yield 'group with an unknown key' => [
+            [
+                'groups' => [
+                    'extensions' => [
+                        'multiple' => true,
+                        'recommended' => true,
+                    ],
+                ],
+                'layers' => $extensions,
+            ],
+            [],
+            false,
+            'Manifest group "extensions" contains unknown key "recommended". Allowed keys: multiple, summary.',
+        ];
+        yield 'multiple is not a boolean' => [
+            [
+                'groups' => ['extensions' => ['multiple' => 'yes']],
+                'layers' => $extensions,
+            ],
+            [],
+            false,
+            'Manifest group "extensions" has a "multiple" that is not true or false.',
+        ];
+        yield 'multiple is null' => [
+            [
+                'groups' => ['extensions' => ['multiple' => null]],
+                'layers' => $extensions,
+            ],
+            [],
+            false,
+            'Manifest group "extensions" has a "multiple" that is not true or false.',
+        ];
+        yield 'group summary is not a string' => [
+            [
+                'groups' => ['extensions' => ['summary' => 5]],
+                'layers' => $extensions,
+            ],
+            [],
+            false,
+            'Manifest group "extensions" has a "summary" that is not a non-empty string.',
+        ];
+        yield 'group summary is empty' => [
+            [
+                'groups' => ['extensions' => ['summary' => '']],
+                'layers' => $extensions,
+            ],
+            [],
+            false,
+            'Manifest group "extensions" has a "summary" that is not a non-empty string.',
+        ];
+        yield 'group that no layer declares' => [
+            [
+                'groups' => ['extension' => ['multiple' => true]],
+                'layers' => $extensions,
+            ],
+            [],
+            false,
+            'Manifest "groups" names the group "extension", which no layer declares.',
+        ];
+        yield 'group with an empty name beside a layer without a group' => [
+            [
+                'groups' => ['' => ['multiple' => true]],
+                'layers' => $extensions,
+            ],
+            [],
+            false,
+            'Manifest "groups" names the group "", which no layer declares.',
+        ];
+        yield 'groups of a provider without layers' => [
+            [
+                'copy' => ['src'],
+                'groups' => ['extensions' => []],
+            ],
+            [],
+            false,
+            'Manifest "groups" names the group "extensions", which no layer declares.',
+        ];
+        yield 'layer that declares groups' => [
+            ['layers' => ['yaml' => $grouped('extensions', ['groups' => ['extensions' => ['multiple' => true]]])]],
+            [],
+            false,
+            'Manifest layer "yaml" contains unknown key "groups". Allowed keys: composer, copy, exclude, extends, group, '
+            . 'merge, modes, recommended, remove, requires-groups, requires-tools, summary.',
+        ];
+        yield 'two layers of a group whose multiple is false' => [
+            [
+                'groups' => [
+                    'runtime' => [
+                        'multiple' => false,
+                        'summary' => 'Web server.',
+                    ],
+                ],
+                'layers' => $groups,
+            ],
+            [
+                'nginx',
+                'apache',
+            ],
+            false,
+            'The project selects the layers "nginx" and "apache" of the group "runtime"; select at most one layer of '
+            . 'a group.',
+        ];
+        yield 'two layers of a group that declares only a summary' => [
+            [
+                'groups' => ['runtime' => ['summary' => 'Web server.']],
+                'layers' => $groups,
+            ],
+            [
+                'nginx',
+                'apache',
+            ],
+            false,
+            'The project selects the layers "nginx" and "apache" of the group "runtime"; select at most one layer of '
+            . 'a group.',
+        ];
+        yield 'layer that requires a group that takes several, of which the project takes none' => [
+            [
+                'groups' => ['extensions' => ['multiple' => true]],
+                'layers' => [
+                    ...$extensions,
+                    'tune' => $grouped('tuning', ['requires-groups' => ['extensions']]),
+                ],
+            ],
+            ['tune'],
+            false,
+            'The layer "tune" requires a layer of the group "extensions"; select one of: yaml, soap.',
+        ];
     }
 
     /**
@@ -770,6 +940,56 @@ final class ManifestLayerProvider
                 'copy' => [
                     'eight',
                     'nine',
+                ],
+            ],
+        ];
+        yield 'empty groups object' => [
+            [
+                ...$base,
+                'groups' => [],
+                'layers' => $layers,
+            ],
+            [],
+            $base,
+        ];
+        yield 'several layers of a group that takes several, recommended and required by another layer' => [
+            [
+                'copy' => ['src'],
+                'groups' => [
+                    '8' => [
+                        'multiple' => true,
+                        'summary' => 'PHP extensions to add to the image.',
+                    ],
+                ],
+                'layers' => [
+                    'yaml' => [
+                        'group' => '8',
+                        'recommended' => true,
+                        'copy' => ['yaml'],
+                    ],
+                    'soap' => [
+                        'group' => '8',
+                        'recommended' => true,
+                        'copy' => ['soap'],
+                    ],
+                    'tune' => [
+                        'group' => 'tuning',
+                        'requires-groups' => ['8'],
+                        'copy' => ['tune'],
+                    ],
+                ],
+            ],
+            [
+                'tune',
+                'soap',
+                'yaml',
+            ],
+            [
+                'copy' => [
+                    'src',
+                    'yaml',
+                    'soap',
+                    'tune',
                 ],
             ],
         ];

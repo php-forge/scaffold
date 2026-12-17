@@ -116,7 +116,8 @@ project takes of it, or to the list of layers it takes when the provider puts it
 }
 ```
 
-- A project takes at most one layer of each group of a provider; layers without a group form one group. The value is a
+- A project takes at most one layer of each group of a provider, unless the provider declares that the group
+  [takes several](providers.md#a-group-that-takes-several-layers); layers without a group form one group. The value is a
   layer name, or a non-empty list of layer names. Anything else, an empty string or an empty list included, is an error
   that names the provider:
   `extra.scaffold.layer.acme/starter-runtime in composer.json must be a layer name or a non-empty list of layer names.`
@@ -124,9 +125,9 @@ project takes of it, or to the list of layers it takes when the provider puts it
 - The layers are applied in the order the provider declares them, whatever the order of the list.
 - The provider must also be in `allowed-packages`: `layer` chooses what an allowed provider ships, it allows nothing.
 - A name the provider does not declare, a selection for a provider without layers, no selection for a provider that
-  ships files only through its layers, two layers of one group, or a layer whose required group has no selected layer
-  stops the run with a message that names the layers. When one selected layer is the cause, as after a provider update
-  that removes or regroups a layer, the next line names the command that takes it out:
+  ships files only through its layers, two layers of one group that takes one layer, or a layer whose required group has
+  no selected layer stops the run with a message that names the layers. When one selected layer is the cause, as after a
+  provider update that removes or regroups a layer, the next line names the command that takes it out:
   `[scaffold] Run "vendor/bin/scaffold remove acme/starter-runtime --layer=tailwind --yes" to take the layer "tailwind" out of the selection of "acme/starter-runtime".`
   When that layer is the only one the project takes of a provider that ships its files only through layers, `remove`
   would refuse to drop it, so the line names the `add` that puts another in its place, with the layers that can be taken
