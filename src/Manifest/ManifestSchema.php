@@ -462,7 +462,8 @@ final class ManifestSchema
 
         // A chooser preselects the recommended layer, so a group names at most one unless it takes several.
         foreach ($recommended as $group => $names) {
-            if (count($names) > 1 && !in_array((string) $group, $multiple, true)) {
+            // Compared as keys: PHP turns a group named with digits into an integer key on both sides.
+            if (count($names) > 1 && !array_key_exists($group, array_flip($multiple))) {
                 throw new RuntimeException(
                     $group === ''
                         ? Message::MANIFEST_LAYER_RECOMMENDED_MANY->getMessage(implode(', ', $names))
