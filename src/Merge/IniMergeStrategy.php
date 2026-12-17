@@ -61,7 +61,7 @@ final class IniMergeStrategy extends AbstractLineMergeStrategy
 
             $identities[$index] = match (true) {
                 $trimmed === '' => null,
-                $id !== null => "\0{$id}",
+                $id !== null => "\0\0{$id}",
                 self::isComment($trimmed) => $trimmed,
                 default => "{$section}\0{$trimmed}",
             };
@@ -170,7 +170,8 @@ final class IniMergeStrategy extends AbstractLineMergeStrategy
         $header = null;
 
         foreach ($identities as $index => $identity) {
-            if ($identity !== null && str_starts_with($identity, "\0")) {
+            // Two NUL bytes mark a header; a key before the first section starts with one.
+            if ($identity !== null && str_starts_with($identity, "\0\0")) {
                 $header = $index;
             } elseif ($header !== null && $identity !== null && !isset($removed[$index])) {
                 unset($removed[$header]);

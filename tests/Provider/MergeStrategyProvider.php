@@ -270,6 +270,12 @@ final class MergeStrategyProvider
             [],
             "[z]\n# c\nx = 1\n",
         ];
+        yield 'ini key before the sections, above a comment another stub keeps' => [
+            "k = 1\n",
+            "k = 1\n# c\n",
+            ["# c\n"],
+            "# c\n",
+        ];
     }
 
     /**
