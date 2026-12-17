@@ -4,15 +4,6 @@ This file lists, for each release, the changes that need an action from you or t
 runs. Features that need neither are described in the [documentation](README.md#documentation) and the
 [changelog](CHANGELOG.md).
 
-## Upgrading from 0.7.x to 0.8.0
-
-### A provider can declare groups that take several layers
-
-The manifest key `groups`, next to `layers`, says which groups of a provider take several layers (see
-[A group that takes several layers](docs/providers.md#a-group-that-takes-several-layers)). A manifest written for 0.7
-behaves the same. A provider that declares `groups` needs this release in the project: 0.7 rejects its manifest on every
-command with `Manifest contains unknown key "groups". Allowed keys: ...`.
-
 ## Upgrading from 0.6.x to 0.7.0
 
 ### A provider cannot ship the root `composer.json` as a file
