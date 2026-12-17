@@ -150,7 +150,7 @@ final class ManifestSchema
         $bodies = $checked['bodies'];
         $catalog = $checked['layers'];
 
-        unset($raw['layers']);
+        unset($raw['layers'], $raw['groups']);
 
         if ($layers === []) {
             if ($catalog->required) {
@@ -188,7 +188,7 @@ final class ManifestSchema
             $group = $catalog->groups[$layer] ?? '';
             $other = $taken[$group] ?? null;
 
-            if ($other !== null) {
+            if ($other !== null && !in_array($group, $catalog->multiple, true)) {
                 throw new LayerSelectionException(
                     $group === ''
                         ? Message::MANIFEST_LAYER_UNGROUPED_MANY->getMessage($other, $layer)
@@ -375,8 +375,9 @@ final class ManifestSchema
     private function check(array $raw, bool $inline): array
     {
         $layers = $raw['layers'] ?? [];
+        $declared = $raw['groups'] ?? [];
 
-        unset($raw['layers']);
+        unset($raw['layers'], $raw['groups']);
 
         if (!is_array($layers) || ($layers !== [] && array_is_list($layers))) {
             throw new RuntimeException(
@@ -457,9 +458,11 @@ final class ManifestSchema
             $this->validate(self::overlay($raw, $bodies[$name]), $inline);
         }
 
-        // A chooser preselects the recommended layer, so a group names at most one.
+        $multiple = self::validateGroups($declared, $groups);
+
+        // A chooser preselects the recommended layer, so a group names at most one unless it takes several.
         foreach ($recommended as $group => $names) {
-            if (count($names) > 1) {
+            if (count($names) > 1 && !in_array((string) $group, $multiple, true)) {
                 throw new RuntimeException(
                     $group === ''
                         ? Message::MANIFEST_LAYER_RECOMMENDED_MANY->getMessage(implode(', ', $names))
@@ -480,7 +483,12 @@ final class ManifestSchema
 
         return [
             'bodies' => $bodies,
-            'layers' => new ProviderLayers($groups, $requires, $bodies !== [] && !array_key_exists('copy', $raw)),
+            'layers' => new ProviderLayers(
+                $groups,
+                $requires,
+                $bodies !== [] && !array_key_exists('copy', $raw),
+                $multiple,
+            ),
         ];
     }
 
@@ -527,8 +535,9 @@ final class ManifestSchema
             }
         }
 
-        // A group that holds two selected layers takes one again; the layers without a group are left as they are.
-        foreach (array_diff(array_diff_assoc($taken, array_unique($taken)), ['']) as $group) {
+        // A group that holds two selected layers takes one again, unless it takes several; the layers without a group
+        // are left as they are.
+        foreach (array_diff(array_diff_assoc($taken, array_unique($taken)), ['', ...$catalog->multiple]) as $group) {
             $missing[$group] = $group;
         }
 
@@ -897,6 +906,74 @@ final class ManifestSchema
     }
 
     /**
+     * Validates the `groups` key against the groups the layers declare.
+     *
+     * @param mixed $raw Raw value of `groups`.
+     * @param array<array-key, string> $groups Group by layer name, empty for no group.
+     *
+     * @throws RuntimeException when `groups` or a group is malformed, or names a group no layer declares.
+     *
+     * @return list<string> Groups a project may select several layers of.
+     */
+    private static function validateGroups(mixed $raw, array $groups): array
+    {
+        if (!is_array($raw) || ($raw !== [] && array_is_list($raw))) {
+            throw new RuntimeException(
+                Message::MANIFEST_GROUPS_NOT_OBJECT->getMessage(),
+            );
+        }
+
+        $multiple = [];
+
+        foreach ($raw as $name => $settings) {
+            // PHP turns a group named with digits into an integer key.
+            $name = (string) $name;
+
+            if (!is_array($settings) || ($settings !== [] && array_is_list($settings))) {
+                throw new RuntimeException(
+                    Message::MANIFEST_GROUP_INVALID->getMessage($name),
+                );
+            }
+
+            foreach ($settings as $key => $_) {
+                if (!in_array($key, ['multiple', 'summary'], true)) {
+                    throw new RuntimeException(
+                        Message::MANIFEST_GROUP_KEY_UNKNOWN->getMessage($name, $key),
+                    );
+                }
+            }
+
+            // An explicit `null` is a value of the wrong type, not an absent key.
+            $many = array_key_exists('multiple', $settings) ? $settings['multiple'] : false;
+
+            if (!is_bool($many)) {
+                throw new RuntimeException(
+                    Message::MANIFEST_GROUP_MULTIPLE_INVALID->getMessage($name),
+                );
+            }
+
+            if (array_key_exists('summary', $settings) && (!is_string($settings['summary']) || $settings['summary'] === '')) {
+                throw new RuntimeException(
+                    Message::MANIFEST_GROUP_SUMMARY_INVALID->getMessage($name),
+                );
+            }
+
+            // The layers without `group` form the unnamed group, which cannot be declared.
+            if ($name === '' || !in_array($name, $groups, true)) {
+                throw new RuntimeException(
+                    Message::MANIFEST_GROUP_UNDECLARED->getMessage($name),
+                );
+            }
+
+            if ($many) {
+                $multiple[] = $name;
+            }
+        }
+
+        return $multiple;
+    }
+
+    /**
      * Rejects top-level keys outside the allowed set.
      *
      * @param array<mixed> $raw Raw manifest array.
@@ -908,7 +985,7 @@ final class ManifestSchema
     {
         $allowed = $inline ? [...self::MANIFEST_KEYS, ...self::CONSUMER_KEYS] : self::MANIFEST_KEYS;
 
-        self::assertKeys($raw, $allowed, [...$allowed, 'layers']);
+        self::assertKeys($raw, $allowed, [...$allowed, 'groups', 'layers']);
     }
 
     /**

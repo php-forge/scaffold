@@ -17,11 +17,13 @@ final readonly class ProviderLayers
      * @param array<array-key, string> $groups Group by layer name in declaration order, empty for no group.
      * @param array<array-key, list<non-empty-string>> $requires Groups each layer needs a selected layer of, by name.
      * @param bool $required Whether the provider has no `copy` of its own, so a project must select a layer.
+     * @param list<string> $multiple Groups a project may select several layers of.
      */
     public function __construct(
         public array $groups = [],
         public array $requires = [],
         public bool $required = false,
+        public array $multiple = [],
     ) {}
 
     /**

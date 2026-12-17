@@ -16,7 +16,16 @@ final class LayerGroupSyncProvider
     /**
      * @return iterable<
      *   string,
-     *   array{array<string, array<string, mixed>>, bool, list<string>, string, string, list<string>, string}
+     *   array{
+     *     array<string, array<string, mixed>>,
+     *     bool,
+     *     list<string>,
+     *     string,
+     *     string,
+     *     list<string>,
+     *     string,
+     *     7?: array<string, array<string, mixed>>,
+     *   }
      * >
      */
     public static function incompleteSelections(): iterable
@@ -114,6 +123,25 @@ final class LayerGroupSyncProvider
                 'a',
             ],
             '{"p\\/runtime":["nginx","a"]}',
+        ];
+        yield 'layer the provider no longer declares, beside two layers of a group that takes several' => [
+            [
+                'nginx' => self::layer('nginx', 'runtime'),
+                'a' => self::layer('a', 'ide', ['runtime']),
+                'b' => self::layer('b', 'ide', ['runtime']),
+            ],
+            false,
+            [
+                'gone',
+                'nginx',
+                'a',
+                'b',
+            ],
+            ConsoleMessage::SCAFFOLD_SELECTION_REPAIR->getMessage('p/runtime', 'gone', 'gone', 'p/runtime'),
+            'remove',
+            ['gone'],
+            '{"p\\/runtime":["nginx","a","b"]}',
+            ['ide' => ['multiple' => true]],
         ];
         yield 'layer the provider no longer declares, which the rest does not need' => [
             [

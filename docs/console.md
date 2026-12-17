@@ -432,8 +432,9 @@ contributed to `composer.json` and added to `append` or `prepend` files goes, th
 and the plan shows all of it. Without `--layer`, `add` keeps the layers the project already selects.
 
 For a provider whose layers are in [groups](providers.md#groups-one-layer-of-each), the project takes at most one layer
-of each group. Repeat `--layer` to take several at once, or run `add` again to take a layer of another group; the layers
-the project already takes stay:
+of each group, or any number of the layers of a group that
+[takes several](providers.md#a-group-that-takes-several-layers). Repeat `--layer` to take several at once, or run `add`
+again to take a layer of another group; the layers the project already takes stay:
 
 ```bash
 vendor/bin/scaffold add acme/starter-runtime --layer=nginx --layer=vscode --yes

@@ -425,6 +425,117 @@ final class LayerGroupSyncTest
         );
     }
 
+    public function layersOfAGroupThatTakesSeveralAreAddedAndRemovedOneByOne(): void
+    {
+        $extension = static fn(string $name): array => [
+            'group' => 'extensions',
+            'requires-groups' => ['runtime'],
+            'copy' => [
+                [
+                    'from' => "layers/{$name}",
+                    'to' => '.',
+                ],
+            ],
+        ];
+
+        $project = (new InspectionProject($this->tempDir))
+            ->file('composer.json', self::ROOT)
+            ->installed(['p/runtime' => '1.0.0'])
+            ->file(
+                'vendor/p/runtime/composer.json',
+                json_encode(
+                    [
+                        'name' => 'p/runtime',
+                        'extra' => [
+                            'scaffold' => [
+                                'modes' => ['docker/php/extensions' => 'append'],
+                                'groups' => [
+                                    'extensions' => [
+                                        'multiple' => true,
+                                        'summary' => 'PHP extensions to add to the image.',
+                                    ],
+                                ],
+                                'layers' => [
+                                    'nginx' => [
+                                        'group' => 'runtime',
+                                        'copy' => [
+                                            [
+                                                'from' => 'layers/nginx',
+                                                'to' => '.',
+                                            ],
+                                        ],
+                                    ],
+                                    'yaml' => $extension('yaml'),
+                                    'soap' => $extension('soap'),
+                                ],
+                            ],
+                        ],
+                    ],
+                    JSON_THROW_ON_ERROR,
+                ),
+            )
+            ->file('vendor/p/runtime/layers/nginx/docker/nginx.conf', "nginx\n")
+            ->file('vendor/p/runtime/layers/yaml/docker/php/extensions', "yaml\n")
+            ->file('vendor/p/runtime/layers/soap/docker/php/extensions', "soap\n");
+
+        $added = $project->change(new BufferedOutputWriter(), 'add', 'p/runtime', ['nginx', 'yaml', 'soap']);
+        $all = [
+            self::scaffold($this->tempDir)['layer'] ?? null,
+            file_get_contents("{$this->tempDir}/docker/php/extensions"),
+        ];
+        $removed = $project->change(new BufferedOutputWriter(), 'remove', 'p/runtime', ['yaml']);
+        $left = [
+            self::scaffold($this->tempDir)['layer'] ?? null,
+            file_get_contents("{$this->tempDir}/docker/php/extensions"),
+        ];
+        $again = $project->change(new BufferedOutputWriter(), 'add', 'p/runtime', ['yaml']);
+
+        Assert::same(
+            [
+                $added,
+                $all,
+                $removed,
+                $left,
+                $again,
+                self::scaffold($this->tempDir)['layer'] ?? null,
+                file_get_contents("{$this->tempDir}/docker/php/extensions"),
+            ],
+            [
+                0,
+                [
+                    [
+                        'p/runtime' => [
+                            'nginx',
+                            'yaml',
+                            'soap',
+                        ],
+                    ],
+                    "yaml\n\nsoap\n",
+                ],
+                0,
+                [
+                    [
+                        'p/runtime' => [
+                            'nginx',
+                            'soap',
+                        ],
+                    ],
+                    "soap\n",
+                ],
+                0,
+                [
+                    'p/runtime' => [
+                        'nginx',
+                        'yaml',
+                        'soap',
+                    ],
+                ],
+                "yaml\n\nsoap\n",
+            ],
+            'Each layer of a group that takes several must be added and removed without touching the others.',
+        );
+    }
+
     public function layersOfAProviderStackOnTheFileAnEarlierProviderAddsTo(): void
     {
         $project = $this->project()
@@ -1210,6 +1321,7 @@ final class LayerGroupSyncTest
      * @param string $command Command the hint names, `add` or `remove`.
      * @param list<string> $given Layers given to the command.
      * @param string $selection Selection left, encoded as JSON.
+     * @param array<string, array<string, mixed>> $groups Groups the provider declares.
      */
     #[DataProvider(LayerGroupSyncProvider::class . '::incompleteSelections')]
     public function selectionLeftWithoutRequiredGroupsIsRepairedByTheCommandItsHintNames(
@@ -1220,6 +1332,7 @@ final class LayerGroupSyncTest
         string $command,
         array $given,
         string $selection,
+        array $groups = [],
     ): void {
         $project = (new InspectionProject($this->tempDir))
             ->file('composer.json', self::root($selected))
@@ -1233,6 +1346,7 @@ final class LayerGroupSyncTest
                         'extra' => [
                             'scaffold' => [
                                 ...($own ? ['copy' => [['from' => 'own.txt', 'to' => 'own.txt']]] : []),
+                                ...($groups === [] ? [] : ['groups' => $groups]),
                                 'layers' => $layers,
                             ],
                         ],

@@ -24,7 +24,9 @@ selected layers merge with the provider's key by key, the layer winning on a key
 different values stop `add`; `status`, `diff`, `prune`, `reapply`, `sync`, and `composer install`, `update` and
 `create-project` unless `auto` is `false`, warn and name the `remove --layer` that repairs it, or no command when no
 single layer can go: each one's group is required, or the layers that would stay still clash), and the lock still
-records the package name. Classes under `PHPForge\Scaffold` are implementation details and out of scope for this skill.
+records the package name. A manifest key `groups` beside `layers` gives a group a `summary` and, with `multiple: true`,
+lets a project take any number of its layers. Classes under `PHPForge\Scaffold` are implementation details and out of
+scope for this skill.
 
 ## Package contracts
 
@@ -95,7 +97,7 @@ Do not "fix" these intended behaviors:
   while another selected layer `requires-groups` its group or when it is the last layer of a provider without `copy` of
   its own. Either change leaves `composer.json`, the record and the `append`/`prepend` lines as one `add` of the new
   selection would. No Composer run applies or takes back `composer` contributions. The notices that ask for a
-  `composer update` go to stderr.
+  `composer update` go to stderr. In a group that takes several layers, `add --layer` keeps the others of that group.
 - `reapply` reports `Reapplied "<file>"` only for a file whose bytes change and `"<file>" is already up to date`
   otherwise, ends with `reapply: N written, N unchanged, N skipped (...), N errors.`, and exits 1 when a provider
   manifest does not load, while it still reapplies the files the lock records.

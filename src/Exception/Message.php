@@ -185,6 +185,36 @@ enum Message: string
         . 'allowed, installed and load without errors.';
 
     /**
+     * Error when a group of the manifest `groups` key is not an object.
+     */
+    case MANIFEST_GROUP_INVALID = 'Manifest group "%s" must be an object.';
+
+    /**
+     * Error when a group of the manifest `groups` key declares a key a group does not accept.
+     */
+    case MANIFEST_GROUP_KEY_UNKNOWN = 'Manifest group "%s" contains unknown key "%s". Allowed keys: multiple, summary.';
+
+    /**
+     * Error when the `multiple` of a group is not a boolean.
+     */
+    case MANIFEST_GROUP_MULTIPLE_INVALID = 'Manifest group "%s" has a "multiple" that is not true or false.';
+
+    /**
+     * Error when the `summary` of a group is not a non-empty string.
+     */
+    case MANIFEST_GROUP_SUMMARY_INVALID = 'Manifest group "%s" has a "summary" that is not a non-empty string.';
+
+    /**
+     * Error when the manifest `groups` key names a group that no layer declares.
+     */
+    case MANIFEST_GROUP_UNDECLARED = 'Manifest "groups" names the group "%s", which no layer declares.';
+
+    /**
+     * Error when the manifest `groups` key is not an object of groups.
+     */
+    case MANIFEST_GROUPS_NOT_OBJECT = 'Manifest "groups" must be an object that maps a group name to its settings.';
+
+    /**
      * Error when the manifest declares an unknown key.
      */
     case MANIFEST_KEY_UNKNOWN = 'Manifest contains unknown key "%s". Allowed keys: %s.';
