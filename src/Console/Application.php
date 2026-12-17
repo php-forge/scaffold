@@ -29,7 +29,7 @@ final class Application extends SymfonyApplication
     /**
      * Version reported when Composer's runtime metadata does not list the package.
      */
-    public const string FALLBACK_VERSION = '0.7.x-dev';
+    public const string FALLBACK_VERSION = '0.8.x-dev';
     /**
      * Application / Composer package name.
      */
