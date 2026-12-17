@@ -1025,6 +1025,42 @@ final class ScaffoldRunnerTest
         );
     }
 
+    /**
+     * @param non-empty-list<string> $layers Layers of `p/c` the project selects.
+     * @param string $first `composer` section of the layer `a`, as JSON.
+     * @param string $second `composer` section of the layer `b`, as JSON.
+     * @param string $third `composer` section of the layer `c`, as JSON.
+     * @param array<string, list<string>> $requires Groups each layer requires, keyed by layer name.
+     * @param list<string> $expected Expected warnings.
+     */
+    #[DataProvider(ScaffoldRunnerProvider::class . '::layerConflicts')]
+    public function selectedLayersThatConflictAreWarnedAndTheirFilesApplied(
+        array $layers,
+        string $first,
+        string $second,
+        string $third,
+        array $requires,
+        array $expected,
+    ): void {
+        (new InspectionProject($this->tempDir))
+            ->layered($first, $second, $requires, $third);
+
+        $out = new BufferedOutputWriter();
+
+        $summary = $this->runner(['p/c'], $out)
+            ->run(
+                new ProjectConfig(['p/c'], layers: ['p/c' => $layers]),
+                ['p/c' => new ProviderPackage('p/c', '1.0.0', "{$this->tempDir}/vendor/p/c")],
+                $this->tempDir,
+            );
+
+        Assert::same(
+            [$out->stderrBuffer, $summary->warnings, $summary->errors, is_file("{$this->tempDir}/a.txt")],
+            [implode(PHP_EOL, [...$expected, '']), $expected === [] ? 0 : 1, 0, true],
+            'Warnings must be written once and counted once, and the files must still apply.',
+        );
+    }
+
     public function throwScaffoldExceptionWhenAProviderExtendsAnUnavailableOne(): void
     {
         (new InspectionProject($this->tempDir))

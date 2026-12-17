@@ -10,11 +10,11 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\InputInterface;
 
 /**
- * Lists all scaffold providers recorded in `scaffold-lock.json` with their file counts.
+ * Lists all scaffold providers recorded in `scaffold-lock.json` with their file counts and selected layers.
  */
 #[AsCommand(
     name: 'providers',
-    description: "Lists all scaffold providers recorded in 'scaffold-lock.json' with their file counts.",
+    description: "Lists the providers recorded in 'scaffold-lock.json' with their file counts and selected layers.",
 )]
 final class ProvidersCommand extends AbstractScaffoldCommand
 {

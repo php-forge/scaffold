@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: `add` lists the provider before it merges the contributions, so `composer.json` keeps one key order whatever the route.
 - fix: `remove --layer` drops a layer a release made clash with another, and `add` sorts the requirements it adds when `sort-packages` is set.
 - fix: a `list` entry that would override a negation of the destination lands before the block of that negation.
+- feat: `providers` shows the selected layers, and runs and inspections warn and name the repair while two selected layers clash in `composer.json`.
 
 ## 0.6.0 December 09, 2026
 

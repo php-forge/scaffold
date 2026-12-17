@@ -7,9 +7,11 @@ namespace PHPForge\Scaffold\Tests\Scaffold;
 use PHPForge\Scaffold\Console\Message as ConsoleMessage;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Scaffold\ExpectedState;
+use PHPForge\Scaffold\Tests\Provider\ExpectedStateProvider;
 use PHPForge\Scaffold\Tests\Support\{InspectionProject, PhpMessageHelper, TempDirectoryTrait};
 use Testo\Assert;
 use Testo\Codecov\Covers;
+use Testo\Data\DataProvider;
 use Testo\Test;
 
 use function array_fill_keys;
@@ -20,6 +22,8 @@ use function range;
 
 /**
  * Unit tests for {@see ExpectedState} merging the mappings of the allowed and installed providers.
+ *
+ * {@see ExpectedStateProvider} for test case data providers.
  */
 #[Test]
 #[Covers(ExpectedState::class)]
@@ -369,6 +373,44 @@ final class ExpectedStateTest
             [$state->mapping('about.txt'), $state->mapping('layer.txt')?->providerName],
             [null, 'p/layer'],
             'The repeated provider must not ship the destination again after the removal.',
+        );
+    }
+
+    /**
+     * @param non-empty-list<string> $layers Layers of `p/c` the project selects.
+     * @param string $first `composer` section of the layer `a`, as JSON.
+     * @param string $second `composer` section of the layer `b`, as JSON.
+     * @param string $third `composer` section of the layer `c`, as JSON.
+     * @param array<string, list<string>> $requires Groups each layer requires, keyed by layer name.
+     * @param list<string> $expected Expected warnings.
+     */
+    #[DataProvider(ExpectedStateProvider::class . '::layerConflicts')]
+    public function selectedLayersThatConflictAreWarnedAndStillShipTheirFiles(
+        array $layers,
+        string $first,
+        string $second,
+        string $third,
+        array $requires,
+        array $expected,
+    ): void {
+        $project = (new InspectionProject($this->tempDir))
+            ->composer(['p/c'], layers: ['p/c' => $layers])
+            ->layered($first, $second, $requires, $third);
+
+        $state = ExpectedState::build($project->context(), []);
+
+        Assert::same(
+            [
+                $state->warnings,
+                $state->failedProviders(),
+                $state->mapping('a.txt')?->providerName,
+            ],
+            [
+                $expected,
+                [],
+                'p/c',
+            ],
+            'Warnings must name the conflict and its repair, and the provider must not fail.',
         );
     }
 }

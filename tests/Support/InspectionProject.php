@@ -55,19 +55,24 @@ final readonly class InspectionProject
     }
 
     /**
-     * Writes the root `composer.json` with the given `allowed-packages` and `ignore`.
+     * Writes the root `composer.json` with the given `allowed-packages`, `ignore` and `layer`.
      *
      * @param list<string> $allowed Package names allowed to write scaffold files.
      * @param list<string> $ignore Destination patterns the project ignores.
+     * @param array<string, list<string>> $layers Layers the project selects, keyed by package name.
      *
      * @return self Same project.
      */
-    public function composer(array $allowed, array $ignore = []): self
+    public function composer(array $allowed, array $ignore = [], array $layers = []): self
     {
         $scaffold = ['allowed-packages' => $allowed];
 
         if ($ignore !== []) {
             $scaffold['ignore'] = $ignore;
+        }
+
+        if ($layers !== []) {
+            $scaffold['layer'] = $layers;
         }
 
         $this->write(
@@ -138,6 +143,45 @@ final readonly class InspectionProject
         );
 
         return $this;
+    }
+
+    /**
+     * Installs `p/c`, whose layers `a`, `b` and `c` (groups `g1`, `g2`, `g3`) ship `a.txt`, `b.txt` and `c.txt`.
+     *
+     * @param string $first `composer` section of the layer `a`, as JSON.
+     * @param string $second `composer` section of the layer `b`, as JSON.
+     * @param array<string, list<string>> $requires Groups each layer requires, keyed by layer name.
+     * @param string $third `composer` section of the layer `c`, as JSON.
+     *
+     * @return self Same project.
+     */
+    public function layered(string $first, string $second, array $requires = [], string $third = '{}'): self
+    {
+        $a = json_encode($requires['a'] ?? [], JSON_THROW_ON_ERROR);
+        $b = json_encode($requires['b'] ?? [], JSON_THROW_ON_ERROR);
+
+        $this->write('vendor/p/c/a.txt', "a\n");
+        $this->write('vendor/p/c/b.txt', "b\n");
+        $this->write('vendor/p/c/c.txt', "c\n");
+        $this->write(
+            'vendor/p/c/composer.json',
+            <<<JSON
+            {
+                "name": "p/c",
+                "extra": {
+                    "scaffold": {
+                        "layers": {
+                            "a": {"group": "g1", "requires-groups": {$a}, "copy": ["a.txt"], "composer": {$first}},
+                            "b": {"group": "g2", "requires-groups": {$b}, "copy": ["b.txt"], "composer": {$second}},
+                            "c": {"group": "g3", "copy": ["c.txt"], "composer": {$third}}
+                        }
+                    }
+                }
+            }
+            JSON,
+        );
+
+        return $this->installed(['p/c' => '1.0.0']);
     }
 
     /**

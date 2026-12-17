@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace PHPForge\Scaffold\Tests\Manifest;
 
 use Exception;
-use PHPForge\Scaffold\Exception\Message;
+use PHPForge\Scaffold\Exception\{LayerSelectionException, Message};
 use PHPForge\Scaffold\Manifest\{
     FileMapping,
     FileMode,
@@ -15,8 +15,7 @@ use PHPForge\Scaffold\Manifest\{
     ProviderManifest,
 };
 use PHPForge\Scaffold\Tests\Provider\ManifestLoaderProvider;
-use PHPForge\Scaffold\Tests\Support\PhpMessageHelper;
-use PHPForge\Scaffold\Tests\Support\TempDirectoryTrait;
+use PHPForge\Scaffold\Tests\Support\{InspectionProject, PhpMessageHelper, TempDirectoryTrait};
 use RuntimeException;
 use Testo\Assert;
 use Testo\Codecov\Covers;
@@ -40,6 +39,50 @@ use function json_encode;
 final class ManifestLoaderTest
 {
     use TempDirectoryTrait;
+
+    /**
+     * @param non-empty-list<string> $layers Layers of `p/c` the project selects.
+     * @param string $first `composer` section of the layer `a`, as JSON.
+     * @param string $second `composer` section of the layer `b`, as JSON.
+     * @param string $third `composer` section of the layer `c`, as JSON.
+     * @param array<string, list<string>> $requires Groups each layer requires, keyed by layer name.
+     * @param string $message Expected error message.
+     * @param string $layer Layer the error names to drop, empty for none.
+     */
+    #[DataProvider(ManifestLoaderProvider::class . '::layerConflicts')]
+    public function conflictingLayersNameTheLayerRemoveCanDrop(
+        array $layers,
+        string $first,
+        string $second,
+        string $third,
+        array $requires,
+        string $message,
+        string $layer,
+    ): void {
+        (new InspectionProject($this->tempDir))
+            ->layered($first, $second, $requires, $third);
+
+        $path = "{$this->tempDir}/vendor/p/c";
+
+        $loader = new ManifestLoader(new ManifestSchema(), new ManifestExpander());
+
+        $failure = null;
+
+        try {
+            $loader->contributions($loader->manifestFromPath('p/c', $path, $layers), $path, $layers);
+        } catch (RuntimeException $e) {
+            $failure = $e;
+        }
+
+        Assert::same(
+            [
+                $failure?->getMessage(),
+                $failure instanceof LayerSelectionException ? $failure->layer : '',
+            ],
+            [$message, $layer],
+            "The layer to drop must be one that remove accepts, the second preferred, or ''.",
+        );
+    }
 
     /**
      * @param bool $external Whether the manifest is the external file instead of the inline block.

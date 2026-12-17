@@ -182,6 +182,12 @@ project `!keep.log` ignored `keep.log` again. From 0.7.0 such an entry goes befo
 move it above by hand. A stacked file whose later stub overrides a negation of an earlier stub gets a new `stub-hash` in
 `scaffold-lock.json` on the next `sync`; commit it.
 
+### `providers` shows the layers the project selects
+
+`providers` prints a third column, `Layers`, with the layers `extra.scaffold.layer` selects of each provider, separated
+by a comma and a space (`nginx, vscode`); it is empty for a provider without a selection. A script that reads the table
+needs to expect the third column.
+
 ### `MergeStrategy` gained `remove()`
 
 `PHPForge\Scaffold\Merge\MergeStrategy` declares `remove(string $provider, string $consumer, array $kept): string`.

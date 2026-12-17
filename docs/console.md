@@ -12,7 +12,7 @@ for the command list and `vendor/bin/scaffold <command> --help` for the options 
 | `eject`     | Marks a file as owned by the project, so scaffold never writes it again.                                    |
 | `prune`     | Lists the files no allowed provider ships anymore; `--force` removes them.                                  |
 | `sync`      | Applies every allowed provider outside Composer, as `composer install` would.                               |
-| `providers` | Lists the providers recorded in `scaffold-lock.json` with their file counts.                                |
+| `providers` | Lists the providers recorded in `scaffold-lock.json` with their file counts and selected layers.            |
 | `add`       | Lists an installed provider in `allowed-packages`, merges what it contributes to `composer.json` and syncs. |
 | `remove`    | Takes a provider, or one of its layers, out of the project, takes back what `add` wrote for it, and syncs.  |
 
@@ -87,6 +87,14 @@ Notices on stderr:
 - Entries written before stub hashes were recorded:
   `[scaffold] 3 entries lack stub-hash; run composer install to refresh.`
 - Lock entries of providers that are no longer allowed, and manifests that cannot be loaded.
+- Two selected layers of a provider that give one key of `composer.json` different values, as a provider release can
+  make them, so `add` of that provider stops. The next line names the `remove` that takes one of them out, the second if
+  `remove` accepts it, else the first. It names none when no single layer can go: each one's group is required by
+  another selected layer, or the layers that would stay still clash:
+  `[scaffold] Selected layers of "acme/starter-runtime": The layers "nginx" and "vscode" contribute different values to "scripts.serve" of composer.json.`
+  `[scaffold] Run "vendor/bin/scaffold remove acme/starter-runtime --layer=vscode --yes" to take the layer "vscode" out of the selection of "acme/starter-runtime".`
+  `diff`, `prune`, `reapply`, `sync`, and `composer install`, `update` and `create-project` unless `extra.scaffold.auto`
+  is `false`, print it too. The files of both layers still apply, and no exit code changes, `--exit-code` included.
 
 `--format=json` prints one JSON document on stdout and nothing else:
 
@@ -382,14 +390,20 @@ exits with `0`.
 vendor/bin/scaffold providers
 ```
 
-Lists the providers recorded in `scaffold-lock.json` with the number of tracked files of each:
+Lists the providers recorded in `scaffold-lock.json` with the number of tracked files of each and the layers the project
+selects of it in `extra.scaffold.layer`, in the order the project lists them:
 
 ```text
-Provider                   Files
---------------------------------
+Provider                   Files  Layers
+----------------------------------------
+acme/starter-runtime       3      nginx, vscode
 php-forge/baseline         9
 php-forge/coding-standard  2
 ```
+
+The rows are what the lock records: a provider that is allowed but no run has applied yet is not listed, and one that is
+no longer allowed stays listed, with any selection left for it, until [`prune --force`](#prune) takes its files out.
+`providers` also runs while `extra.scaffold` is malformed: it lists the lock with the `Layers` column empty.
 
 ## add
 

@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace PHPForge\Scaffold\Services;
 
+use PHPForge\Scaffold\Config\{ProjectConfig, VendorDirResolver};
 use PHPForge\Scaffold\Console\{ExitCode, Message, OutputWriter, Table};
 use PHPForge\Scaffold\Scaffold\Lock\LockFile;
+use RuntimeException;
 
 use function array_fill_keys;
 use function array_keys;
+use function implode;
 
 /**
- * Lists scaffold providers recorded in `scaffold-lock.json` with their file counts.
+ * Lists scaffold providers recorded in `scaffold-lock.json` with their file counts and the layers the project selects.
  */
 final class ProvidersService
 {
@@ -40,7 +43,7 @@ final class ProvidersService
     }
 
     /**
-     * Renders the providers table.
+     * Renders the providers table, with empty layers while `extra.scaffold` cannot be read.
      *
      * @param string $projectRoot Absolute path to the project root directory.
      * @param OutputWriter $out Output sink used for stdout writes.
@@ -61,13 +64,20 @@ final class ProvidersService
             return ExitCode::Ok->value;
         }
 
+        try {
+            $config = ProjectConfig::fromComposerJson(VendorDirResolver::manifestPath($projectRoot));
+        } catch (RuntimeException) {
+            // The lock is listed also while the project configuration is malformed, without the layers it selects.
+            $config = new ProjectConfig();
+        }
+
         $rows = [];
 
         foreach ($providers as $name => $count) {
-            $rows[] = [$name, (string) $count];
+            $rows[] = [$name, (string) $count, implode(', ', $config->layers($name))];
         }
 
-        foreach (Table::render(['Provider', 'Files'], $rows) as $line) {
+        foreach (Table::render(['Provider', 'Files', 'Layers'], $rows) as $line) {
             $out->writeStdout(
                 $line,
             );

@@ -21,8 +21,10 @@ each) with `extra.scaffold.layer` (`{"vendor/package": "name"}` or a list of nam
 provider in declaration order, their lists follow the provider's, their `modes` and `merge` entries replace the
 provider's (two selected layers that declare one pattern must give it the same value), the `composer` sections of the
 selected layers merge with the provider's key by key, the layer winning on a key both give (two layers that give one key
-different values stop `add`), and the lock still records the package name. Classes under `PHPForge\Scaffold` are
-implementation details and out of scope for this skill.
+different values stop `add`; `status`, `diff`, `prune`, `reapply`, `sync`, and `composer install`, `update` and
+`create-project` unless `auto` is `false`, warn and name the `remove --layer` that repairs it, or no command when no
+single layer can go: each one's group is required, or the layers that would stay still clash), and the lock still
+records the package name. Classes under `PHPForge\Scaffold` are implementation details and out of scope for this skill.
 
 ## Package contracts
 

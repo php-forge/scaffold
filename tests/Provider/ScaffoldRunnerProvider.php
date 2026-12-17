@@ -10,6 +10,14 @@ namespace PHPForge\Scaffold\Tests\Provider;
 final class ScaffoldRunnerProvider
 {
     /**
+     * @return iterable<string, array{non-empty-list<string>, string, string, string, array<string, list<string>>, list<string>}>
+     */
+    public static function layerConflicts(): iterable
+    {
+        yield from ExpectedStateProvider::layerConflicts();
+    }
+
+    /**
      * @return iterable<string, array{string, string, string}>
      */
     public static function providerPaths(): iterable
