@@ -270,6 +270,12 @@ final class MergeStrategyProvider
             [],
             "[z]\n# c\nx = 1\n",
         ];
+        yield 'ini key with the text of a key in a section of the consumer' => [
+            "[a]\nk = 1\n",
+            "[a]\nk = 1\n\n[b]\nk = 1\n",
+            [],
+            "[b]\nk = 1\n",
+        ];
         yield 'ini key before the sections, above a comment another stub keeps' => [
             "k = 1\n",
             "k = 1\n# c\n",
