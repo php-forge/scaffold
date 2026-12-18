@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.7.2 Under development
 
+- fix: `remove` takes out of an `ini` file a key before the first section that sits above a comment.
+
 ## 0.7.1 December 17, 2026
 
 - feat: a provider can declare in `groups` that a group takes several layers, and give a group a `summary` for a chooser.
