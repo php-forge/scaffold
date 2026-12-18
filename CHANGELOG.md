@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.7.2 Under development
+## 0.7.2 December 17, 2026
 
 - fix: `remove` takes out of an `ini` file a key before the first section that sits above a comment.
 
