@@ -73,6 +73,52 @@ final class LayerSelectionRoutesTest
 
     JSON;
 
+    public function addOfALayerThatMergesAsJsonReplacesTheTextOfTheLayerItReplaces(): void
+    {
+        $root = "{$this->tempDir}/strategy";
+
+        $project = (new InspectionProject($root))
+            ->file('composer.json', self::ROOT)
+            ->installed(['p/rt' => '1.0.0'])
+            ->file('vendor/p/rt/a.txt', "plain line\n")
+            ->file('vendor/p/rt/b.json', "{\"k\": 1}\n")
+            ->file(
+                'vendor/p/rt/composer.json',
+                <<<JSON
+                {
+                    "name": "p/rt",
+                    "extra": {
+                        "scaffold": {
+                            "layers": {
+                                "a": {
+                                    "group": "kind",
+                                    "copy": [{"from": "a.txt", "to": "conf"}],
+                                    "modes": {"conf": "append"},
+                                    "merge": {"conf": "text"}
+                                },
+                                "b": {
+                                    "group": "kind",
+                                    "copy": [{"from": "b.json", "to": "conf"}],
+                                    "modes": {"conf": "append"},
+                                    "merge": {"conf": "json"}
+                                }
+                            }
+                        }
+                    }
+                }
+                JSON,
+            );
+
+        $project->change(new BufferedOutputWriter(), 'add', 'p/rt', ['a']);
+        $project->change(new BufferedOutputWriter(), 'add', 'p/rt', ['b']);
+
+        Assert::same(
+            file_get_contents("{$root}/conf"),
+            "{\"k\": 1}\n",
+            'A layer that merges the file as JSON must replace the text of the layer it takes the place of.',
+        );
+    }
+
     public function addOfAnotherLayerLeavesAJsonFileByteForByteAndPruneDeletesItOnceOrphaned(): void
     {
         $root = "{$this->tempDir}/json";
