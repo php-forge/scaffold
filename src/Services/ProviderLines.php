@@ -7,6 +7,7 @@ namespace PHPForge\Scaffold\Services;
 use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Filesystem;
 use PHPForge\Scaffold\Manifest\{FileMapping, FileMode};
+use PHPForge\Scaffold\Merge\JsonMergeStrategy;
 use PHPForge\Scaffold\Scaffold\{ExpectedState, PathResolver, Stub};
 use PHPForge\Scaffold\Scaffold\Lock\LockFile;
 use PHPForge\Scaffold\Scaffold\Modes\PrependMode;
@@ -102,7 +103,7 @@ final class ProviderLines
             if ($after->mode === $mapping->mode) {
                 $content = $after->mode === FileMode::Prepend
                     ? Stub::prepend($after, $content)
-                    : Stub::append($after, $content);
+                    : self::append($after, $content, $before);
             }
 
             if ($content !== $before) {
@@ -111,5 +112,30 @@ final class ProviderLines
         }
 
         return $changes;
+    }
+
+    /**
+     * Merges the stubs of an `append` mapping again into a file its provider's lines were taken out of.
+     *
+     * @param FileMapping $mapping Mapping of the next state.
+     * @param string $content File content without the provider's lines.
+     * @param string $before File content before the change.
+     *
+     * @throws RuntimeException when a stub cannot be read, or the merge strategy rejects a document.
+     *
+     * @return string Merged content, `$before` itself when it is a JSON document with the same value.
+     */
+    private static function append(FileMapping $mapping, string $content, string $before): string
+    {
+        $merged = Stub::append($mapping, $content);
+
+        $value = static fn(string $json): string => JsonMergeStrategy::signature(
+            JsonMergeStrategy::decode($json, Message::MERGE_JSON_CONSUMER_INVALID),
+        );
+
+        // The merge writes JSON in a format of its own, so a document whose value stays keeps its bytes.
+        $same = Stub::strategy($mapping) instanceof JsonMergeStrategy && $value($merged) === $value($before);
+
+        return $same ? $before : $merged;
     }
 }
