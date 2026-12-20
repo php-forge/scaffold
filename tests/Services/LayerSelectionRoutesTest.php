@@ -73,14 +73,18 @@ final class LayerSelectionRoutesTest
 
     JSON;
 
-    public function addOfALayerThatMergesAsJsonReplacesTheTextOfTheLayerItReplaces(): void
+    /**
+     * @param string $text Content of the file the replaced layer ships as text.
+     */
+    #[DataProvider(LayerSelectionRoutesProvider::class . '::textReplacedByJson')]
+    public function addOfALayerThatMergesAsJsonReplacesTheTextOfTheLayerItReplaces(string $text): void
     {
         $root = "{$this->tempDir}/strategy";
 
         $project = (new InspectionProject($root))
             ->file('composer.json', self::ROOT)
             ->installed(['p/rt' => '1.0.0'])
-            ->file('vendor/p/rt/a.txt', "plain line\n")
+            ->file('vendor/p/rt/a.txt', $text)
             ->file('vendor/p/rt/b.json', "{\"k\": 1}\n")
             ->file(
                 'vendor/p/rt/composer.json',

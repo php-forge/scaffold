@@ -263,6 +263,15 @@ final class LayerSelectionRoutesProvider
     }
 
     /**
+     * @return iterable<string, array{string}>
+     */
+    public static function textReplacedByJson(): iterable
+    {
+        yield 'text that is not JSON' => ["plain line\n"];
+        yield 'text that reads as a JSON number beyond the native range' => ["99999999999999999999999\n"];
+    }
+
+    /**
      * @return iterable<string, array{list<string>, string, list<string>, bool, list<string>, bool}>
      */
     public static function unreadableProviders(): iterable

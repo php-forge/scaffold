@@ -17,7 +17,6 @@ use RuntimeException;
 use function array_filter;
 use function array_values;
 use function is_file;
-use function json_validate;
 
 /**
  * Computes what the `append` and `prepend` files of a provider hold once its layer selection changes or it goes.
@@ -134,14 +133,14 @@ final class ProviderLines
             JsonMergeStrategy::decode($json, Message::MERGE_JSON_CONSUMER_INVALID),
         );
 
-        // A file that was not JSON, as before a layer that changes its strategy, has no value to compare.
-        if (!Stub::strategy($mapping) instanceof JsonMergeStrategy || !json_validate($before)) {
-            return $merged;
+        try {
+            // The merge writes JSON in a format of its own, so a document whose value stays keeps its bytes.
+            $same = Stub::strategy($mapping) instanceof JsonMergeStrategy && $value($merged) === $value($before);
+        } catch (RuntimeException) {
+            // A file that cannot be decoded, as the text a layer that changes its strategy replaces, has no value.
+            $same = false;
         }
 
-        // The merge writes JSON in a format of its own, so a document whose value stays keeps its bytes.
-        return $value($merged) === $value($before)
-            ? $before
-            : $merged;
+        return $same ? $before : $merged;
     }
 }
