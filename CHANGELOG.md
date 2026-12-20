@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.7.4 Under development
+
 ## 0.7.3 December 20, 2026
 
 - fix: `add` and `remove --layer` keep the bytes of a `json` file whose value stays, so `prune` still deletes it as an orphan.
