@@ -8,12 +8,13 @@ use PHPForge\Scaffold\Exception\Message;
 use PHPForge\Scaffold\Manifest\{FileMapping, FileMode};
 use PHPForge\Scaffold\Scaffold\ExpectedState;
 use PHPForge\Scaffold\Services\ProviderLines;
+use PHPForge\Scaffold\Tests\Provider\ProviderLinesProvider;
 use PHPForge\Scaffold\Tests\Support\{InspectionProject, TempDirectoryTrait};
 use RuntimeException;
 use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Core\Exception\SkipTest;
-use Testo\Data\DataSet;
+use Testo\Data\{DataProvider, DataSet};
 use Testo\Expect;
 use Testo\Test;
 
@@ -23,12 +24,58 @@ use function unlink;
 
 /**
  * Unit tests for {@see ProviderLines} computing the files a provider adds to once its selection of layers changes.
+ *
+ * {@see ProviderLinesProvider} for test case data providers.
  */
 #[Test]
 #[Covers(ProviderLines::class)]
 final class ProviderLinesTest
 {
     use TempDirectoryTrait;
+
+    /**
+     * @param string $stub Stub the provider ships.
+     * @param string $disk Content of the file in the project.
+     */
+    #[DataProvider(ProviderLinesProvider::class . '::sameJsonValues')]
+    public function changesLeaveAJsonFileWhoseValueStaysTheSame(string $stub, string $disk): void
+    {
+        $root = $this->tempDir;
+
+        (new InspectionProject($root))
+            ->file(
+                'vendor/p/a/extensions.json',
+                $stub,
+            )
+            ->file(
+                '.vscode/extensions.json',
+                $disk,
+            )
+            ->track(
+                '.vscode/extensions.json',
+                'p/a',
+                'append',
+            );
+
+        $mapping = new FileMapping(
+            '.vscode/extensions.json',
+            'extensions.json',
+            FileMode::Append,
+            'p/a',
+            "{$root}/vendor/p/a",
+        );
+
+        Assert::same(
+            ProviderLines::changes(
+                new ExpectedState(['.vscode/extensions.json' => $mapping]),
+                new ExpectedState(['.vscode/extensions.json' => $mapping]),
+                'p/a',
+                $root,
+            ),
+            [],
+            'A JSON file whose value is the same once the stubs merge again must keep its bytes.',
+        );
+    }
 
     public function changesOfAJsonFileEndAsOneMergeOfTheStubsThatStay(): void
     {

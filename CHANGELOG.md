@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.7.3 Under development
 
+- fix: `add` and `remove --layer` keep the bytes of a `json` file whose value stays, so `prune` still deletes it as an orphan.
+
 ## 0.7.2 December 17, 2026
 
 - fix: `remove` takes out of an `ini` file a key before the first section that sits above a comment.

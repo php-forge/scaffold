@@ -23,6 +23,7 @@ use Testo\Test;
 
 use function file_get_contents;
 use function is_array;
+use function is_file;
 use function json_decode;
 use function json_encode;
 use function ksort;
@@ -71,6 +72,121 @@ final class LayerSelectionRoutesTest
     }
 
     JSON;
+
+    /**
+     * @param string $text Content of the file the replaced layer ships as text.
+     */
+    #[DataProvider(LayerSelectionRoutesProvider::class . '::textReplacedByJson')]
+    public function addOfALayerThatMergesAsJsonReplacesTheTextOfTheLayerItReplaces(string $text): void
+    {
+        $root = "{$this->tempDir}/strategy";
+
+        $project = (new InspectionProject($root))
+            ->file('composer.json', self::ROOT)
+            ->installed(['p/rt' => '1.0.0'])
+            ->file('vendor/p/rt/a.txt', $text)
+            ->file('vendor/p/rt/b.json', "{\"k\": 1}\n")
+            ->file(
+                'vendor/p/rt/composer.json',
+                <<<JSON
+                {
+                    "name": "p/rt",
+                    "extra": {
+                        "scaffold": {
+                            "layers": {
+                                "a": {
+                                    "group": "kind",
+                                    "copy": [{"from": "a.txt", "to": "conf"}],
+                                    "modes": {"conf": "append"},
+                                    "merge": {"conf": "text"}
+                                },
+                                "b": {
+                                    "group": "kind",
+                                    "copy": [{"from": "b.json", "to": "conf"}],
+                                    "modes": {"conf": "append"},
+                                    "merge": {"conf": "json"}
+                                }
+                            }
+                        }
+                    }
+                }
+                JSON,
+            );
+
+        $project->change(new BufferedOutputWriter(), 'add', 'p/rt', ['a']);
+        $project->change(new BufferedOutputWriter(), 'add', 'p/rt', ['b']);
+
+        Assert::same(
+            file_get_contents("{$root}/conf"),
+            "{\"k\": 1}\n",
+            'A layer that merges the file as JSON must replace the text of the layer it takes the place of.',
+        );
+    }
+
+    public function addOfAnotherLayerLeavesAJsonFileByteForByteAndPruneDeletesItOnceOrphaned(): void
+    {
+        $root = "{$this->tempDir}/json";
+
+        $extensions = <<<JSON
+        {
+            "recommendations": ["xdebug.php-debug"]
+        }
+
+        JSON;
+
+        $project = (new InspectionProject($root))
+            ->file('composer.json', self::ROOT)
+            ->installed(['p/rt' => '1.0.0'])
+            ->file('vendor/p/rt/nginx.txt', "nginx\n")
+            ->file('vendor/p/rt/extensions.json', $extensions)
+            ->file('vendor/p/rt/yaml.txt', "yaml\n")
+            ->file('vendor/p/rt/phpstorm.txt', "phpstorm\n")
+            ->file(
+                'vendor/p/rt/composer.json',
+                <<<JSON
+                {
+                    "name": "p/rt",
+                    "extra": {
+                        "scaffold": {
+                            "groups": {"extensions": {"multiple": true}},
+                            "layers": {
+                                "nginx": {"group": "runtime", "copy": ["nginx.txt"]},
+                                "vscode": {
+                                    "group": "ide",
+                                    "copy": [{"from": "extensions.json", "to": ".vscode/extensions.json"}],
+                                    "modes": {".vscode/extensions.json": "append"}
+                                },
+                                "yaml": {"group": "extensions", "copy": ["yaml.txt"]},
+                                "phpstorm": {"group": "ide", "copy": ["phpstorm.txt"]}
+                            }
+                        }
+                    }
+                }
+                JSON,
+            );
+
+        $project->change(new BufferedOutputWriter(), 'add', 'p/rt', ['nginx', 'vscode']);
+        $project->change(new BufferedOutputWriter(), 'add', 'p/rt', ['yaml']);
+
+        $kept = file_get_contents("{$root}/.vscode/extensions.json");
+
+        // `phpstorm` replaces `vscode`, so the file is an orphan that holds only the stub, which `prune` deletes.
+        $project->change(new BufferedOutputWriter(), 'add', 'p/rt', ['phpstorm']);
+
+        (new PruneService())->run($project->context(), new BufferedOutputWriter(), true);
+
+        Assert::same(
+            [
+                $kept,
+                is_file("{$root}/.vscode/extensions.json"),
+            ],
+            [
+                $extensions,
+                false,
+            ],
+            'A layer that does not ship the file must leave its bytes, and prune must delete it as an orphan.',
+        );
+    }
 
     /**
      * @param list<array{string, list<string>}> $steps Command and layers of each step of the route.
